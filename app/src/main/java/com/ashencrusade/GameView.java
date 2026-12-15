@@ -19,6 +19,7 @@ import com.ashencrusade.core.GameMath;
 import com.ashencrusade.core.GameCombat;
 import com.ashencrusade.core.EnemyBrain;
 import com.ashencrusade.core.BossBrain;
+import com.ashencrusade.core.ProjectileMotion;
 import com.ashencrusade.core.GameEntities;
 
 import java.util.ArrayList;
@@ -1734,14 +1735,14 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void updateProjectiles(float dt) {
         for (int i = projs.size() - 1; i >= 0; i--) {
             Proj p = projs.get(i);
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            p.life -= dt;
+            p.x = ProjectileMotion.nextPosition(p.x, p.vx, dt);
+            p.y = ProjectileMotion.nextPosition(p.y, p.vy, dt);
+            p.life = ProjectileMotion.remainingLife(p.life, dt);
             float dx = px - p.x, dy = py - p.y;
-            if (dx * dx + dy * dy < (PR + 7) * (PR + 7)) {
+            if (ProjectileMotion.overlaps(px, py, p.x, p.y, PR + 7)) {
                 hurt(p.dmg);
                 projs.remove(i);
-            } else if (p.life <= 0 || solidAt(p.x, p.y)) {
+            } else if (ProjectileMotion.expired(p.life) || solidAt(p.x, p.y)) {
                 projs.remove(i);
             }
         }
@@ -1753,13 +1754,13 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             p.x += p.vx * dt;
             p.y += p.vy * dt;
             p.life -= dt;
-            boolean gone = p.life <= 0 || solidAt(p.x, p.y);
+            boolean gone = ProjectileMotion.expired(p.life) || solidAt(p.x, p.y);
             if (!gone) {
                 for (int k = 0; k < enemies.size(); k++) {
                     Enemy e = enemies.get(k);
                     if (e.dead) continue;
                     float dx = e.x - p.x, dy = e.y - p.y;
-                    if (dx * dx + dy * dy < (e.r + 8) * (e.r + 8)) {
+                    if (ProjectileMotion.overlaps(e.x, e.y, p.x, p.y, e.r + 8)) {
                         if (p.comp) compHit(e, dmgTotal * p.mult);
                         else hitEnemy(e, p.mult, p.kind == 0 ? 160f : 90f, false);
                         if (p.kind == 0) {
