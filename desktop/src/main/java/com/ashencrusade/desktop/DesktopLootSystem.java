@@ -47,6 +47,7 @@ public final class DesktopLootSystem {
     public static final class Stats {
         public float damage, damagePercent, armor, crit, movePercent, lifeSteal, maxHealth;
         public float skillPower = 1f, attackSpeed = 1f;
+        public float cooldownReduction, resourceGain, goldFind, xpGain, companionDamage;
     }
 
     public void reset() { drops.clear(); for(int i=0;i<SLOT_COUNT;i++) equipment[i]=null; for(int i=0;i<BAG_SIZE;i++) bag[i]=null; lastMessage=""; }
@@ -135,7 +136,27 @@ public final class DesktopLootSystem {
     public boolean equipBagItem(int bagSlot){if(bagSlot<0||bagSlot>=BAG_SIZE||bag[bagSlot]==null)return false; Item it=bag[bagSlot]; Item old=equipment[it.slot]; equipment[it.slot]=it; bag[bagSlot]=old; lastMessage="Экипировка обновлена: "+it.name; return true;}
 
     public Stats stats(int heroClass,int level,float baseHp) {
-        Stats s=new Stats(); s.damage=0;s.armor=0;s.crit=0;s.movePercent=0;s.lifeSteal=0;s.maxHealth=baseHp+(level-1)*14f;
+        return stats(heroClass, level, baseHp, null);
+    }
+
+    /** Combines gear, gems, set bonuses, specialization and talent modifiers. */
+    public Stats stats(int heroClass,int level,float baseHp,float[] modifiers) {
+        float[] mod = new float[DesktopCharacterSystems.MOD_COUNT];
+        if (modifiers != null) System.arraycopy(modifiers, 0, mod, 0,
+                Math.min(modifiers.length, mod.length));
+        Stats s=new Stats();
+        s.damage=0;s.damagePercent=mod[DesktopCharacterSystems.MOD_DAMAGE];
+        s.armor=0;s.crit=mod[DesktopCharacterSystems.MOD_CRIT];
+        s.movePercent=mod[DesktopCharacterSystems.MOD_MOVE];
+        s.lifeSteal=mod[DesktopCharacterSystems.MOD_LIFESTEAL];
+        s.maxHealth=baseHp+(level-1)*14f;
+        s.skillPower=1f+mod[DesktopCharacterSystems.MOD_SKILL]/100f;
+        s.attackSpeed=1f+mod[DesktopCharacterSystems.MOD_ATTACK_SPEED]/100f;
+        s.cooldownReduction=mod[DesktopCharacterSystems.MOD_COOLDOWN];
+        s.resourceGain=mod[DesktopCharacterSystems.MOD_RESOURCE];
+        s.goldFind=mod[DesktopCharacterSystems.MOD_GOLD];
+        s.xpGain=mod[DesktopCharacterSystems.MOD_XP];
+        s.companionDamage=mod[DesktopCharacterSystems.MOD_COMPANION];
         int[] sets=new int[4];
         for(Item it:equipment) if(it!=null) {
             if(it.setId>=0&&it.setId<4)sets[it.setId]++;
@@ -155,6 +176,8 @@ public final class DesktopLootSystem {
         if(sets[2]>=4)s.attackSpeed+=.10f;
         if(sets[3]>=4)s.lifeSteal+=3f;
         for(Item it:equipment) if(it!=null) for(int g=0;g<Math.min(2,it.sockets);g++) { int code=it.gems[g]; if(code>0){int type=(code-1)/3,tier=(code-1)%3;float value=GEM_VALUES[type][tier]; if(type==0)s.damagePercent+=value;else if(type==1)s.crit+=value;else if(type==2)s.maxHealth+=value;else s.armor+=value;} }
+        s.armor *= 1f + mod[DesktopCharacterSystems.MOD_ARMOR] / 100f;
+        s.maxHealth *= 1f + mod[DesktopCharacterSystems.MOD_HEALTH] / 100f;
         return s;
     }
 
