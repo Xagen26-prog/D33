@@ -1,6 +1,7 @@
 package com.ashencrusade.desktop;
 
 import com.ashencrusade.core.GameMath;
+import com.ashencrusade.core.GameCombat;
 import com.ashencrusade.core.GameEntities;
 
 import java.awt.Canvas;
@@ -19,6 +20,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesPersistentPreferences();
         verifiesSharedGameMath();
         verifiesSharedGameplayEntities();
+        verifiesSharedCombatFormulas();
         System.out.println("Desktop platform smoke checks passed.");
     }
 
@@ -94,6 +96,13 @@ public final class DesktopPlatformSmokeTest {
         projectile.life = 0.75f;
         require(projectile.kind == 1 && projectile.life == 0.75f,
                 "Shared projectile state failed");
+    }
+
+    private static void verifiesSharedCombatFormulas() {
+        require(Math.abs(GameCombat.outgoingDamage(100f, 1.5f, 1f, 2f) - 300f) < 0.0001f,
+                "Shared critical damage formula failed");
+        require(Math.abs(GameCombat.damageAfterArmor(100f, 60f) - 50f) < 0.0001f,
+                "Shared armor mitigation formula failed");
     }
 
     private static void require(boolean condition, String message) {
