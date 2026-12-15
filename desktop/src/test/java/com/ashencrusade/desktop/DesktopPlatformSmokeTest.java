@@ -31,6 +31,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesAndroidLootDropParity();
         verifiesBruteEnemyParity();
         verifiesBossSpawnStatParity();
+        verifiesAndroidExperienceCurve();
         verifiesSpecializationAndTalentModifiers();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
@@ -395,6 +396,15 @@ public final class DesktopPlatformSmokeTest {
                 "Windows boss base HP must match Android's 750");
         require(Math.abs(DesktopGame.BOSS_RADIUS - 40f) < 0.001f,
                 "Windows boss collision radius must match Android's 40");
+    }
+
+    private static void verifiesAndroidExperienceCurve() {
+        require(Math.abs(DesktopGame.INITIAL_XP_THRESHOLD - 60f) < 0.0001f,
+                "Windows initial XP threshold must match Android's 60");
+        require(Math.abs(DesktopGame.nextExperienceThreshold(60f) - 76.8f) < 0.0001f,
+                "Windows XP threshold growth must match Android's 1.28 multiplier");
+        require(Math.abs(DesktopGame.nextExperienceThreshold(76.8f) - 98.304f) < 0.0001f,
+                "Windows XP curve must preserve fractional thresholds");
     }
 
     private static void verifiesAndroidLootDropParity() {
