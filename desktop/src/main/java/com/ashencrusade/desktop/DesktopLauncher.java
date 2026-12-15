@@ -17,6 +17,9 @@ public final class DesktopLauncher {
             DesktopInput input = new DesktopInput();
             DesktopSaveStore saves = new DesktopSaveStore();
             DesktopGame game = new DesktopGame(input, saves);
+            DesktopAudio audio = new DesktopAudio();
+            audio.start();
+            game.setAudio(audio);
             DesktopWindow window = new DesktopWindow("Ashen Crusade", game, input);
             window.show();
         });

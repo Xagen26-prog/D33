@@ -48,9 +48,11 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedTileCollision();
         verifiesAndroidStyleActorRendering();
         verifiesWindowsVfxAndLighting();
+        verifiesDungeonTorchesAnimate();
         verifiesDesktopCombatParticles();
         verifiesWindowsDamageFeedback();
         verifiesWindowsFloatingCombatText();
+        verifiesDesktopDungeonPathfinding();
         verifiesDesktopGameLaunchAndRender();
         System.out.println("Desktop platform smoke checks passed.");
     }
@@ -66,12 +68,16 @@ public final class DesktopPlatformSmokeTest {
 
         input.mousePressed(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED,
                 System.currentTimeMillis(), 0, 123, 234, 1, false, MouseEvent.BUTTON1));
-        require(input.isMouseDown(MouseEvent.BUTTON1), "Mouse press was not recorded");
-        require(input.mouseX() == 123 && input.mouseY() == 234, "Mouse coordinates are incorrect");
+        input.mousePressed(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED,
+                System.currentTimeMillis(), 0, 321, 234, 1, false, MouseEvent.BUTTON3));
+        require(input.isMouseDown(MouseEvent.BUTTON1), "Left mouse press was not recorded");
+        require(input.isMouseDown(MouseEvent.BUTTON3), "Right mouse press was not recorded");
+        require(input.mouseX() == 321 && input.mouseY() == 234, "Mouse coordinates are incorrect");
 
         input.focusLost(new FocusEvent(canvas, FocusEvent.FOCUS_LOST));
         require(!input.isKeyDown(KeyEvent.VK_W), "Held key survived focus loss");
-        require(!input.isMouseDown(MouseEvent.BUTTON1), "Held mouse button survived focus loss");
+        require(!input.isMouseDown(MouseEvent.BUTTON1), "Held left mouse button survived focus loss");
+        require(!input.isMouseDown(MouseEvent.BUTTON3), "Held right mouse button survived focus loss");
 
         input.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
                 System.currentTimeMillis(), 0, KeyEvent.VK_W, 'w'));
@@ -651,6 +657,27 @@ public final class DesktopPlatformSmokeTest {
                 "Windows VFX renderer did not paint enough lighting, glows, motes and projectile effects");
     }
 
+    private static void verifiesDungeonTorchesAnimate() {
+        BufferedImage first = new BufferedImage(640, 480, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage second = new BufferedImage(640, 480, BufferedImage.TYPE_INT_ARGB);
+        java.util.List<GameEntities.Enemy> enemies = new java.util.ArrayList<>();
+        java.util.List<GameEntities.PlayerProjectile> friendly = new java.util.ArrayList<>();
+        java.util.List<GameEntities.Projectile> hostile = new java.util.ArrayList<>();
+        java.util.List<DesktopLootSystem.Drop> drops = new java.util.ArrayList<>();
+        Graphics2D a = first.createGraphics(), b = second.createGraphics();
+        try {
+            DesktopVfxRenderer.drawWorld(a, 640, 480, 600f, 600f, 0.1f, false, 1,
+                    900f, 860f, enemies, friendly, hostile, drops);
+            DesktopVfxRenderer.drawWorld(b, 640, 480, 600f, 600f, 0.8f, false, 1,
+                    900f, 860f, enemies, friendly, hostile, drops);
+        } finally { a.dispose(); b.dispose(); }
+        boolean changed = false;
+        for (int y = 270; y < 360 && !changed; y++)
+            for (int x = 270; x < 360; x++)
+                if (first.getRGB(x, y) != second.getRGB(x, y)) { changed = true; break; }
+        require(changed, "Dungeon brazier flame did not animate between frames");
+    }
+
     private static void verifiesWindowsDamageFeedback() {
         float offsetX = DesktopHitFeedback.cameraOffset(0.18f, 0.25f, 0);
         float offsetY = DesktopHitFeedback.cameraOffset(0.18f, 0.25f, 1);
@@ -739,6 +766,19 @@ public final class DesktopPlatformSmokeTest {
         require(painted > 24, "Combat particles were not visibly rendered");
         particles.update(1f);
         require(particles.size() == 0, "Expired combat particles were not removed");
+    }
+
+    private static void verifiesDesktopDungeonPathfinding() {
+        byte[] map = new byte[12 * 12];
+        java.util.Arrays.fill(map, (byte) 1);
+        for (int y = 1; y < 11; y++) map[y * 12 + 5] = 0;
+        java.util.List<java.awt.Point> route = DesktopPathfinder.findPath(
+                map, 12, 12, 48f, 2.5f * 48f, 5.5f * 48f, 8.5f * 48f, 5.5f * 48f);
+        require(!route.isEmpty(), "Right-click navigation failed to find a route around a wall");
+        java.awt.Point last = route.get(route.size() - 1);
+        require(last.x == 8 && last.y == 5, "Right-click route did not end at the requested floor tile");
+        for (java.awt.Point step : route)
+            require(map[step.y * 12 + step.x] != 0, "Right-click route crossed a solid wall tile");
     }
 
     private static void require(boolean condition, String message) {

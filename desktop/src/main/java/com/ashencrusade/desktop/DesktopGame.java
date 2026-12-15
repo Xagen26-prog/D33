@@ -12,6 +12,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.util.ArrayList;
@@ -40,6 +41,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final List<GameEntities.Enemy> enemies = new ArrayList<>();
     private final DesktopParticleSystem particles = new DesktopParticleSystem();
     private final DesktopFloatingTextSystem floatingTexts = new DesktopFloatingTextSystem();
+    private final List<Point> movePath = new ArrayList<>();
+    private int movePathIndex;
+    private DesktopAudio audio;
     private final List<GameEntities.PlayerProjectile> playerShots = new ArrayList<>();
     private final List<GameEntities.Projectile> enemyShots = new ArrayList<>();
 
@@ -67,7 +71,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private float dashTime, dashDx, dashDy, dashSpeed, dashDamageMultiplier;
     private int dashCount;
     private float invulnerable, hitFlash, hurtFlash, shakeTimer, waveBanner = 2.5f, elapsed;
-    private boolean previousMouse, previousQ, previousE, previousP, previousRSkill, previousEnter, previousEscape, previousC, previousInventory, previousTalent;
+    private boolean previousMouse, previousRightMouse, previousQ, previousE, previousP, previousRSkill, previousEnter, previousEscape, previousC, previousInventory, previousTalent;
     private float aimX = 1f, aimY, heroFacingX = 1f, heroFacingY, attackAnimTimer;
     private boolean heroWalking;
     private String banner = "ПЕПЕЛЬНЫЕ КАТАКОМБЫ";
@@ -85,15 +89,19 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     public boolean isPlaying() { return state == 1; }
     float experienceThreshold() { return nextXp; }
+    void setAudio(DesktopAudio audio) { this.audio = audio; if (audio != null) audio.setTown(inTown); }
+    void closeAudio() { if (audio != null) audio.close(); }
 
     @Override public void update(float dt) {
         elapsed += dt;
+        if (audio != null) audio.setTown(inTown);
         particles.update(dt);
         floatingTexts.update(dt);
         width = Math.max(1, inputWidth());
         height = Math.max(1, inputHeight());
 
         boolean mouse = input.isMouseDown(1);
+        boolean rightMouse = input.isMouseDown(3);
         boolean q = input.isKeyDown(java.awt.event.KeyEvent.VK_Q);
         boolean e = input.isKeyDown(java.awt.event.KeyEvent.VK_E);
         boolean p = input.isKeyDown(java.awt.event.KeyEvent.VK_P);
@@ -123,9 +131,11 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 characterPanel = characterPanel == 5 ? 0 : 5;
             if (heroKey && !previousHero && inTown)
                 characterPanel = characterPanel == 6 ? 0 : 6;
-            if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE,
+            if (characterPanel == 0) {
+                if (rightMouse && !previousRightMouse) setMoveTargetFromMouse();
+                updatePlaying(dt, mouse, q && !previousQ, e && !previousE,
                     rSkill && !previousRSkill, p && !previousP, interact && !previousInteract);
-            else if (characterPanel == 4) {
+            } else if (characterPanel == 4) {
                 if (interact && !previousInteract) storyPage = (storyPage + 1) % 4;
             } else if (characterPanel == 5) updateSpecializationHotkeys();
             else if (characterPanel == 6) updateHeroHotkeys();
@@ -136,6 +146,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
 
         previousMouse = mouse;
+        previousRightMouse = rightMouse;
         previousQ = q;
         previousE = e;
         previousP = p;
@@ -194,20 +205,52 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void generateMap() {
-        for (int y = 0; y < MAP_H; y++) {
-            for (int x = 0; x < MAP_W; x++) {
-                map[y * MAP_W + x] = (x == 0 || y == 0 || x == MAP_W - 1 || y == MAP_H - 1)
-                        ? WALL : FLOOR;
-            }
+        java.util.Arrays.fill(map, WALL);
+        // Five distinct chambers connected by readable two-tile corridors.
+        carveRoom(4, 4, 15, 15);
+        carveRoom(32, 4, 43, 15);
+        carveRoom(17, 17, 30, 30);
+        carveRoom(4, 32, 15, 43);
+        carveRoom(32, 32, 43, 43);
+        // NW and NE chambers join the central hall through bent passages.
+        carveCorridor(9, 15, 9, 23); carveCorridor(9, 23, 17, 23);
+        carveCorridor(38, 15, 38, 23); carveCorridor(30, 23, 38, 23);
+        // Southern chambers use the same two-tile passage width.
+        carveCorridor(9, 30, 9, 32); carveCorridor(9, 30, 17, 30);
+        carveCorridor(38, 30, 38, 32); carveCorridor(30, 30, 38, 30);
+        // Broken pillars and rubble create cover without sealing any route.
+        addPillar(8, 8); addPillar(11, 12);
+        addPillar(36, 8); addPillar(40, 12);
+        addPillar(8, 36); addPillar(12, 40);
+        addPillar(36, 36); addPillar(40, 40);
+        // Keep the central arrival chamber clear for the hero and portal stairs.
+        for (int y = 20; y <= 27; y++) for (int x = 20; x <= 27; x++)
+            map[y * MAP_W + x] = FLOOR;
+    }
+
+    private void carveRoom(int left, int top, int right, int bottom) {
+        for (int y = top; y <= bottom; y++)
+            for (int x = left; x <= right; x++) map[y * MAP_W + x] = FLOOR;
+    }
+
+    private void carveCorridor(int x1, int y1, int x2, int y2) {
+        int dx = Integer.compare(x2, x1), dy = Integer.compare(y2, y1);
+        int x = x1, y = y1;
+        while (true) {
+            for (int oy = 0; oy < 2; oy++) for (int ox = 0; ox < 2; ox++)
+                if (x + ox > 0 && x + ox < MAP_W - 1 && y + oy > 0 && y + oy < MAP_H - 1)
+                    map[(y + oy) * MAP_W + x + ox] = FLOOR;
+            if (x == x2 && y == y2) break;
+            if (x != x2) x += dx;
+            else if (y != y2) y += dy;
         }
-        // Sparse ruins leave broad, navigable lanes around the central spawn.
-        for (int i = 0; i < 95; i++) {
-            int x = 2 + random.nextInt(MAP_W - 4);
-            int y = 2 + random.nextInt(MAP_H - 4);
-            float wx = (x + 0.5f) * TILE, wy = (y + 0.5f) * TILE;
-            if (GameMath.distanceSquared(wx, wy, MAP_W * TILE * 0.5f, MAP_H * TILE * 0.5f) < 220f * 220f) continue;
-            map[y * MAP_W + x] = random.nextBoolean() ? WALL : ROCK;
-        }
+    }
+
+    private void addPillar(int x, int y) {
+        map[y * MAP_W + x] = WALL;
+        map[y * MAP_W + x + 1] = WALL;
+        map[(y + 1) * MAP_W + x] = WALL;
+        map[(y + 1) * MAP_W + x + 1] = WALL;
     }
 
     private void spawnWave() {
@@ -292,6 +335,21 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 - (down(java.awt.event.KeyEvent.VK_W, java.awt.event.KeyEvent.VK_UP) ? 1f : 0f);
         float[] direction = new float[2];
         float moveLength = GameMath.normalizeVector(dx, dy, 1f, direction);
+        if (moveLength > 0f) {
+            movePath.clear();
+            movePathIndex = 0;
+        } else {
+            while (movePathIndex < movePath.size()) {
+                Point step = movePath.get(movePathIndex);
+                float tx = (step.x + 0.5f) * TILE, ty = (step.y + 0.5f) * TILE;
+                float toX = tx - playerX, toY = ty - playerY;
+                if (toX * toX + toY * toY <= 10f * 10f) { movePathIndex++; continue; }
+                GameMath.normalizeDirection(toX, toY, direction);
+                moveLength = 1f;
+                break;
+            }
+            if (movePathIndex >= movePath.size()) { movePath.clear(); movePathIndex = 0; }
+        }
         heroWalking = moveLength > 0f && dashTime <= 0f;
         if (dash && dashCooldown <= 0f) activateClassDash();
         if (dashTime > 0f) updateClassDash(dt);
@@ -650,6 +708,17 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         return out;
     }
 
+    private void setMoveTargetFromMouse() {
+        float cameraX = playerX - width * 0.5f + DesktopHitFeedback.cameraOffset(shakeTimer, elapsed, 0);
+        float cameraY = playerY - height * 0.5f + DesktopHitFeedback.cameraOffset(shakeTimer, elapsed, 1);
+        float worldX = input.mouseX() + cameraX;
+        float worldY = input.mouseY() + cameraY;
+        movePath.clear();
+        movePath.addAll(DesktopPathfinder.findPath(map, MAP_W, MAP_H, TILE,
+                playerX, playerY, worldX, worldY));
+        movePathIndex = 0;
+    }
+
     private void movePlayer(float dx, float dy) {
         float nx = playerX + dx;
         if (!isBlocked(nx, playerY, PLAYER_R)) playerX = nx;
@@ -926,7 +995,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void drawTitle(Graphics2D g, String title, String subtitle) {
         centered(g, title, height / 2 - 50, 42, new Color(225, 180, 105));
         centered(g, subtitle, height / 2 + 12, 18, Color.WHITE);
-        centered(g, "WASD — движение   МЫШЬ — атака   Q — волна   E — рывок   P — зелье   ESC — пауза",
+        centered(g, "WASD или ПКМ — движение   ЛКМ — атака   Q — волна   E — рывок   P — зелье   ESC — пауза",
                 height / 2 + 66, 14, new Color(190, 195, 205));
         centered(g, "Лучший этаж: " + saves.getInt("desktop-best-floor", 1), height / 2 + 102, 14,
                 new Color(160, 170, 185));
@@ -945,6 +1014,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             int sx = Math.round(x * TILE - cameraX), sy = Math.round(y * TILE - cameraY);
             byte tile = map[y * MAP_W + x];
             graphics.drawTile(g, tile, inTown, x, y, map, MAP_W, MAP_H, sx, sy, (int) TILE);
+            if (!inTown && tile != WALL) graphics.drawDungeonDetail(g, x, y, sx, sy, (int) TILE);
         }
         if (inTown) drawTown(g, cameraX, cameraY);
         for (DesktopLootSystem.Drop drop : loot.drops()) {
@@ -986,6 +1056,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.drawString("Этаж " + floor + "   Уровень " + level + "   Опыт " + xp + "/" + nextXp, 28, 84);
         g.drawString("Убийства: " + kills + "   Зелья: " + potions + "   Золото: " + gold, 28, 116);
         g.drawString("Ресурс: " + (int) resource + "/" + (int) maxResource, 28, 188);
+        g.drawString("ПКМ — идти к точке | WASD — ручное управление | ЛКМ — атака", 28, 212);
         if (inTown) {
             g.drawString("EMBERFALL — WASD движение | F — поговорить / открыть портал", 28, 140);
             g.drawString("H — класс | S — специализация | T — таланты | I — инвентарь | C — достижения", 28, 164);
@@ -1135,6 +1206,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void generateTown() {
         DesktopTownSystem.generate(map, MAP_W, MAP_H);
         inTown = true;
+        movePath.clear(); movePathIndex = 0;
         townNpcPanel = -1;
         characterPanel = 0;
         playerX = DesktopTownSystem.spawnX(MAP_W, TILE);
@@ -1172,6 +1244,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
         if (DesktopTownSystem.nearPortal(playerX, playerY, TILE)) {
             inTown = false;
+            movePath.clear(); movePathIndex = 0;
             characterPanel = 0;
             townNpcPanel = -1;
             playerX = MAP_W * TILE * 0.5f;

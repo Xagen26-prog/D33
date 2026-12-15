@@ -15,6 +15,14 @@ import java.util.List;
 /** Java2D world VFX: soft additive glows, projectile trails, ambient motes and radial lighting. */
 final class DesktopVfxRenderer {
     private static BufferedImage lightBuffer;
+    private static final float[][] DUNGEON_TORCHES = {
+            // Four braziers frame the first chamber, so the entrance is never unlit.
+            {18.5f * 48f, 18.5f * 48f}, {29.5f * 48f, 18.5f * 48f},
+            {18.5f * 48f, 29.5f * 48f}, {29.5f * 48f, 29.5f * 48f},
+            // Additional braziers mark the distant chambers.
+            {6.5f * 48f, 6.5f * 48f}, {41.5f * 48f, 6.5f * 48f},
+            {6.5f * 48f, 40.5f * 48f}, {41.5f * 48f, 40.5f * 48f}
+    };
     private DesktopVfxRenderer() { }
 
     static void drawWorld(Graphics2D g, int width, int height, float cameraX, float cameraY,
@@ -53,6 +61,7 @@ final class DesktopVfxRenderer {
                 glow(g, nx, ny - 30, 48, new Color(255, 183, 92, 48), new Color(255, 183, 92, 0));
             }
         } else {
+            drawDungeonTorches(g, cx, cy, time);
             // Subtle drifting ember haze gives the dungeon a living atmosphere.
             for (int i = 0; i < 7; i++) {
                 float wx = (float)(7 + i * 5 + Math.sin(time * .17 + i * 2.1) * 1.8) * 48f;
@@ -60,6 +69,32 @@ final class DesktopVfxRenderer {
                 float sx = wx - cx, sy = wy - cy;
                 if (sx > -100 && sx < w + 100 && sy > -100 && sy < h + 100)
                     glow(g, sx, sy, 38, new Color(255, 112, 48, 28), new Color(255, 112, 48, 0));
+            }
+        }
+    }
+
+    private static void drawDungeonTorches(Graphics2D g, float cx, float cy, float time) {
+        for (int i = 0; i < DUNGEON_TORCHES.length; i++) {
+            float x = DUNGEON_TORCHES[i][0] - cx, y = DUNGEON_TORCHES[i][1] - cy;
+            if (x < -90 || x > 820 || y < -90 || y > 660) continue;
+            float flicker = 1f + .15f * (float)Math.sin(time * 16f + i * 1.7f)
+                    + .07f * (float)Math.sin(time * 27f + i * 2.4f);
+            glow(g, x, y - 10, 64f * flicker,
+                    new Color(255, 125, 45, 130), new Color(255, 80, 20, 0));
+            g.setColor(new Color(37, 31, 31));
+            g.fillRoundRect(Math.round(x - 7), Math.round(y - 3), 14, 25, 4, 4);
+            g.setColor(new Color(105, 71, 48));
+            g.fillRoundRect(Math.round(x - 4), Math.round(y - 8), 8, 14, 3, 3);
+            g.setColor(new Color(255, 100, 28, 225));
+            g.fill(new Ellipse2D.Float(x - 6, y - 21 - flicker * 2, 12, 22 * flicker));
+            g.setColor(new Color(255, 218, 125, 245));
+            g.fill(new Ellipse2D.Float(x - 2.6f, y - 17 - flicker, 5.2f, 14 * flicker));
+            for (int k = 0; k < 3; k++) {
+                float phase = time * (1.7f + k * .25f) + i * 2.2f + k;
+                float sx = x + (float)Math.sin(phase * 2.1f) * (4 + k * 2);
+                float sy = y - 23 - (phase * 13f % 25f);
+                g.setColor(new Color(255, 180 + k * 20, 80, 120 + k * 35));
+                g.fill(new Ellipse2D.Float(sx, sy, 2.5f, 2.5f));
             }
         }
     }
@@ -213,11 +248,8 @@ final class DesktopVfxRenderer {
                     cutLight(mask, DesktopTownSystem.npcX(i, 48, 48f) - cx,
                             DesktopTownSystem.npcY(i, 48, 48f) - cy, 105f);
             } else {
-                for (int i = 0; i < 6; i++) {
-                    float tx = (8 + i * 5) * 48f;
-                    float ty = (9 + ((i * 11 + floor * 3) % 28)) * 48f;
-                    cutLight(mask, tx - cx, ty - cy, 72f);
-                }
+                for (float[] torch : DUNGEON_TORCHES)
+                    cutLight(mask, torch[0] - cx, torch[1] - cy, 138f);
             }
             for (GameEntities.Enemy e : enemies) if (!e.dead && e.type == EnemyBrain.BOSS)
                 cutLight(mask, e.x - cx, e.y - cy, 150f);
