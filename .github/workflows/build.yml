@@ -1,8 +1,11 @@
-name: Build APK
+name: Build Android APKs
 
 on:
   push:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -18,11 +21,63 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build debug and optimized release APKs
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt ${attempt}/3"
+            gradle assembleDebug assembleRelease --no-daemon 2>&1 | tee build.log
+            status=${PIPESTATUS[0]}
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi '429|Too Many Requests' build.log; then
+              exit "$status"
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Maven Central rate limit detected; retrying in 20 seconds..."
+              sleep 20
+            fi
+          done
+          exit 1
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
         with:
           name: AshenCrusade-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload optimized release APK (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: AshenCrusade-release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+
+  build-desktop-platform:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Compile Windows desktop platform module
+        run: gradle :desktop:clean :desktop:build :desktop:check --no-daemon
+
+      - name: Upload desktop platform JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: AshenCrusade-desktop-platform
+          path: desktop/build/libs/ashen-crusade-desktop-platform.jar
+          if-no-files-found: error

@@ -1,0 +1,55 @@
+package com.ashencrusade.desktop;
+
+import javax.swing.JFrame;
+import javax.swing.SwingUtilities;
+import java.awt.Canvas;
+import java.awt.Dimension;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+
+/** Window and lifecycle host for the Java2D desktop port. */
+public final class DesktopWindow implements AutoCloseable {
+    private final JFrame frame;
+    private final Canvas canvas;
+    private final DesktopInput input;
+    private final DesktopGameLoop loop;
+
+    public DesktopWindow(String title, DesktopGameLoop.Game game) {
+        if (game == null) throw new IllegalArgumentException("game callback is required");
+        frame = new JFrame(title);
+        canvas = new Canvas();
+        input = new DesktopInput();
+        input.attach(canvas);
+        loop = new DesktopGameLoop(canvas, game);
+
+        frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        frame.add(canvas);
+        frame.setMinimumSize(new Dimension(960, 540));
+        frame.pack();
+        frame.setLocationRelativeTo(null);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosing(WindowEvent e) { close(); }
+        });
+    }
+
+    public DesktopInput input() { return input; }
+    public Canvas canvas() { return canvas; }
+
+    public void show() {
+        runOnUiThread(() -> {
+            frame.setVisible(true);
+            canvas.requestFocusInWindow();
+            loop.start();
+        });
+    }
+
+    private void runOnUiThread(Runnable action) {
+        if (SwingUtilities.isEventDispatchThread()) action.run();
+        else SwingUtilities.invokeLater(action);
+    }
+
+    @Override public void close() {
+        loop.close();
+        runOnUiThread(frame::dispose);
+    }
+}

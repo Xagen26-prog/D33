@@ -175,6 +175,7 @@ final class Renderer {
         if (st == GameView.STATE_INV) drawInventory(c);
         else if (st == GameView.STATE_MENU) drawMenu(c);
         else if (st == GameView.STATE_TALENT) drawTalents(c);
+        else if (st == GameView.STATE_ACHIEVEMENTS) drawAchievements(c);
         else if (st == GameView.STATE_DEAD) drawDead(c);
     }
 
@@ -192,13 +193,13 @@ final class Renderer {
     void text(Canvas c, String s, float x, float y, float size, int color, float alpha, boolean center) {
         textP.setTextSize(size);
         textP.setTextAlign(center ? Paint.Align.CENTER : Paint.Align.LEFT);
-        paintText(c, s, x, y, size, color, alpha);
+        paintText(c, LocaleRU.tr(s), x, y, size, color, alpha);
     }
 
     void textR(Canvas c, String s, float x, float y, float size, int color) {
         textP.setTextSize(size);
         textP.setTextAlign(Paint.Align.RIGHT);
-        paintText(c, s, x, y, size, color, 1f);
+        paintText(c, LocaleRU.tr(s), x, y, size, color, 1f);
     }
 
     void paintText(Canvas c, String s, float x, float y, float size, int color, float alpha) {
@@ -988,6 +989,30 @@ final class Renderer {
         float x = e.x, y = e.y, r = e.r;
         boolean flash = e.hitFlash > 0;
         shadow(c, x, y + r * 0.7f, r * 1.4f);
+        if (e.elite) {
+            int eliteColor = e.eliteAffix == 0 ? 0xFF8FB8FF : (e.eliteAffix == 1 ? 0xFFFFD45A : 0xFFB78AFF);
+            stroke.setColor(eliteColor);
+            stroke.setStrokeWidth(3f);
+            c.drawCircle(x, y - r * 0.35f, r + 5f, stroke);
+            fill.setColor(eliteColor);
+            path.reset();
+            path.moveTo(x, y - r * 2.45f);
+            path.lineTo(x - 8, y - r * 1.75f);
+            path.lineTo(x + 8, y - r * 1.75f);
+            path.close();
+            c.drawPath(path, fill);
+        }
+        if (e.type == GameView.T_BOSS) {
+            int bossColor = e.bossPhase == 3 ? 0xFFFF654F : (e.bossPhase == 2 ? 0xFFFFB34D : 0xFFB78AFF);
+            stroke.setColor(bossColor);
+            stroke.setStrokeWidth(3.5f);
+            c.drawCircle(x, y - r * 0.2f, r + 8f + (float)Math.sin(time * 5) * 2f, stroke);
+            if (e.bossWarn > 0) {
+                stroke.setColor(0xFFFF5A4A);
+                stroke.setStrokeWidth(2.5f);
+                c.drawCircle(x, y, r + 22f + (0.75f - e.bossWarn) * 28f, stroke);
+            }
+        }
         float bob = (float) Math.sin(time * 8 + x) * 1.5f;
         boolean walk = e.aggro;
         float step = walk ? (float) Math.sin(time * 10 + x) : 0f;
@@ -1248,15 +1273,23 @@ final class Renderer {
         text(c, GameView.CLASS_NAME[cls] + "  Lv " + g.level, x, y, 16 * d, 0xFFFFD24A, 1f, false);
         text(c, Defs.SPEC_NAME[cls][g.spec], x, y + 16 * d, 11 * d, 0xFFB8C8E8, 1f, false);
         drawMinimap(c, x, y + 26 * d);
+        if (!g.inTown) {
+            float qy = y + 174 * d;
+            text(c, "ЗАДАНИЕ", x, qy, 10 * d, 0xFFFFD24A, 1f, false);
+            text(c, g.questTitle(), x, qy + 14 * d, 9 * d, 0xFFE8E0D0, 1f, false);
+            String qp = g.questId == 1 ? Math.min(g.floor, g.questTarget()) + "/" + g.questTarget()
+                    : g.questProgress + "/" + g.questTarget();
+            text(c, qp + "  -  Выполнено: " + g.questCompletions, x, qy + 27 * d, 9 * d, 0xFFB8C8E8, 1f, false);
+        }
 
         // top right
         float rx = W - 14 * d;
         textR(c, g.inTown ? "Emberfall" : "Floor " + g.floor, rx, 24 * d, 18 * d, 0xFFFFFFFF);
         textR(c, "Gold " + g.gold, rx, 44 * d, 14 * d, 0xFFE8B923);
         textR(c, "Kills " + g.kills, rx, 62 * d, 12 * d, 0xFFCCCCCC);
-        int[] ics = {Gfx.I_BAG, Gfx.I_STAR, Gfx.I_PORTAL, g.snd.isMuted() ? Gfx.I_MUTE : Gfx.I_SOUND};
-        String[] labs = {"BAG", "TALENTS", "TOWN", g.snd.isMuted() ? "OFF" : "SOUND"};
-        for (int i = 0; i < 4; i++) {
+        int[] ics = {Gfx.I_BAG, Gfx.I_STAR, Gfx.I_PORTAL, g.snd.isMuted() ? Gfx.I_MUTE : Gfx.I_SOUND, Gfx.I_STAR};
+        String[] labs = {"BAG", "TALENTS", "TOWN", g.snd.isMuted() ? "OFF" : "SOUND", "ACH"};
+        for (int i = 0; i < 5; i++) {
             float l = g.hbL(i), t = g.hbT(), w = g.hbW(), h = g.hbH();
             fill.setColor(0xCC15121A);
             rect.set(l, t, l + w, t + h);
@@ -1413,6 +1446,14 @@ final class Renderer {
                 ty += 16 * d;
                 text(c, g.affixLine(it, a), dx + 10 * d, ty, 11.5f * d, 0xFF8FB0FF, 1f, false);
             }
+            if (it.uniqueEffect >= 0) {
+                ty += 17 * d;
+                text(c, g.uniqueLine(it), dx + 10 * d, ty, 11 * d, 0xFFFFB45C, 1f, false);
+            }
+            if (it.setId >= 0) {
+                ty += 17 * d;
+                text(c, g.setLine(it), dx + 10 * d, ty, 10.5f * d, 0xFFFFD36A, 1f, false);
+            }
             for (int k = 0; k < it.sockets && k < 2; k++) {
                 ty += 16 * d;
                 if (it.gem[k] > 0) {
@@ -1536,6 +1577,29 @@ final class Renderer {
         if (g.invMsgT > 0) text(c, g.invMsg, l + w / 2, t + 28 * d, 12 * d, 0xFFFF6B6B, 1f, true);
     }
 
+    void drawAchievements(Canvas c) {
+        fill.setColor(0xB0000000); c.drawRect(0, 0, W, H, fill);
+        float l = g.mpL(), t = g.mpT(), w = g.mpW(), h = g.mpH(); panel(c, l, t, w, h);
+        text(c, "ДОСТИЖЕНИЯ", l + 18 * d, t + 28 * d, 18 * d, 0xFFFFD24A, 1f, false);
+        button(c, l + w - 48 * d, t + 6 * d, 42 * d, 32 * d, "X", 0xFF601818, true);
+        int done = 0; for (boolean claimed : g.achievementClaimed) if (claimed) done++;
+        text(c, "Открыто: " + done + "/8", l + 18 * d, t + 48 * d, 11 * d, 0xFF9FC4FF, 1f, false);
+        float rowH = Math.min(48 * d, (h - 76 * d) / 8f);
+        for (int i = 0; i < 8; i++) {
+            float y = t + 62 * d + i * rowH; boolean complete = g.achievementClaimed[i];
+            fill.setColor(complete ? 0xFF202C20 : 0xFF17141D);
+            rect.set(l + 12 * d, y, l + w - 12 * d, y + rowH - 3 * d); c.drawRoundRect(rect, 5 * d, 5 * d, fill);
+            text(c, (complete ? "✓ " : "◇ ") + GameView.ACH_NAME[i], l + 20 * d, y + 15 * d, 11 * d, complete ? 0xFF8FE08F : 0xFFE8E0D8, 1f, false);
+            text(c, GameView.ACH_DESC[i], l + 20 * d, y + 29 * d, 9 * d, 0xFFAAA5B0, 1f, false);
+            float bx = l + w - 100 * d, by = y + rowH - 13 * d, bw = 78 * d;
+            fill.setColor(0xFF393440); c.drawRoundRect(bx, by, bx + bw, by + 5 * d, 3 * d, 3 * d, fill);
+            fill.setColor(complete ? 0xFF6BE06B : 0xFFE0AE42);
+            c.drawRoundRect(bx, by, bx + bw * Math.min(1f, g.achievementProgress[i] / (float) GameView.ACH_TARGET[i]), by + 5 * d, 3 * d, 3 * d, fill);
+            textR(c, complete ? "ВЫПОЛНЕНО" : (g.achievementProgress[i] + "/" + GameView.ACH_TARGET[i] + "  +" + GameView.ACH_REWARD[i] + " зол."), l + w - 18 * d, y + 16 * d, 8.5f * d, complete ? 0xFF8FE08F : 0xFFE8B923);
+        }
+        text(c, "Награда выдаётся автоматически при выполнении", l + w / 2, t + h - 8 * d, 9 * d, 0xFF9A95A5, 1f, true);
+    }
+
     // =================================================================
     // portal and mercenary menus
     // =================================================================
@@ -1558,6 +1622,24 @@ final class Renderer {
             button(c, mx[0], mx[1], mx[2], mx[3], "DEEPEST", 0xFF303050, true);
             button(c, en[0], en[1], en[2], en[3], "ENTER", 0xFF204820, true);
             button(c, cs[0], cs[1], cs[2], cs[3], "STAY", 0xFF483018, true);
+        } else if (g.menuType == 5) {
+            text(c, g.storySpeaker(), l + 18 * d, t + 34 * d, 19 * d, 0xFFFFD24A, 1f, false);
+            text(c, "ХРОНИКИ ПЕПЕЛЬФОЛЛА", l + 18 * d, t + 62 * d, 11 * d, 0xFF9FC4FF, 1f, false);
+            String line = g.storyLine();
+            String[] words = line.split(" ");
+            String row = "";
+            int lineNo = 0;
+            float yy = t + 112 * d;
+            for (int i = 0; i < words.length; i++) {
+                String candidate = row.length() == 0 ? words[i] : row + " " + words[i];
+                if (candidate.length() > 42 && row.length() > 0) {
+                    text(c, row, l + 22 * d, yy + lineNo * 24 * d, 13 * d, 0xFFE6E0D8, 1f, false);
+                    lineNo++;
+                    row = words[i];
+                } else row = candidate;
+            }
+            if (row.length() > 0) text(c, row, l + 22 * d, yy + lineNo * 24 * d, 13 * d, 0xFFE6E0D8, 1f, false);
+            text(c, g.storyPage < 3 ? "КОСНИТЕСЬ, ЧТОБЫ ПРОДОЛЖИТЬ" : "КОСНИТЕСЬ, ЧТОБЫ ЗАКРЫТЬ", l + w / 2, t + h - 28 * d, 11 * d, 0xFFFFD24A, 1f, true);
         } else {
             text(c, "CAPTAIN DROSS: MERCENARIES", l + 18 * d, t + 28 * d, 18 * d, 0xFFFFD24A, 1f, false);
             for (int i = 0; i < 3; i++) {

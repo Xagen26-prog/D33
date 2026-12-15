@@ -15,6 +15,13 @@ import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 
+import com.ashencrusade.core.GameMath;
+import com.ashencrusade.core.GameCombat;
+import com.ashencrusade.core.EnemyBrain;
+import com.ashencrusade.core.BossBrain;
+import com.ashencrusade.core.ProjectileMotion;
+import com.ashencrusade.core.GameEntities;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -28,7 +35,7 @@ import java.util.Random;
 public class GameView extends SurfaceView implements SurfaceHolder.Callback, Runnable {
 
     // ---------- constants ----------
-    static final int STATE_TITLE = 0, STATE_PLAY = 1, STATE_DEAD = 2, STATE_INV = 3, STATE_CLASS = 4, STATE_MENU = 5, STATE_TALENT = 6;
+    static final int STATE_TITLE = 0, STATE_PLAY = 1, STATE_DEAD = 2, STATE_INV = 3, STATE_CLASS = 4, STATE_MENU = 5, STATE_TALENT = 6, STATE_ACHIEVEMENTS = 7;
     static final int N = 60;                 // dungeon size in tiles
     static final float TS = 64f;             // tile size
     static final float WORLD = N * TS;
@@ -69,50 +76,23 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     static final float[] SLOT_BASE = {6f, 4f, 8f, 3f, 2.5f, 15f};
     static final float[] SLOT_SCALE = {0.14f, 0.14f, 0.14f, 0.14f, 0.05f, 0.14f};
 
-    // ---------- classes ----------
-    static class Item {
-        int slot, rarity, nAff, plus, sockets;
-        int[] gem = new int[2];
-        float val;
-        int[] affT = new int[3];
-        float[] affV = new float[3];
-        String name;
-    }
+    // ---------- shared platform-neutral entity models ----------
+    static class Item extends GameEntities.Item { }
 
-    static class Enemy {
-        int type;
-        float x, y, hp, maxHp, speed, dmg, r, atkCd, hitFlash, kx, ky, fx = 1, fy = 0;
-        float t1, t2, xp;
-        int dashId = -1;
-        boolean dead, aggro;
-    }
+    static class Enemy extends GameEntities.Enemy { }
 
-    static class Proj {
-        float x, y, vx, vy, dmg, life;
-    }
+    static class Proj extends GameEntities.Projectile { }
 
-    static class PProj {
-        float x, y, vx, vy, mult, life;
-        int kind;      // 0 bolt, 1 arrow
-        boolean comp;
-    }
+    static class PProj extends GameEntities.PlayerProjectile { }
 
-    static class Loot {
-        int kind;          // 0 gold, 1 health orb, 2 item
-        float x, y, amount, bob;
+    static class Loot extends GameEntities.Loot {
+        // Keep the Android renderer-facing subtype for existing inventory APIs.
         Item item;
     }
 
-    static class FText {
-        String s;
-        float x, y, t, size;
-        int color;
-    }
+    static class FText extends GameEntities.FloatingText { }
 
-    static class Part {
-        float x, y, vx, vy, life, max, size;
-        int color;
-    }
+    static class Part extends GameEntities.Particle { }
 
     // ---------- core ----------
     final Context ctx;
@@ -129,6 +109,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     boolean hasSave;
 
     final float[] tmp = new float[2];
+    final float[] moveInput = new float[2];
 
     // dungeon
     byte[] tiles = new byte[N * N];
@@ -137,6 +118,10 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     float stairsX, stairsY;
     boolean stairsActive, bossFloor;
     int floor = 1, bestFloor = 1;
+    int questId, questProgress, questCompletions;
+    final int[] achievementProgress = new int[8];
+    final boolean[] achievementClaimed = new boolean[8];
+    int storyPage;
 
     // player
     int cls;
@@ -293,6 +278,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         gold = 0;
         kills = 0;
         floor = 1;
+        questId = questProgress = questCompletions = 0;
+        for (int i = 0; i < achievementProgress.length; i++) { achievementProgress[i] = 0; achievementClaimed[i] = false; }
         bestFloor = 1;
         for (int i = 0; i < equip.length; i++) equip[i] = null;
         for (int i = 0; i < bag.length; i++) bag[i] = null;
@@ -332,9 +319,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         for (int i = 0; i < 12; i++) if (talent[i] > 0) mod[Defs.T_MOD[i]] += Defs.T_VAL[i] * talent[i];
         float dmgPct = mod[Defs.M_DMG], spd = mod[Defs.M_MOVE], hpB = 0, arm = 0;
         float ls = mod[Defs.M_LS], crit = mod[Defs.M_CRIT], wd = 0;
+        int[] setCount = new int[4];
         for (int i = 0; i < equip.length; i++) {
             Item it = equip[i];
             if (it == null) continue;
+            if (it.setId >= 0 && it.setId < setCount.length) setCount[it.setId]++;
             switch (it.slot) {
                 case 0: wd += it.val; break;
                 case 1:
@@ -352,6 +341,15 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                     default: ls += it.affV[a]; break;
                 }
             }
+            if (it.uniqueEffect >= 0) {
+                switch (it.uniqueEffect) {
+                    case 0: dmgPct += 12f; break;
+                    case 1: hpB += CLASS_HP[cls] * 0.18f; break;
+                    case 2: spd += 8f; break;
+                    case 3: ls += 2.5f; break;
+                    default: break;
+                }
+            }
             for (int g = 0; g < it.sockets && g < 2; g++) {
                 int code = it.gem[g];
                 if (code <= 0) continue;
@@ -365,6 +363,15 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 }
             }
         }
+        // Legendary set bonuses: 2 pieces unlock a minor bonus, 4 pieces a major one.
+        if (setCount[0] >= 2) dmgPct += 8f;
+        if (setCount[0] >= 4) mod[Defs.M_SKILL] += 15f;
+        if (setCount[1] >= 2) hpB += CLASS_HP[cls] * 0.12f;
+        if (setCount[1] >= 4) arm += 10f;
+        if (setCount[2] >= 2) spd += 6f;
+        if (setCount[2] >= 4) mod[Defs.M_ASPD] += 10f;
+        if (setCount[3] >= 2) ls += 1.5f;
+        if (setCount[3] >= 4) ls += 3f;
         dmgTotal = (CLASS_DMG[cls] + (level - 1) * 2.2f + wd) * (1f + dmgPct / 100f);
         armor = arm * (1f + mod[Defs.M_ARM] / 100f);
         critBonus = crit;
@@ -389,7 +396,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         b.append(it.slot).append('|').append(it.rarity).append('|').append(it.val).append('|').append(it.nAff);
         for (int i = 0; i < 3; i++) b.append('|').append(it.affT[i]).append('|').append(it.affV[i]);
         b.append('|').append(it.plus).append('|').append(it.sockets).append('|').append(it.gem[0]).append('|').append(it.gem[1]);
-        b.append('|').append(it.name);
+        b.append('|').append(it.name).append('|').append(it.uniqueEffect).append('|').append(it.setId);
         return b.toString();
     }
 
@@ -412,9 +419,13 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 it.gem[0] = Integer.parseInt(p[12]);
                 it.gem[1] = Integer.parseInt(p[13]);
                 it.name = p[14];
+                if (p.length >= 16) it.uniqueEffect = Integer.parseInt(p[15]);
+                if (p.length >= 17) it.setId = Integer.parseInt(p[16]);
             } else {
                 it.name = p[10];
             }
+            if (it.rarity == 3 && it.uniqueEffect < 0) it.uniqueEffect = Math.floorMod(it.name.hashCode(), 4);
+            if (it.rarity == 3 && it.setId < 0) it.setId = it.uniqueEffect;
             return it;
         } catch (Exception e) {
             return null;
@@ -432,6 +443,10 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             ed.putInt("floor", floor);
             ed.putInt("best", bestFloor);
             ed.putInt("kills", kills);
+            ed.putInt("questId", questId);
+            ed.putInt("questProgress", questProgress);
+            ed.putInt("questCompletions", questCompletions);
+            for (int i = 0; i < achievementProgress.length; i++) { ed.putInt("achProgress" + i, achievementProgress[i]); ed.putBoolean("achClaimed" + i, achievementClaimed[i]); }
             ed.putInt("spec", spec);
             ed.putInt("ct", compType);
             ed.putInt("cr", compRank);
@@ -456,6 +471,10 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             floor = Math.max(1, prefs.getInt("floor", 1));
             bestFloor = Math.max(floor, prefs.getInt("best", 1));
             kills = prefs.getInt("kills", 0);
+            questId = clampI(prefs.getInt("questId", 0), 0, 2);
+            questProgress = Math.max(0, prefs.getInt("questProgress", 0));
+            questCompletions = Math.max(0, prefs.getInt("questCompletions", 0));
+            for (int i = 0; i < achievementProgress.length; i++) { achievementProgress[i] = Math.max(0, prefs.getInt("achProgress" + i, 0)); achievementClaimed[i] = prefs.getBoolean("achClaimed" + i, false); }
             spec = clampI(prefs.getInt("spec", 0), 0, 2);
             compType = clampI(prefs.getInt("ct", -1), -1, 2);
             compRank = clampI(prefs.getInt("cr", 0), 0, 5);
@@ -466,6 +485,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             hp = 0;
             recalc();
             hp = maxHp;
+            updateAchievement(0, kills);
+            updateAchievement(3, bestFloor);
+            updateAchievement(4, level);
+            updateAchievement(7, questCompletions);
+            updateSetAchievement();
             return true;
         } catch (Exception e) {
             return false;
@@ -473,7 +497,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     static int clampI(int v, int lo, int hi) {
-        return v < lo ? lo : (v > hi ? hi : v);
+        return GameMath.clampInt(v, lo, hi);
     }
 
     // ---------- dungeon generation ----------
@@ -546,8 +570,20 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             for (int k = 0; k < cnt; k++) {
                 float q = rnd.nextFloat();
                 int type = T_HOLLOW;
-                if (floor >= 3 && q < 0.18f) type = T_BRUTE;
-                else if (floor >= 2 && q < 0.45f) type = T_ARCHER;
+                int zone = biomeId();
+                if (zone == 0) {
+                    if (floor >= 3 && q < 0.18f) type = T_BRUTE;
+                    else if (floor >= 2 && q < 0.45f) type = T_ARCHER;
+                } else if (zone == 1) {
+                    if (q < 0.24f) type = T_ARCHER;
+                    else if (q < 0.43f) type = T_BRUTE;
+                } else if (zone == 2) {
+                    if (q < 0.32f) type = T_BRUTE;
+                    else if (q < 0.52f) type = T_ARCHER;
+                } else {
+                    if (q < 0.38f) type = T_BRUTE;
+                    else if (q < 0.68f) type = T_ARCHER;
+                }
                 spawnInRoom(type, s, r);
             }
             for (int k = 0; k < 2; k++) {
@@ -559,7 +595,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         dropLoot(1, px + 90, py, 0, null);
 
         placeCompanion();
-        bannerText = bossFloor ? "FLOOR " + floor + " - THE ASH WARDEN" : "FLOOR " + floor;
+        bannerText = biomeName() + " - " + (bossFloor ? "ЭТАЖ " + floor + ": ПЕПЕЛЬНЫЙ СТРАЖ" : "ЭТАЖ " + floor);
         bannerT = 2.6f;
     }
 
@@ -596,6 +632,13 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             default:
                 e.hp = 40 * s; e.speed = 105; e.dmg = 9 * s; e.r = 16; e.xp = 12;
                 break;
+        }
+        if (type != T_BOSS && floor >= 3 && rnd.nextFloat() < 0.10f) {
+            e.elite = true;
+            e.eliteAffix = rnd.nextInt(3);
+            if (e.eliteAffix == 0) { e.hp *= 1.75f; e.dmg *= 1.12f; }
+            else if (e.eliteAffix == 1) { e.speed *= 1.38f; e.dmg *= 1.18f; }
+            else { e.hp *= 1.30f; e.dmg *= 1.45f; }
         }
         e.maxHp = e.hp;
         e.atkCd = 0.5f + rnd.nextFloat();
@@ -765,11 +808,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             menuTap(x, y);
             return;
         }
-        if (state == STATE_TALENT) {
-            talentTap(x, y);
+        if (state == STATE_TALENT) { talentTap(x, y); return; }
+        if (state == STATE_ACHIEVEMENTS) {
+            if (hit(x, y, mpL() + mpW() - 48 * d, mpT() + 6 * d, 42 * d, 32 * d) || hit(x, y, mpL(), mpT(), mpW(), mpH())) closeUi();
             return;
         }
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             if (hit(x, y, hbL(i), hbT(), hbW(), hbH())) {
                 hudButton(i);
                 return;
@@ -853,6 +897,32 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         return it.plus > 0 ? it.name + " +" + it.plus : it.name;
     }
 
+    static final String[] ACH_NAME = {"Истребитель", "Охотник на элиту", "Падение Стражей", "Покоритель глубин", "Опытный герой", "Коллекционер реликтов", "Собиратель комплекта", "Выполняющий поручения"};
+    static final String[] ACH_DESC = {"Победить 50 врагов", "Победить 10 элитных врагов", "Победить 3 боссов", "Достичь 10 этажа", "Достичь 10 уровня", "Найти 3 легендарных предмета", "Надеть 4 части одного комплекта", "Завершить 3 задания"};
+    static final int[] ACH_TARGET = {50, 10, 3, 10, 10, 3, 4, 3};
+    static final int[] ACH_REWARD = {100, 150, 250, 200, 150, 250, 300, 150};
+
+    void updateAchievement(int id, int value) {
+        if (id < 0 || id >= achievementProgress.length) return;
+        achievementProgress[id] = Math.max(achievementProgress[id], Math.min(ACH_TARGET[id], value));
+        if (!achievementClaimed[id] && achievementProgress[id] >= ACH_TARGET[id]) {
+            achievementClaimed[id] = true;
+            gold += ACH_REWARD[id];
+            bannerText = "ДОСТИЖЕНИЕ: " + ACH_NAME[id] + "  +" + ACH_REWARD[id] + " ЗОЛОТА";
+            bannerT = 3f;
+            snd.play(SoundEngine.LEVEL);
+            saveGame();
+        }
+    }
+
+    void updateSetAchievement() {
+        int[] counts = new int[4];
+        for (Item it : equip) if (it != null && it.setId >= 0 && it.setId < counts.length) counts[it.setId]++;
+        int best = 0;
+        for (int count : counts) best = Math.max(best, count);
+        updateAchievement(6, best);
+    }
+
     void say(String m) {
         invMsg = m;
         invMsgT = 2.2f;
@@ -921,6 +991,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         equip[it.slot] = it;
         bag[i] = cur;
         recalc();
+        updateSetAchievement();
         selType = 1;
         selIdx = it.slot;
         snd.play(SoundEngine.ITEM);
@@ -975,13 +1046,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             }
         }
 
-        float mx = joyDx, my = joyDy;
-        float ml = (float) Math.sqrt(mx * mx + my * my);
-        if (ml > 1f) {
-            mx /= ml;
-            my /= ml;
-            ml = 1f;
-        }
+        float ml = GameMath.normalizeVector(joyDx, joyDy, 1f, moveInput);
+        float mx = moveInput[0], my = moveInput[1];
         moving = ml > 0.12f;
         if (moving && atkAnim <= 0) {
             faceX = mx / ml;
@@ -1057,10 +1123,56 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     void nextFloor() {
         floor++;
+        questOnFloor(floor);
         if (floor > bestFloor) bestFloor = floor;
+        updateAchievement(3, bestFloor);
         hp = Math.min(maxHp, hp + maxHp * 0.3f);
         snd.play(SoundEngine.STAIRS);
         genFloor();
+        saveGame();
+    }
+
+    int biomeId() { return Math.min(3, Math.max(0, (floor - 1) / 5)); }
+
+    String biomeName() {
+        switch (biomeId()) {
+            case 1: return "Чёрный лес";
+            case 2: return "Ледяные склепы";
+            case 3: return "Пепельные пустоши";
+            default: return "Забытые катакомбы";
+        }
+    }
+
+    String questTitle() {
+        if (questId == 0) return "Истребление: победите 15 врагов";
+        if (questId == 1) return "Исследование: достигните 5 этажа";
+        return "Охота: победите босса";
+    }
+
+    int questTarget() { return questId == 0 ? 15 : (questId == 1 ? 5 : 1); }
+
+    void questOnKill(boolean boss) {
+        if (questId == 0) questProgress++;
+        else if (questId == 2 && boss) questProgress = 1;
+        if (questProgress >= questTarget()) completeQuest();
+    }
+
+    void questOnFloor(int reachedFloor) {
+        if (questId == 1) {
+            questProgress = Math.max(questProgress, reachedFloor);
+            if (questProgress >= questTarget()) completeQuest();
+        }
+    }
+
+    void completeQuest() {
+        int reward = 100 + level * 20;
+        gold += reward;
+        questCompletions++;
+        updateAchievement(7, questCompletions);
+        addText(px, py - 56, "Задание выполнено! +" + reward + " золота", 0xFFFFD24A, 17);
+        snd.play(SoundEngine.LEVEL);
+        questId = (questId + 1) % 3;
+        questProgress = 0;
         saveGame();
     }
 
@@ -1235,9 +1347,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     void hitEnemy(Enemy e, float mult, float kb, boolean genRes) {
-        float dmg = dmgTotal * mult * (0.9f + rnd.nextFloat() * 0.2f);
         boolean crit = rnd.nextFloat() < (5 + critBonus) / 100f;
-        if (crit) dmg *= 2f;
+        float dmg = GameCombat.outgoingDamage(dmgTotal, mult,
+                0.9f + rnd.nextFloat() * 0.2f, crit ? 2f : 1f);
         e.hp -= dmg;
         e.hitFlash = 0.1f;
         e.aggro = true;
@@ -1258,6 +1370,10 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void killEnemy(Enemy e) {
         e.dead = true;
         kills++;
+        updateAchievement(0, kills);
+        if (e.elite) updateAchievement(1, achievementProgress[1] + 1);
+        if (e.type == T_BOSS) updateAchievement(2, achievementProgress[2] + 1);
+        questOnKill(e.type == T_BOSS);
         if (cls == 0) res = Math.min(maxRes, res + 4 * resGain);
         gainXp(e.xp);
         for (int i = 0; i < 14; i++) addPart(e.x, e.y, 0xFFC9C2A8, 1, 200, 4);
@@ -1265,10 +1381,14 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         boolean boss = e.type == T_BOSS;
         int coins = boss ? 12 : (rnd.nextFloat() < 0.7f ? 1 : 0);
         for (int i = 0; i < coins; i++) dropLoot(0, e.x, e.y, (3 + rnd.nextInt(5)) * s, null);
+        if (e.elite) {
+            dropLoot(0, e.x, e.y, (18 + rnd.nextInt(18)) * s, null);
+            if (rnd.nextFloat() < 0.35f) dropLoot(2, e.x, e.y, 0, makeItem(1, 1));
+        }
         int orbs = boss ? 3 : (rnd.nextFloat() < 0.14f ? 1 : 0);
         for (int i = 0; i < orbs; i++) dropLoot(1, e.x, e.y, 0, null);
         if (boss) {
-            dropLoot(2, e.x, e.y, 0, makeItem(2, 1));
+            dropLoot(2, e.x, e.y, 0, makeItem(3, 1));
             dropLoot(2, e.x, e.y, 0, makeItem(2, 1));
             stairsActive = true;
             bannerText = "THE WAY DOWN OPENS";
@@ -1286,6 +1406,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         while (xp >= xpNext) {
             xp -= xpNext;
             level++;
+            updateAchievement(4, level);
             xpNext *= 1.28f;
             up = true;
         }
@@ -1313,6 +1434,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         }
         l.amount = amount;
         l.item = item;
+        if (kind == 2 && item != null && item.rarity == 3) updateAchievement(5, achievementProgress[5] + 1);
         l.bob = rnd.nextFloat() * 6;
         loots.add(l);
     }
@@ -1346,11 +1468,34 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         }
         String[] nouns = it.slot == 0 ? WEAPON_NOUN[cls] : SLOT_NOUN[it.slot];
         String nm = PREFIX[rnd.nextInt(PREFIX.length)] + " " + nouns[rnd.nextInt(nouns.length)];
-        if (it.rarity == 3) nm += " of Cinders";
+        if (it.rarity == 3) {
+            it.uniqueEffect = rnd.nextInt(4);
+            it.setId = it.uniqueEffect;
+            String[] relics = {", Сердце углей", ", Клятва титана", ", Ветрокрыл", ", Похититель душ"};
+            nm += relics[it.uniqueEffect];
+        }
         it.name = nm;
         it.sockets = it.rarity == 3 ? 2 : (it.rarity == 2 ? (rnd.nextFloat() < 0.3f ? 2 : 1)
                 : (it.rarity == 1 && rnd.nextFloat() < 0.3f ? 1 : 0));
         return it;
+    }
+
+    String setLine(Item it) {
+        if (it == null || it.setId < 0 || it.setId > 3) return "";
+        String[] names = {"Сердце углей", "Клятва титана", "Ветрокрыл", "Похититель душ"};
+        int count = 0;
+        for (Item worn : equip) if (worn != null && worn.setId == it.setId) count++;
+        return "Комплект " + names[it.setId] + " — надето " + count + "/4 (2 и 4 части дают бонусы)";
+    }
+
+    String uniqueLine(Item it) {
+        switch (it.uniqueEffect) {
+            case 0: return "Уникально: +12% к урону";
+            case 1: return "Уникально: +18% к здоровью";
+            case 2: return "Уникально: +8% к скорости";
+            case 3: return "Уникально: +2.5% к похищению жизни";
+            default: return "";
+        }
     }
 
     String primaryLine(Item it) {
@@ -1427,7 +1572,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     void hurt(float dmg) {
         if (dashT > 0 || invT > 0 || state != STATE_PLAY) return;
-        dmg *= 60f / (60f + armor);
+        dmg = GameCombat.damageAfterArmor(dmg, armor);
         hp -= dmg;
         hurtFlash = 0.25f;
         townChannel = 0;
@@ -1456,39 +1601,30 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             float dist = (float) Math.sqrt(dx * dx + dy * dy) + 0.001f;
             float nx = dx / dist, ny = dy / dist;
 
-            if (!e.aggro) {
-                float wake = e.type == T_BOSS ? 520f : 380f;
-                if (dist < wake && lineOfSight(e.x, e.y, px, py)) e.aggro = true;
-            }
+            float wake = e.type == T_BOSS ? 520f : 380f;
+            boolean needsSight = (!e.aggro && dist < wake)
+                    || (e.type == T_ARCHER && e.atkCd <= 0 && dist < 520f);
+            boolean visible = needsSight && lineOfSight(e.x, e.y, px, py);
+            EnemyBrain.Decision brain = EnemyBrain.decide(
+                    e.type == T_ARCHER ? EnemyBrain.ARCHER
+                            : (e.type == T_BOSS ? EnemyBrain.BOSS : EnemyBrain.MELEE),
+                    e.aggro, dist, e.r, PR, e.atkCd, wake, visible);
+            if (brain.wake) e.aggro = true;
             float mvx = 0, mvy = 0;
             float spd = e.speed;
             if (e.aggro) {
                 e.fx = nx;
                 e.fy = ny;
                 if (e.type == T_BOSS && e.hp < e.maxHp * 0.5f) spd *= 1.3f;
-                if (e.type == T_ARCHER) {
-                    if (dist < 250) {
-                        mvx = -nx;
-                        mvy = -ny;
-                    } else if (dist > 360) {
-                        mvx = nx;
-                        mvy = ny;
-                    } else {
-                        mvx = -ny * 0.6f;
-                        mvy = nx * 0.6f;
-                    }
-                    if (e.atkCd <= 0 && dist < 520 && lineOfSight(e.x, e.y, px, py)) {
-                        e.atkCd = 2.0f;
-                        shoot(e.x, e.y, nx, ny, 330, e.dmg);
-                    }
-                } else {
-                    if (dist > e.r + PR + 4) {
-                        mvx = nx;
-                        mvy = ny;
-                    } else if (e.atkCd <= 0) {
-                        e.atkCd = e.type == T_BOSS ? 0.9f : 1.1f;
-                        hurt(e.dmg);
-                    }
+                mvx = nx * brain.forward - ny * brain.strafe;
+                mvy = ny * brain.forward + nx * brain.strafe;
+                if (brain.rangedAttack) {
+                    e.atkCd = brain.nextAttackCooldown;
+                    shoot(e.x, e.y, nx, ny, 330, e.dmg);
+                }
+                if (brain.meleeAttack) {
+                    e.atkCd = brain.nextAttackCooldown;
+                    hurt(e.dmg);
                 }
                 if (e.type == T_BOSS) bossLogic(e, dt);
             }
@@ -1529,21 +1665,41 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void bossLogic(Enemy e, float dt) {
         e.t1 += dt;
         e.t2 += dt;
-        if (e.t1 >= 4.5f) {
-            e.t1 = 0;
-            shake = Math.max(shake, 0.25f);
+        int phase = BossBrain.phaseForHealth(e.hp, e.maxHp);
+        if (phase > e.bossPhase) {
+            e.bossPhase = phase;
+            bannerText = phase == 2 ? "СТРАЖ ПЕПЛА: ЯРОСТЬ" : "СТРАЖ ПЕПЛА: ПОСЛЕДНЯЯ ФАЗА";
+            bannerT = 2.2f;
+            shake = Math.max(shake, 0.35f);
             snd.play(SoundEngine.BOSS);
-            int cnt = e.hp < e.maxHp * 0.5f ? 20 : 14;
-            float off = rnd.nextFloat() * 6.28f;
-            for (int k = 0; k < cnt; k++) {
-                float a = off + k * 6.2832f / cnt;
-                shoot(e.x, e.y, (float) Math.cos(a), (float) Math.sin(a), 230, e.dmg * 0.5f);
-            }
+            e.speed *= BossBrain.phaseSpeedMultiplier(phase);
+            e.dmg *= BossBrain.phaseDamageMultiplier(phase);
         }
-        if (e.t2 >= 9f) {
+        if (e.bossWarn > 0) {
+            e.bossWarn -= dt;
+            if (e.bossWarn <= 0) {
+                shake = Math.max(shake, 0.25f);
+                snd.play(SoundEngine.BOSS);
+                int cnt = BossBrain.volleyCount(e.bossPhase);
+                float off = rnd.nextFloat() * 6.28f;
+                for (int k = 0; k < cnt; k++) {
+                    float a = off + k * 6.2832f / cnt;
+                    shoot(e.x, e.y, (float) Math.cos(a), (float) Math.sin(a),
+                            BossBrain.volleySpeed(e.bossPhase), e.dmg * BossBrain.volleyDamageScale(e.bossPhase));
+                }
+            }
+        } else if (e.t1 >= BossBrain.volleyInterval(e.bossPhase)) {
+            e.t1 = 0;
+            e.bossWarn = 0.75f;
+            bannerText = "СТРАЖ ГОТОВИТ ВОЛНУ — УКЛОНИТЕСЬ";
+            bannerT = 0.9f;
+        }
+        float summonInterval = BossBrain.summonInterval(e.bossPhase);
+        if (e.t2 >= summonInterval) {
             e.t2 = 0;
             float s = 1 + (floor - 1) * 0.25f;
-            for (int k = 0; k < 3; k++) {
+            int summons = BossBrain.summonCount(e.bossPhase);
+            for (int k = 0; k < summons; k++) {
                 Enemy m = new Enemy();
                 m.type = T_HOLLOW;
                 m.hp = m.maxHp = 40 * s;
@@ -1554,16 +1710,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 m.aggro = true;
                 float ax = e.x + (rnd.nextFloat() - 0.5f) * 140;
                 float ay = e.y + (rnd.nextFloat() - 0.5f) * 140;
-                if (solidAt(ax, ay)) {
-                    ax = e.x;
-                    ay = e.y;
-                }
-                m.x = ax;
-                m.y = ay;
-                m.atkCd = 1f;
+                if (solidAt(ax, ay)) { ax = e.x; ay = e.y; }
+                m.x = ax; m.y = ay; m.atkCd = 1f;
                 enemies.add(m);
             }
-            bannerText = "The Warden calls the dead";
+            bannerText = "СТРАЖ ПРИЗЫВАЕТ НЕЖИТЬ";
             bannerT = 1.5f;
         }
     }
@@ -1582,14 +1733,13 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void updateProjectiles(float dt) {
         for (int i = projs.size() - 1; i >= 0; i--) {
             Proj p = projs.get(i);
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            p.life -= dt;
-            float dx = px - p.x, dy = py - p.y;
-            if (dx * dx + dy * dy < (PR + 7) * (PR + 7)) {
+            p.x = ProjectileMotion.nextPosition(p.x, p.vx, dt);
+            p.y = ProjectileMotion.nextPosition(p.y, p.vy, dt);
+            p.life = ProjectileMotion.remainingLife(p.life, dt);
+            if (ProjectileMotion.overlaps(px, py, p.x, p.y, PR + 7)) {
                 hurt(p.dmg);
                 projs.remove(i);
-            } else if (p.life <= 0 || solidAt(p.x, p.y)) {
+            } else if (ProjectileMotion.expired(p.life) || solidAt(p.x, p.y)) {
                 projs.remove(i);
             }
         }
@@ -1598,16 +1748,15 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void updatePlayerProjectiles(float dt) {
         for (int i = pprojs.size() - 1; i >= 0; i--) {
             PProj p = pprojs.get(i);
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            p.life -= dt;
-            boolean gone = p.life <= 0 || solidAt(p.x, p.y);
+            p.x = ProjectileMotion.nextPosition(p.x, p.vx, dt);
+            p.y = ProjectileMotion.nextPosition(p.y, p.vy, dt);
+            p.life = ProjectileMotion.remainingLife(p.life, dt);
+            boolean gone = ProjectileMotion.expired(p.life) || solidAt(p.x, p.y);
             if (!gone) {
                 for (int k = 0; k < enemies.size(); k++) {
                     Enemy e = enemies.get(k);
                     if (e.dead) continue;
-                    float dx = e.x - p.x, dy = e.y - p.y;
-                    if (dx * dx + dy * dy < (e.r + 8) * (e.r + 8)) {
+                    if (ProjectileMotion.overlaps(e.x, e.y, p.x, p.y, e.r + 8)) {
                         if (p.comp) compHit(e, dmgTotal * p.mult);
                         else hitEnemy(e, p.mult, p.kind == 0 ? 160f : 90f, false);
                         if (p.kind == 0) {
@@ -1653,7 +1802,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     static float clamp(float v, float lo, float hi) {
-        return v < lo ? lo : (v > hi ? hi : v);
+        return GameMath.clamp(v, lo, hi);
     }
 
     static float camClamp(float v, float view) {
@@ -1699,6 +1848,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     void hudButton(int i) {
+        if (i == 4) { openUi(STATE_ACHIEVEMENTS); return; }
         switch (i) {
             case 0:
                 invMode = 0;
@@ -1826,8 +1976,21 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 openUi(STATE_MENU);
                 break;
             default:
-                openUi(STATE_TALENT);
+                menuType = 5;
+                storyPage = 0;
+                openUi(STATE_MENU);
                 break;
+        }
+    }
+
+    String storySpeaker() { return "Мудрец Элоуэн"; }
+
+    String storyLine() {
+        switch (storyPage) {
+            case 0: return "Пепелфолл стоит на краю гибели. Из глубин под городом доносится зов.";
+            case 1: return "Страж Пепла охраняет проходы между древними землями. Каждый пятый этаж ведёт к нему.";
+            case 2: return "Собирай снаряжение, укрепляйся и не доверяй тишине. Враги становятся сильнее с каждым этажом.";
+            default: return "Найди источник порчи. Когда будешь готов — портал откроет путь вниз.";
         }
     }
 
@@ -2200,6 +2363,15 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void menuTap(float x, float y) {
         if (hitR(x, y, menuClose())) {
             closeUi();
+            return;
+        }
+        if (menuType == 5) {
+            if (storyPage < 3) {
+                storyPage++;
+                snd.play(SoundEngine.CLICK);
+            } else {
+                closeUi();
+            }
             return;
         }
         if (menuType == 4) {

@@ -1,0 +1,174 @@
+package com.ashencrusade.desktop;
+
+import com.ashencrusade.core.GameMath;
+import com.ashencrusade.core.GameCombat;
+import com.ashencrusade.core.EnemyBrain;
+import com.ashencrusade.core.BossBrain;
+import com.ashencrusade.core.ProjectileMotion;
+import com.ashencrusade.core.GameEntities;
+
+import java.awt.Canvas;
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.util.UUID;
+import java.util.prefs.Preferences;
+
+/** Dependency-free smoke checks for the desktop platform adapters. */
+public final class DesktopPlatformSmokeTest {
+    private DesktopPlatformSmokeTest() { }
+
+    public static void main(String[] args) throws Exception {
+        verifiesInputAndFocusHandling();
+        verifiesPersistentPreferences();
+        verifiesSharedGameMath();
+        verifiesSharedInputVectorMath();
+        verifiesSharedGameplayEntities();
+        verifiesSharedCombatFormulas();
+        verifiesSharedEnemyBrain();
+        verifiesSharedBossBrain();
+        verifiesSharedProjectileMotion();
+        System.out.println("Desktop platform smoke checks passed.");
+    }
+
+    private static void verifiesInputAndFocusHandling() {
+        Canvas canvas = new Canvas();
+        DesktopInput input = new DesktopInput();
+        input.attach(canvas);
+
+        input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_W, 'w'));
+        require(input.isKeyDown(KeyEvent.VK_W), "W key press was not recorded");
+
+        input.mousePressed(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED,
+                System.currentTimeMillis(), 0, 123, 234, 1, false, MouseEvent.BUTTON1));
+        require(input.isMouseDown(MouseEvent.BUTTON1), "Mouse press was not recorded");
+        require(input.mouseX() == 123 && input.mouseY() == 234, "Mouse coordinates are incorrect");
+
+        input.focusLost(new FocusEvent(canvas, FocusEvent.FOCUS_LOST));
+        require(!input.isKeyDown(KeyEvent.VK_W), "Held key survived focus loss");
+        require(!input.isMouseDown(MouseEvent.BUTTON1), "Held mouse button survived focus loss");
+
+        input.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_W, 'w'));
+        input.mouseReleased(new MouseEvent(canvas, MouseEvent.MOUSE_RELEASED,
+                System.currentTimeMillis(), 0, 123, 234, 1, false, MouseEvent.BUTTON1));
+    }
+
+    private static void verifiesPersistentPreferences() throws Exception {
+        String key = "platform-smoke-" + UUID.randomUUID();
+        DesktopSaveStore store = new DesktopSaveStore();
+        store.putString(key, "ashen");
+        store.putInt(key + "-int", 42);
+        store.putFloat(key + "-float", 1.25f);
+        store.putBoolean(key + "-bool", true);
+        store.flush();
+
+        require("ashen".equals(store.getString(key, "")), "String preference did not round-trip");
+        require(store.getInt(key + "-int", -1) == 42, "Integer preference did not round-trip");
+        require(Math.abs(store.getFloat(key + "-float", 0f) - 1.25f) < 0.0001f,
+                "Float preference did not round-trip");
+        require(store.getBoolean(key + "-bool", false), "Boolean preference did not round-trip");
+
+        Preferences node = Preferences.userRoot().node("com/ashencrusade/game");
+        node.remove(key);
+        node.remove(key + "-int");
+        node.remove(key + "-float");
+        node.remove(key + "-bool");
+        node.flush();
+    }
+
+    private static void verifiesSharedGameMath() {
+        require(GameMath.clampInt(12, 0, 10) == 10, "Shared integer clamp failed");
+        require(GameMath.clamp(-2f, 0f, 1f) == 0f, "Shared float clamp failed");
+        require(Math.abs(GameMath.distanceSquared(1f, 2f, 4f, 6f) - 25f) < 0.0001f,
+                "Shared squared distance failed");
+        require(Math.abs(GameMath.approach(2f, 5f, 1f) - 3f) < 0.0001f,
+                "Shared approach failed");
+    }
+
+    private static void verifiesSharedInputVectorMath() {
+        float[] out = new float[2];
+        float length = GameMath.normalizeVector(3f, 4f, 1f, out);
+        require(Math.abs(length - 1f) < 0.0001f, "Input vector length cap failed");
+        require(Math.abs(out[0] - 0.6f) < 0.0001f
+                        && Math.abs(out[1] - 0.8f) < 0.0001f,
+                "Input vector normalization failed");
+
+        length = GameMath.normalizeVector(0.3f, 0.4f, 1f, out);
+        require(Math.abs(length - 0.5f) < 0.0001f
+                        && Math.abs(out[0] - 0.3f) < 0.0001f
+                        && Math.abs(out[1] - 0.4f) < 0.0001f,
+                "Sub-unit input vector was changed");
+    }
+
+    private static void verifiesSharedGameplayEntities() {
+        GameEntities.Enemy enemy = new GameEntities.Enemy();
+        enemy.hp = 80f;
+        enemy.bossPhase = 2;
+        require(enemy.hp == 80f && enemy.bossPhase == 2, "Shared enemy state failed");
+
+        GameEntities.Item item = new GameEntities.Item();
+        item.setId = 3;
+        item.gem[0] = 2;
+        require(item.setId == 3 && item.gem[0] == 2, "Shared item state failed");
+
+        GameEntities.PlayerProjectile projectile = new GameEntities.PlayerProjectile();
+        projectile.kind = 1;
+        projectile.life = 0.75f;
+        require(projectile.kind == 1 && projectile.life == 0.75f,
+                "Shared projectile state failed");
+    }
+
+    private static void verifiesSharedCombatFormulas() {
+        require(Math.abs(GameCombat.outgoingDamage(100f, 1.5f, 1f, 2f) - 300f) < 0.0001f,
+                "Shared critical damage formula failed");
+        require(Math.abs(GameCombat.damageAfterArmor(100f, 60f) - 50f) < 0.0001f,
+                "Shared armor mitigation formula failed");
+    }
+
+    private static void verifiesSharedEnemyBrain() {
+        EnemyBrain.Decision wake = EnemyBrain.decide(
+                EnemyBrain.MELEE, false, 100f, 16f, 17f, 0.5f, 380f, true);
+        require(wake.wake && wake.forward == 1f && !wake.meleeAttack,
+                "Enemy wake and pursuit decision failed");
+
+        EnemyBrain.Decision archer = EnemyBrain.decide(
+                EnemyBrain.ARCHER, true, 180f, 14f, 17f, 0f, 380f, true);
+        require(archer.forward == -1f && archer.rangedAttack
+                        && archer.nextAttackCooldown == 2f,
+                "Archer kite and ranged attack decision failed");
+
+        EnemyBrain.Decision boss = EnemyBrain.decide(
+                EnemyBrain.BOSS, true, 30f, 40f, 17f, 0f, 520f, true);
+        require(boss.meleeAttack && boss.nextAttackCooldown == 0.9f,
+                "Boss melee cooldown decision failed");
+    }
+
+    private static void verifiesSharedBossBrain() {
+        require(BossBrain.phaseForHealth(70f, 100f) == 1, "Boss phase one threshold failed");
+        require(BossBrain.phaseForHealth(50f, 100f) == 2, "Boss phase two threshold failed");
+        require(BossBrain.phaseForHealth(20f, 100f) == 3, "Boss phase three threshold failed");
+        require(BossBrain.volleyCount(1) == 14 && BossBrain.volleyCount(2) == 20
+                        && BossBrain.volleyCount(3) == 26,
+                "Boss volley count tuning failed");
+        require(BossBrain.summonCount(3) == 4 && BossBrain.summonInterval(3) == 6.5f,
+                "Boss final phase summon tuning failed");
+    }
+
+    private static void verifiesSharedProjectileMotion() {
+        require(Math.abs(ProjectileMotion.nextPosition(10f, 20f, 0.5f) - 20f) < 0.0001f,
+                "Projectile movement integration failed");
+        require(Math.abs(ProjectileMotion.remainingLife(2f, 0.5f) - 1.5f) < 0.0001f,
+                "Projectile lifetime update failed");
+        require(ProjectileMotion.expired(0f), "Projectile expiry boundary failed");
+        require(ProjectileMotion.overlaps(0f, 0f, 3f, 4f, 5.1f),
+                "Projectile overlap test failed");
+        require(!ProjectileMotion.overlaps(0f, 0f, 3f, 4f, 5f),
+                "Projectile overlap boundary failed");
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
