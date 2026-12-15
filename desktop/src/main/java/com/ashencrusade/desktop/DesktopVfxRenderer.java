@@ -42,6 +42,7 @@ final class DesktopVfxRenderer {
             drawLighting(g, width, height, cameraX, cameraY, time, inTown, floor,
                     playerX, playerY, enemies, playerShots, enemyShots, drops);
             drawMotes(fx, width, height, time, inTown, floor);
+            if (!inTown) drawBiomeWeather(fx, width, height, time, floor);
         } finally {
             fx.dispose();
         }
@@ -277,6 +278,44 @@ final class DesktopVfxRenderer {
                 new Color[]{new Color(0, 0, 0, 238), new Color(0, 0, 0, 125),
                         new Color(0, 0, 0, 0)}));
         g.fill(new Ellipse2D.Float(x - radius, y - radius, radius * 2, radius * 2));
+    }
+
+    static void drawBiomeWeather(Graphics2D g, int width, int height, float time, int floor) {
+        int biome = floor <= 5 ? 0 : floor <= 10 ? 1 : floor <= 15 ? 2 : 3;
+        Color haze = biome == 1 ? new Color(92, 170, 95)
+                : biome == 2 ? new Color(112, 183, 224)
+                : biome == 3 ? new Color(205, 103, 65) : new Color(132, 112, 157);
+        Graphics2D fog = (Graphics2D) g.create();
+        try {
+            fog.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            for (int i = 0; i < 4; i++) {
+                float radius = Math.max(90f, width * (0.20f + (i % 2) * 0.06f));
+                float x = (float) ((i * 0.29 + time * (biome == 2 ? 0.012 : 0.018)) % 1.25) * width;
+                float y = height * (0.48f + (i % 3) * 0.17f)
+                        + (float) Math.sin(time * 0.22 + i * 2.1) * 16f;
+                Color center = new Color(haze.getRed(), haze.getGreen(), haze.getBlue(),
+                        biome == 2 ? 22 : 17);
+                Color middle = new Color(haze.getRed(), haze.getGreen(), haze.getBlue(), 8);
+                fog.setPaint(new RadialGradientPaint(x, y, radius,
+                        new float[]{0f, .62f, 1f},
+                        new Color[]{center, middle, new Color(haze.getRed(), haze.getGreen(), haze.getBlue(), 0)}));
+                fog.fill(new Ellipse2D.Float(x - radius, y - radius * .42f,
+                        radius * 2f, radius * .84f));
+            }
+            // Fine drifting streaks distinguish snow and ash from the slower forest mist.
+            if (biome == 2 || biome == 3) {
+                for (int i = 0; i < 18; i++) {
+                    float seed = ((hash(i * 97 + floor * 13) & 0x7fffffff) % 10000) / 10000f;
+                    float x = (seed * width + time * (biome == 2 ? 34f : 17f)) % Math.max(1, width);
+                    float y = ((i * 47f + time * (biome == 2 ? 52f : 18f)) % Math.max(1, height));
+                    int alpha = biome == 2 ? 65 : 48;
+                    fog.setColor(new Color(haze.getRed(), haze.getGreen(), haze.getBlue(), alpha));
+                    if (biome == 2) fog.drawLine(Math.round(x), Math.round(y),
+                            Math.round(x - 2), Math.round(y + 9 + i % 5));
+                    else fog.fillOval(Math.round(x), Math.round(y), 2 + i % 2, 2 + i % 2);
+                }
+            }
+        } finally { fog.dispose(); }
     }
 
     private static void drawMotes(Graphics2D g, int w, int h, float time, boolean town, int floor) {
