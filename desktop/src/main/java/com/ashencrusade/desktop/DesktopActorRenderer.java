@@ -19,7 +19,16 @@ import javax.imageio.ImageIO;
 final class DesktopActorRenderer {
     private static final Color OUTLINE = new Color(28, 22, 27);
     private static final BufferedImage HERO_ATLAS = loadHeroAtlas();
+    private static final BufferedImage ENEMY_ATLAS = loadEnemyAtlas();
     private DesktopActorRenderer() { }
+
+    private static BufferedImage loadEnemyAtlas() {
+        try (java.io.InputStream in = DesktopActorRenderer.class.getResourceAsStream("/sprites/enemy_atlas.png")) {
+            return in == null ? null : ImageIO.read(in);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
 
     private static BufferedImage loadHeroAtlas() {
         try (java.io.InputStream in = DesktopActorRenderer.class.getResourceAsStream("/sprites/hero_knight.png")) {
@@ -126,6 +135,23 @@ final class DesktopActorRenderer {
         if(e.type==EnemyBrain.BOSS){Color boss=e.bossPhase==3?new Color(255,101,79):e.bossPhase==2?new Color(255,179,77):new Color(183,138,255);
             g.setColor(boss);g.setStroke(new BasicStroke(3.5f));float pulse=(float)Math.sin(time*5)*2;g.draw(new Ellipse2D.Float(x-r-8-pulse,y-r*.2f-r-8-pulse,(r+8+pulse)*2,(r+8+pulse)*2));
             if(e.bossWarn>0){g.setColor(new Color(255,90,74));g.setStroke(new BasicStroke(2.5f));float wr=r+22+(0.75f-e.bossWarn)*28;g.draw(new Ellipse2D.Float(x-wr,y-wr,wr*2,wr*2));}}
+        if (ENEMY_ATLAS != null) {
+            int row = Math.max(0, Math.min(3, e.type));
+            int frame = e.aggro ? (((int)(time * 7f + e.x * 0.03f)) & 3) : 0;
+            int spriteBob = (int)(Math.sin(time * 8 + x) * 1.5f);
+            int size = Math.max(24, Math.round(r * 3.1f));
+            g.drawImage(ENEMY_ATLAS, Math.round(x - size / 2f), Math.round(y - r * 2.15f + spriteBob),
+                    Math.round(x + size / 2f), Math.round(y + r * 0.85f + spriteBob),
+                    frame * 32, row * 32, frame * 32 + 32, row * 32 + 32, null);
+            if (e.type != EnemyBrain.BOSS && e.hp < e.maxHp) {
+                float w = r * 2.2f;
+                g.setColor(new Color(0,0,0,170));
+                g.fill(new Rectangle2D.Float(x-w/2-1,y-r*2.3f-1,w+2,6));
+                g.setColor(new Color(204,34,34));
+                g.fill(new Rectangle2D.Float(x-w/2,y-r*2.3f,w*Math.max(0,Math.min(1,e.hp/e.maxHp)),4));
+            }
+            return;
+        }
         Color body=e.type==EnemyBrain.ARCHER?new Color(60,90,60):e.type==EnemyBrain.BRUTE?new Color(122,59,46):e.type==EnemyBrain.BOSS?new Color(78,36,104):new Color(201,194,168);
         Color dark=e.type==EnemyBrain.ARCHER?new Color(36,56,42):e.type==EnemyBrain.BRUTE?new Color(78,34,24):e.type==EnemyBrain.BOSS?new Color(46,20,64):new Color(140,134,112);
         if(e.hitFlash>0){body=Color.WHITE;dark=new Color(220,220,220);}
