@@ -1,5 +1,7 @@
 package com.ashencrusade.desktop;
 
+import com.ashencrusade.core.BiomeMapGenerator;
+
 /** Android-parity campaign quests and automatically rewarded achievements. */
 public final class DesktopProgression {
     public static final int QUEST_KILLS = 0;
@@ -42,10 +44,7 @@ public final class DesktopProgression {
     }
 
     public int biomeId(int floor) {
-        if (floor <= 5) return 0;
-        if (floor <= 10) return 1;
-        if (floor <= 15) return 2;
-        return 3;
+        return BiomeMapGenerator.biomeForFloor(floor);
     }
 
     public String biomeName(int floor) { return BIOMES[biomeId(floor)]; }
