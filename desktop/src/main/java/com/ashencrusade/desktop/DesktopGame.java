@@ -51,7 +51,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private boolean inTown;
     private int townNpcPanel = -1;
     private int storyPage;
-    private boolean previousInteract;
+    private boolean previousInteract, previousSpecialization;
     private float playerX = MAP_W * TILE * 0.5f, playerY = MAP_H * TILE * 0.5f;
     private float hp = 120f, maxHp = 120f, attackCooldown, skillCooldown, dashCooldown;
     private float invulnerable, hitFlash, waveBanner = 2.5f, elapsed;
@@ -88,6 +88,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean talentKey = input.isKeyDown(java.awt.event.KeyEvent.VK_T);
         boolean companionKey = input.isKeyDown(java.awt.event.KeyEvent.VK_K);
         boolean interact = input.isKeyDown(java.awt.event.KeyEvent.VK_F);
+        boolean specializationKey = input.isKeyDown(java.awt.event.KeyEvent.VK_S);
 
         if (state == 0) {
             if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
@@ -100,10 +101,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (inventoryKey && !previousInventory) characterPanel = characterPanel == 1 ? 0 : 1;
             if (talentKey && !previousTalent) characterPanel = characterPanel == 2 ? 0 : 2;
             if (companionKey && !previousK) characterPanel = characterPanel == 3 ? 0 : 3;
-                if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP, interact && !previousInteract);
+            if (specializationKey && !previousSpecialization && inTown)
+                characterPanel = characterPanel == 5 ? 0 : 5;
+            if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP, interact && !previousInteract);
             else if (characterPanel == 4) {
                 if (interact && !previousInteract) storyPage = (storyPage + 1) % 4;
-            } else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
+            } else if (characterPanel == 5) updateSpecializationHotkeys();
+            else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
             if (claim && !previousC) claimAchievements();
             if (characterPanel == 1) { updateEquipmentHotkeys(); updateSmithJewelerHotkeys(); }
             if (characterPanel == 3) updateCompanionPanelHotkeys();
@@ -120,6 +124,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousTalent = talentKey;
         previousK = companionKey;
         previousInteract = interact;
+        previousSpecialization = specializationKey;
     }
 
     // DesktopGameLoop deliberately keeps the callback small; actual dimensions are
@@ -241,7 +246,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             movePlayer(aim[0] * 220f * dt * 4f, aim[1] * 220f * dt * 4f);
             dashCooldown = 3.2f;
         } else if (moveLength > 0f) {
-            float moveBonus = 1f + loot.stats(character.heroClass(), level, 120f).movePercent / 100f;
+            DesktopLootSystem.Stats moveStats = currentStats();
+            float moveBonus = 1f + moveStats.movePercent / 100f;
             movePlayer(direction[0] * 210f * moveBonus * dt, direction[1] * 210f * moveBonus * dt);
         }
 
@@ -259,17 +265,17 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             shot.vx = aimX * 560f; shot.vy = aimY * 560f;
             shot.mult = 1f; shot.life = 1.25f;
             playerShots.add(shot);
-            DesktopLootSystem.Stats attackStats = loot.stats(character.heroClass(), level, 120f);
+            DesktopLootSystem.Stats attackStats = currentStats();
             attackCooldown = 0.32f / Math.max(0.25f, attackStats.attackSpeed);
         }
         if (skill && skillCooldown <= 0f) {
             for (GameEntities.Enemy enemy : enemies) {
                 if (!enemy.dead && GameMath.distanceSquared(playerX, playerY, enemy.x, enemy.y) < 190f * 190f) {
-                    DesktopLootSystem.Stats skillStats = loot.stats(character.heroClass(), level, 120f);
+                    DesktopLootSystem.Stats skillStats = currentStats();
                     damageEnemy(enemy, (42f + level * 5f) * skillStats.skillPower);
                 }
             }
-            skillCooldown = 6f;
+            skillCooldown = 6f * Math.max(0.4f, 1f - skillStats.cooldownReduction / 100f);
             banner = "ВОЛНА ЭНЕРГИИ";
             waveBanner = 0.9f;
         }
@@ -306,11 +312,27 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void updateCompanion(float dt) {
         float damageMultiplier = 1f;
         List<DesktopCompanionSystem.Hit> hits = companion.update(dt, playerX, playerY, enemies,
-                20f + level * 3f, damageMultiplier, maxHp, hp, playerShots,
+                20f + level * 3f, 1f + currentStats().companionDamage / 100f, maxHp, hp, playerShots,
                 (x, y, radius) -> isBlocked(x, y, radius));
         for (DesktopCompanionSystem.Hit hit : hits) damageEnemy(hit.enemy, hit.damage);
         float healing = companion.heal(dt, hp, maxHp);
         if (healing > 0f) hp = Math.min(maxHp, hp + healing);
+    }
+
+
+    private void updateSpecializationHotkeys() {
+        for (int i = 0; i < DesktopCharacterSystems.SPEC_COUNT; i++) {
+            if (input.isKeyDown(java.awt.event.KeyEvent.VK_1 + i)) {
+                if (character.chooseSpecialization(i)) {
+                    recalculateGearStats();
+                    banner = "СПЕЦИАЛИЗАЦИЯ: "
+                            + DesktopCharacterSystems.SPECIALIZATIONS[character.heroClass()][i];
+                    waveBanner = 1.8f;
+                    saveCampaign();
+                }
+                return;
+            }
+        }
     }
 
     private void updateCompanionPanelHotkeys() {
@@ -395,15 +417,20 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousU=u;previousR=r;previousJ=j;previousM=m;previousZ=z;previousX=x;previousV=v;previousB=b;
     }
 
+    private DesktopLootSystem.Stats currentStats() {
+        return loot.stats(character.heroClass(), level, 120f, character.modifiers());
+    }
+
     private void recalculateGearStats() {
-        DesktopLootSystem.Stats stats = loot.stats(character.heroClass(), level, 120f);
+        DesktopLootSystem.Stats stats = currentStats();
         float oldMax = maxHp;
         maxHp = stats.maxHealth;
         hp = Math.min(maxHp, hp + Math.max(0f, maxHp - oldMax));
     }
 
     private void updateLoot(float dt) {
-        gold += loot.update(dt, playerX, playerY, 1f);
+        DesktopLootSystem.Stats pickupStats = currentStats();
+        gold += loot.update(dt, playerX, playerY, 1f + pickupStats.goldFind / 100f);
         gold += loot.takePendingGold();
         int healing = loot.takeHealingCount();
         if (healing > 0) hp = Math.min(maxHp, hp + maxHp * .20f * healing);
@@ -505,7 +532,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 if (!enemy.dead && ProjectileMotion.overlaps(shot.x, shot.y, enemy.x, enemy.y, enemy.r + 5f)) {
                     if (shot.comp) damageEnemy(enemy, (20f + level * 3f) * shot.mult);
                     else {
-                        DesktopLootSystem.Stats gear = loot.stats(character.heroClass(), level, 120f);
+                        DesktopLootSystem.Stats gear = currentStats();
                         damageEnemy(enemy, (20f + level * 3f + gear.damage) * (1f + gear.damagePercent / 100f));
                     }
                     hit = true; break;
@@ -533,7 +560,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (enemy.dead) return;
         float dealt = GameCombat.outgoingDamage(damage, 1f, 0.92f + random.nextFloat() * 0.16f, 1f);
         enemy.hp -= dealt;
-        DesktopLootSystem.Stats combatStats = loot.stats(character.heroClass(), level, 120f);
+        DesktopLootSystem.Stats combatStats = currentStats();
         if (combatStats.lifeSteal > 0f) hp = Math.min(maxHp, hp + dealt * combatStats.lifeSteal / 100f);
         if (enemy.hp <= 0f) {
             enemy.dead = true;
@@ -541,7 +568,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             loot.enemyDefeated(enemy.x, enemy.y, enemy.type == EnemyBrain.BOSS, enemy.elite, floor, character.heroClass());
             int reward = progression.onKill(enemy.type == EnemyBrain.BOSS, enemy.elite, level);
             gold += reward + (enemy.type == EnemyBrain.BOSS ? 75 : (enemy.elite ? 18 : 3 + random.nextInt(5)));
-            xp += enemy.type == EnemyBrain.BOSS ? 180 : (enemy.elite ? 45 : 25);
+            xp += Math.round((enemy.type == EnemyBrain.BOSS ? 180 : (enemy.elite ? 45 : 25))
+                    * (1f + currentStats().xpGain / 100f));
             while (xp >= nextXp) {
                 xp -= nextXp; level++; nextXp = Math.round(nextXp * 1.35f);
                 recalculateGearStats(); hp = maxHp;
@@ -554,7 +582,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private void hurtPlayer(float damage) {
         if (invulnerable > 0f || state != 1) return;
-        hp -= GameCombat.damageAfterArmor(damage, 12f + level * 1.5f + loot.stats(character.heroClass(), level, 120f).armor);
+        hp -= GameCombat.damageAfterArmor(damage, 12f + level * 1.5f + currentStats().armor);
         invulnerable = 0.55f;
         hitFlash = 0.18f;
     }
@@ -734,7 +762,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(Color.WHITE);
         String panelTitle = characterPanel == 1
                 ? (townNpcPanel == 0 ? "ОРСК — КУЗНЕЦ" : (townNpcPanel == 1 ? "ВЕЙЛА — ЮВЕЛИР" : "ИНВЕНТАРЬ И СНАРЯЖЕНИЕ"))
-                : "ДРЕВО ТАЛАНТОВ";
+                : (characterPanel == 5 ? "СПЕЦИАЛИЗАЦИЯ" : "ДРЕВО ТАЛАНТОВ");
         g.drawString(panelTitle, x + 24, y + 38);
         g.setFont(new Font("Dialog", Font.PLAIN, 15)); g.setColor(new Color(210, 215, 225));
         if (characterPanel == 1) {
@@ -749,6 +777,16 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             for (int i = 0; i < 6; i++) { DesktopLootSystem.Item item = loot.bagItem(i); g.drawString((i+1) + ". " + (item == null ? "Пусто" : item.name + " [" + item.rarityName() + "]"), x + 34 + (i%2)*250, y + 322 + (i/2)*22); }
             g.drawString("F1–F6 выбрать слот | U улучшить | R перековать | J выбрать уровень камня", x + 24, y + panelH - 42);
             g.drawString("Z/X/V/B вставить камень | M снять | I закрыть", x + 24, y + panelH - 24);
+        } else if (characterPanel == 5) {
+            g.drawString("Выберите специализацию для класса: " + (character.heroClass() + 1), x + 24, y + 72);
+            String[] descriptions = specializationDescriptions(character.heroClass());
+            for (int i = 0; i < DesktopCharacterSystems.SPEC_COUNT; i++) {
+                String selected = character.specialization() == i ? "  [ВЫБРАНО]" : "";
+                g.drawString((i + 1) + ". " + DesktopCharacterSystems.SPECIALIZATIONS[character.heroClass()][i] + selected,
+                        x + 28, y + 126 + i * 70);
+                g.drawString(descriptions[i], x + 52, y + 151 + i * 70);
+            }
+            g.drawString("1–3 — выбрать | S — закрыть (смена доступна в Emberfall)", x + 24, y + panelH - 28);
         } else {
             g.drawString("Очки талантов: " + character.talentPoints() + "   (1 очко за уровень)", x + 24, y + 72);
             for (int i = 0; i < DesktopCharacterSystems.TALENT_COUNT; i++) {
@@ -841,6 +879,24 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             g.fill(new Ellipse2D.Float(nx - 12, ny - 12, 24, 24));
             g.setColor(Color.WHITE);
             g.drawString(DesktopTownSystem.SHORT_NAMES[i], nx - 27, ny - 22);
+        }
+    }
+
+
+    private String[] specializationDescriptions(int hero) {
+        switch (hero) {
+            case DesktopCharacterSystems.HERO_WARRIOR:
+                return new String[]{"+18% урон, +15% скорость атаки, +5% крит",
+                        "+50% броня, +25% здоровье, +2% похищение жизни",
+                        "+30% сокращение перезарядки, +25% сила навыков"};
+            case DesktopCharacterSystems.HERO_MAGE:
+                return new String[]{"+20% урон, +25% сила навыков, +5% крит",
+                        "+20% скорость атаки, +15% сокращение перезарядки",
+                        "+30% здоровье, +3% похищение жизни, +30% броня"};
+            default:
+                return new String[]{"+12% крит, +15% урон, +10% сила навыков",
+                        "+25% скорость атаки, +12% скорость движения",
+                        "+60% урон спутника, +8% урон, +10% опыт"};
         }
     }
 
