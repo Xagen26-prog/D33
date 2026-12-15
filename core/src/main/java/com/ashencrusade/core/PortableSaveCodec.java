@@ -62,7 +62,7 @@ public final class PortableSaveCodec {
         if (!footer.matches("CRC32\\t[0-9a-fA-F]{8}")) {
             throw new IllegalArgumentException("Missing save checksum");
         }
-        int footerStart = encoded.lastIndexOf("CRC32\\t");
+        int footerStart = encoded.lastIndexOf("CRC32\t");
         if (footerStart < 0 || footerStart == 0 || encoded.charAt(footerStart - 1) != '\n') {
             throw new IllegalArgumentException("Malformed save footer");
         }
