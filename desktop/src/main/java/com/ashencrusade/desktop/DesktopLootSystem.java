@@ -207,9 +207,10 @@ public final class DesktopLootSystem {
         if(it==null||cost<0||availableGold<cost)return -1;it.plus++;it.value*=1.10f;return cost;
     }
     public int reforgeCost(int equipmentSlot){Item it=equipment[equipmentSlot];return it==null||it.affixCount<=0?-1:120*(1+it.rarity);}
-    public int reforgeEquipment(int equipmentSlot,int availableGold,int floor){
+    static float reforgeGrowthMultiplier(int floor,int bestFloor){return 1f+.12f*Math.max(0,Math.max(Math.max(floor,1),Math.max(bestFloor,1))-1);}
+    public int reforgeEquipment(int equipmentSlot,int availableGold,int floor,int bestFloor){
         if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT)return -1;Item it=equipment[equipmentSlot];int cost=reforgeCost(equipmentSlot);
-        if(it==null||cost<0||availableGold<cost)return -1;boolean[] used=new boolean[5];float growth=1f+.12f*Math.max(0,Math.max(floor,1)-1);
+        if(it==null||cost<0||availableGold<cost)return -1;boolean[] used=new boolean[5];float growth=reforgeGrowthMultiplier(floor,bestFloor);
         for(int a=0;a<it.affixCount;a++){int type;do{type=random.nextInt(5);}while(used[type]);used[type]=true;it.affixType[a]=type;
             switch(type){case 0:it.affixValue[a]=(4+random.nextFloat()*6)*(1f+.04f*Math.max(0,floor-1));break;case 1:it.affixValue[a]=3+random.nextFloat()*4;break;case 2:it.affixValue[a]=(10+random.nextFloat()*15)*growth;break;case 3:it.affixValue[a]=(3+random.nextFloat()*5)*growth;break;default:it.affixValue[a]=1+random.nextFloat()*2;}}
         return cost;

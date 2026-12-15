@@ -574,7 +574,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             waveBanner=1.6f;
         }
         if (r && !previousR) {
-            int cost=loot.reforgeEquipment(selectedGearSlot,gold,floor);
+            int cost=loot.reforgeEquipment(selectedGearSlot,gold,floor,saves.getInt("desktop-best-floor",1));
             if(cost>=0){gold-=cost;recalculateGearStats();banner="КУЗНЕЦ: СВОЙСТВА ПЕРЕКОВАНЫ";saveCampaign();}
             else banner="КУЗНЕЦ: НЕТ ПОДХОДЯЩЕГО ПРЕДМЕТА ИЛИ ЗОЛОТА";
             waveBanner=1.6f;
