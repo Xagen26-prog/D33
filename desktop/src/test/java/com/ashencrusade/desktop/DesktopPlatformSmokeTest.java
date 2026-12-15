@@ -250,6 +250,13 @@ public final class DesktopPlatformSmokeTest {
                 "Boss volley count tuning failed");
         require(BossBrain.summonCount(3) == 4 && BossBrain.summonInterval(3) == 6.5f,
                 "Boss final phase summon tuning failed");
+        require(BossBrain.volleyInterval(1) == 4.5f && BossBrain.volleyInterval(3) == 3f,
+                "Boss phase volley cadence failed");
+        require(BossBrain.volleySpeed(3) == 270f && BossBrain.volleyDamageScale(3) == 0.58f,
+                "Boss final phase projectile tuning failed");
+        require(BossBrain.phaseSpeedMultiplier(2) == 1.12f
+                        && BossBrain.phaseDamageMultiplier(3) == 1.2f,
+                "Boss phase escalation multipliers failed");
     }
 
     private static void verifiesSharedProjectileMotion() {
