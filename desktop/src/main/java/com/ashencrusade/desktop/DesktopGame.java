@@ -259,13 +259,6 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             saveCampaign();
         }
         boolean alive = false;
-        for (DesktopLootSystem.Drop drop : loot.drops()) {
-            float sx = drop.x - cameraX, sy = drop.y - cameraY;
-            if (drop.kind == 0) g.setColor(new Color(235, 190, 65));
-            else if (drop.kind == 1) g.setColor(new Color(90, 205, 125));
-            else g.setColor(new Color[]{new Color(205,205,205),new Color(95,145,255),new Color(255,215,75),new Color(255,135,55)}[Math.max(0,Math.min(3,drop.item == null ? 0 : drop.item.rarity)]);
-            g.fill(new Ellipse2D.Float(sx-6,sy-6,12,12));
-        }
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) { alive = true; break; }
         if (!alive) {
             floor++;
@@ -483,6 +476,17 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             g.setColor(tile == FLOOR ? new Color(43, 45, 48) : (tile == ROCK ? new Color(65, 58, 52) : new Color(18, 20, 24)));
             g.fillRect(sx, sy, (int) TILE, (int) TILE);
             g.setColor(new Color(255, 255, 255, 10)); g.drawRect(sx, sy, (int) TILE, (int) TILE);
+        }
+        for (DesktopLootSystem.Drop drop : loot.drops()) {
+            float sx = drop.x - cameraX, sy = drop.y - cameraY;
+            if (drop.kind == 0) g.setColor(new Color(235, 190, 65));
+            else if (drop.kind == 1) g.setColor(new Color(90, 205, 125));
+            else {
+                int rarity = drop.item == null ? 0 : drop.item.rarity;
+                g.setColor(rarity >= 3 ? new Color(255,135,55) : (rarity == 2 ? new Color(255,215,75)
+                        : (rarity == 1 ? new Color(95,145,255) : new Color(205,205,205))));
+            }
+            g.fill(new Ellipse2D.Float(sx-6,sy-6,12,12));
         }
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) {
             float x = enemy.x - cameraX, y = enemy.y - cameraY;
