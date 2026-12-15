@@ -71,7 +71,7 @@ public final class DesktopPlatformSmokeTest {
                 System.currentTimeMillis(), 0, 321, 234, 1, false, MouseEvent.BUTTON3));
         require(input.isMouseDown(MouseEvent.BUTTON1), "Left mouse press was not recorded");
         require(input.isMouseDown(MouseEvent.BUTTON3), "Right mouse press was not recorded");
-        require(input.mouseX() == 123 && input.mouseY() == 234, "Mouse coordinates are incorrect");
+        require(input.mouseX() == 321 && input.mouseY() == 234, "Mouse coordinates are incorrect");
 
         input.focusLost(new FocusEvent(canvas, FocusEvent.FOCUS_LOST));
         require(!input.isKeyDown(KeyEvent.VK_W), "Held key survived focus loss");
