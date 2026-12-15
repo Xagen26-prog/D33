@@ -134,7 +134,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 characterPanel = characterPanel == 6 ? 0 : 6;
             if (characterPanel == 0) {
                 if (rightMouse) updateMoveTargetFromHeldMouse();
-                else { heldMouseTargetX = -1; heldMouseTargetY = -1; }
+                else {
+                    heldMouseTargetX = -1; heldMouseTargetY = -1;
+                    movePath.clear(); movePathIndex = 0;
+                }
                 updatePlaying(dt, mouse, q && !previousQ, e && !previousE,
                     rSkill && !previousRSkill, p && !previousP, interact && !previousInteract);
             } else if (characterPanel == 4) {
