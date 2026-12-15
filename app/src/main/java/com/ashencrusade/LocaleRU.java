@@ -75,7 +75,7 @@ final class LocaleRU {
         {"Chipped", "Сколотый"}, {"Flawed", "Неровный"}, {"Perfect", "Совершенный"},
         {"Upgrade:", "Улучшение:"}, {"REFORGE", "ПЕРЕКОВАТЬ"},
         {"FLOOR ", "ЭТАЖ "}, {"LEVEL ", "УРОВЕНЬ "},
-        {"ASHEN", "ПЕПЕЛЬНЫЙ"}, {"Gloom", "Мрак"}, {"Vile", "Гнусный"},
+        {"Ember", "Угольный"}, {"Gloom", "Мрак"}, {"Vile", "Гнусный"},
         {"Iron", "Железный"}, {"Hollow", "Полый"}, {"Dusk", "Сумрачный"},
         {"Crypt", "Склеповый"}, {"Storm", "Штормовой"}, {"Pale", "Бледный"},
         {"Blade", "Клинок"}, {"Cleaver", "Тесак"}, {"Saber", "Сабля"},
@@ -91,7 +91,10 @@ final class LocaleRU {
     static String tr(String source) {
         if (source == null || source.length() == 0) return source;
         String out = source;
-        for (String[] pair : WORDS) out = out.replace(pair[0], pair[1]);
+        // Translate complete phrases before individual words so "Gold Find"
+        // is not partially changed by the shorter "Gold" entry.
+        for (String[] pair : WORDS) if (pair[0].indexOf(' ') >= 0) out = out.replace(pair[0], pair[1]);
+        for (String[] pair : WORDS) if (pair[0].indexOf(' ') < 0) out = out.replace(pair[0], pair[1]);
         return out;
     }
 }
