@@ -136,10 +136,11 @@ public final class BiomeMapGenerator {
         // Small biome-flavoured stone pillars vary the silhouette but stay away
         // from room centres and corridor junctions.
         for (int i = 0; i < 10 + b * 2; i++) {
-            int x = 5 + random.nextInt(SIZE - 10);
-            int y = 5 + random.nextInt(SIZE - 10);
-            if (tiles[y * SIZE + x] == FLOOR && !nearRoomCenter(rooms, x, y))
-                carvePillar(tiles, x, y);
+            int[] room = rooms[random.nextInt(ROOM_COUNT)];
+            int roomW = Math.max(1, room[2] - 4), roomH = Math.max(1, room[3] - 4);
+            int x = room[0] + 2 + random.nextInt(roomW);
+            int y = room[1] + 2 + random.nextInt(roomH);
+            if (!nearRoomCenter(rooms, x, y)) carvePillar(tiles, x, y);
         }
         return new Layout(tiles, rooms);
     }
