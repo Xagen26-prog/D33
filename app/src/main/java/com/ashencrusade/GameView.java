@@ -18,6 +18,7 @@ import android.view.SurfaceView;
 import com.ashencrusade.core.GameMath;
 import com.ashencrusade.core.GameCombat;
 import com.ashencrusade.core.EnemyBrain;
+import com.ashencrusade.core.BossBrain;
 import com.ashencrusade.core.GameEntities;
 
 import java.util.ArrayList;
@@ -1665,40 +1666,40 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void bossLogic(Enemy e, float dt) {
         e.t1 += dt;
         e.t2 += dt;
-        int phase = e.hp < e.maxHp * 0.33f ? 3 : (e.hp < e.maxHp * 0.66f ? 2 : 1);
+        int phase = BossBrain.phaseForHealth(e.hp, e.maxHp);
         if (phase > e.bossPhase) {
             e.bossPhase = phase;
             bannerText = phase == 2 ? "СТРАЖ ПЕПЛА: ЯРОСТЬ" : "СТРАЖ ПЕПЛА: ПОСЛЕДНЯЯ ФАЗА";
             bannerT = 2.2f;
             shake = Math.max(shake, 0.35f);
             snd.play(SoundEngine.BOSS);
-            e.speed *= phase == 2 ? 1.12f : 1.18f;
-            e.dmg *= phase == 2 ? 1.12f : 1.2f;
+            e.speed *= BossBrain.phaseSpeedMultiplier(phase);
+            e.dmg *= BossBrain.phaseDamageMultiplier(phase);
         }
         if (e.bossWarn > 0) {
             e.bossWarn -= dt;
             if (e.bossWarn <= 0) {
                 shake = Math.max(shake, 0.25f);
                 snd.play(SoundEngine.BOSS);
-                int cnt = e.bossPhase == 3 ? 26 : (e.bossPhase == 2 ? 20 : 14);
+                int cnt = BossBrain.volleyCount(e.bossPhase);
                 float off = rnd.nextFloat() * 6.28f;
                 for (int k = 0; k < cnt; k++) {
                     float a = off + k * 6.2832f / cnt;
                     shoot(e.x, e.y, (float) Math.cos(a), (float) Math.sin(a),
-                            e.bossPhase == 3 ? 270 : 230, e.dmg * (e.bossPhase == 3 ? 0.58f : 0.5f));
+                            BossBrain.volleySpeed(e.bossPhase), e.dmg * BossBrain.volleyDamageScale(e.bossPhase));
                 }
             }
-        } else if (e.t1 >= (e.bossPhase == 3 ? 3.0f : 4.5f)) {
+        } else if (e.t1 >= BossBrain.volleyInterval(e.bossPhase)) {
             e.t1 = 0;
             e.bossWarn = 0.75f;
             bannerText = "СТРАЖ ГОТОВИТ ВОЛНУ — УКЛОНИТЕСЬ";
             bannerT = 0.9f;
         }
-        float summonInterval = e.bossPhase == 3 ? 6.5f : 9f;
+        float summonInterval = BossBrain.summonInterval(e.bossPhase);
         if (e.t2 >= summonInterval) {
             e.t2 = 0;
             float s = 1 + (floor - 1) * 0.25f;
-            int summons = e.bossPhase == 3 ? 4 : 3;
+            int summons = BossBrain.summonCount(e.bossPhase);
             for (int k = 0; k < summons; k++) {
                 Enemy m = new Enemy();
                 m.type = T_HOLLOW;
