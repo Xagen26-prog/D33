@@ -26,6 +26,9 @@ import java.util.Random;
 public final class DesktopGame implements DesktopGameLoop.Game {
     private static final int MAP_W = 48, MAP_H = 48;
     private static final float TILE = 48f, PLAYER_R = 14f;
+    private static final float[] CLASS_HP = {130f, 90f, 100f};
+    private static final float[] CLASS_DAMAGE = {10f, 12f, 9f};
+    private static final float[] CLASS_SPEED = {200f, 192f, 215f};
     private static final byte FLOOR = 1, WALL = 0, ROCK = 3;
 
     private final DesktopInput input;
@@ -260,7 +263,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         else if (moveLength > 0f) {
             DesktopLootSystem.Stats moveStats = currentStats();
             float moveBonus = 1f + moveStats.movePercent / 100f;
-            movePlayer(direction[0] * 210f * moveBonus * dt, direction[1] * 210f * moveBonus * dt);
+            movePlayer(direction[0] * CLASS_SPEED[character.heroClass()] * moveBonus * dt,
+                    direction[1] * CLASS_SPEED[character.heroClass()] * moveBonus * dt);
         }
 
         if (inTown) {
@@ -280,8 +284,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (fire && attackCooldown <= 0f) {
             DesktopLootSystem.Stats attackStats = currentStats();
             if (character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR) {
-                float baseDamage = (20f + level * 3f + attackStats.damage)
-                        * (1f + attackStats.damagePercent / 100f);
+                float baseDamage = playerBaseDamage(attackStats);
                 for (GameEntities.Enemy enemy : enemies) {
                     if (enemy.dead) continue;
                     float dxToEnemy = enemy.x - playerX, dyToEnemy = enemy.y - playerY;
@@ -376,7 +379,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             float radius = character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR ? 175f : 195f;
             float multiplier = (character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR ? 2.3f : 2.1f)
                     * stats.skillPower;
-            float baseDamage = (20f + level * 3f + stats.damage) * (1f + stats.damagePercent / 100f);
+            float baseDamage = playerBaseDamage(stats);
             for (GameEntities.Enemy enemy : enemies) {
                 if (!enemy.dead && GameMath.distanceSquared(playerX, playerY, enemy.x, enemy.y)
                         < (radius + enemy.r) * (radius + enemy.r)) {
@@ -417,8 +420,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         movePlayer(dashDx * dashSpeed * dt, dashDy * dashSpeed * dt);
         if (dashDamageMultiplier <= 0f) return;
         DesktopLootSystem.Stats stats = currentStats();
-        float damage = (20f + level * 3f + stats.damage)
-                * (1f + stats.damagePercent / 100f) * dashDamageMultiplier * stats.skillPower;
+        float damage = playerBaseDamage(stats) * dashDamageMultiplier * stats.skillPower;
         for (GameEntities.Enemy enemy : enemies) {
             if (enemy.dead || enemy.dashId == dashCount) continue;
             float radius = enemy.r + PLAYER_R + 12f;
@@ -432,7 +434,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void updateCompanion(float dt) {
         float damageMultiplier = 1f;
         List<DesktopCompanionSystem.Hit> hits = companion.update(dt, playerX, playerY, enemies,
-                20f + level * 3f, 1f + currentStats().companionDamage / 100f, maxHp, hp, playerShots,
+                playerBaseDamage(currentStats()), 1f + currentStats().companionDamage / 100f, maxHp, hp, playerShots,
                 (x, y, radius) -> isBlocked(x, y, radius));
         for (DesktopCompanionSystem.Hit hit : hits) damageEnemy(hit.enemy, hit.damage);
         float healing = companion.heal(dt, hp, maxHp);
@@ -559,7 +561,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private DesktopLootSystem.Stats currentStats() {
-        return loot.stats(character.heroClass(), level, 120f, character.modifiers());
+        return loot.stats(character.heroClass(), level, CLASS_HP[character.heroClass()], character.modifiers());
+    }
+
+    private float playerBaseDamage(DesktopLootSystem.Stats stats) {
+        return (CLASS_DAMAGE[character.heroClass()] + (level - 1) * 2.2f + stats.damage)
+                * (1f + stats.damagePercent / 100f);
     }
 
     private void recalculateGearStats() {
@@ -674,7 +681,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     if (shot.comp) damageEnemy(enemy, (20f + level * 3f) * shot.mult);
                     else {
                         DesktopLootSystem.Stats gear = currentStats();
-                        damageEnemy(enemy, (20f + level * 3f + gear.damage) * (1f + gear.damagePercent / 100f) * shot.mult, true);
+                        damageEnemy(enemy, playerBaseDamage(gear) * shot.mult, true);
                     }
                     hit = true; break;
                 }
