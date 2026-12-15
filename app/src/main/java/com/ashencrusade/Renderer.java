@@ -1300,9 +1300,6 @@ final class Renderer {
             icon(c, ics[i], l + 14 * d, t + h / 2, 8 * d, 0xFFFFE9A0);
             text(c, labs[i], l + w / 2 + 8 * d, t + h / 2 + 4 * d, 8.5f * d, 0xFFFFFFFF, 1f, true);
         }
-        int done = 0;
-        for (boolean claimed : g.achievementClaimed) if (claimed) done++;
-        textR(c, "ДОСТ " + done + "/8", W - 14 * d, 62 * d, 9 * d, 0xFFFFD36A);
         if (g.freePoints() > 0) {
             fill.setColor(0xFFE03030);
             c.drawCircle(g.hbL(1) + g.hbW() - 3 * d, g.hbT() + 3 * d, 8 * d, fill);
