@@ -57,7 +57,7 @@ jobs:
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
 
-  build-desktop-platform:
+  build-windows-app:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,12 +72,19 @@ jobs:
           gradle-version: 8.9
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - name: Compile Windows desktop platform module
+      - name: Build and test playable Windows desktop game
         run: gradle :desktop:clean :desktop:build :desktop:check --no-daemon
 
-      - name: Upload desktop platform JAR
+      - name: Package Windows application image
+        shell: pwsh
+        run: |
+          jpackage --type app-image --input desktop/build/libs --dest desktop/build/package --name AshenCrusade --main-jar ashen-crusade-desktop.jar --main-class com.ashencrusade.desktop.DesktopLauncher --app-version 0.1.0 --vendor "Ashen Crusade" --description "Ashen Crusade playable desktop game"
+          if (!(Test-Path "desktop/build/package/AshenCrusade/AshenCrusade.exe")) { throw "Windows launcher EXE was not created" }
+          Compress-Archive -Path "desktop/build/package/AshenCrusade" -DestinationPath "desktop/build/AshenCrusade-Windows.zip" -Force
+
+      - name: Upload playable Windows build
         uses: actions/upload-artifact@v4
         with:
-          name: AshenCrusade-desktop-platform
-          path: desktop/build/libs/ashen-crusade-desktop-platform.jar
+          name: AshenCrusade-Windows
+          path: desktop/build/AshenCrusade-Windows.zip
           if-no-files-found: error

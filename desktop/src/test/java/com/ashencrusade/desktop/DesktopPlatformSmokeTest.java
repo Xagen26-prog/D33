@@ -9,6 +9,8 @@ import com.ashencrusade.core.GameEntities;
 import com.ashencrusade.core.TileMapCollision;
 
 import java.awt.Canvas;
+import java.awt.image.BufferedImage;
+import java.awt.Graphics2D;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -31,6 +33,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedBossBrain();
         verifiesSharedProjectileMotion();
         verifiesSharedTileCollision();
+        verifiesDesktopGameLaunchAndRender();
         System.out.println("Desktop platform smoke checks passed.");
     }
 
@@ -205,6 +208,25 @@ public final class DesktopPlatformSmokeTest {
         require(TileMapCollision.hasLineOfSight(
                         tiles, width, height, tileSize, 5f, 5f, 65f, 5f, 24f),
                 "Clear line of sight was rejected");
+    }
+
+
+    private static void verifiesDesktopGameLaunchAndRender() {
+        Canvas canvas = new Canvas();
+        DesktopInput input = new DesktopInput();
+        input.attach(canvas);
+        DesktopGame game = new DesktopGame(input, new DesktopSaveStore());
+        input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
+        game.update(1f / 60f);
+        require(game.isPlaying(), "Desktop game did not leave the title screen");
+        BufferedImage frame = new BufferedImage(960, 540, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = frame.createGraphics();
+        try {
+            game.render(graphics, frame.getWidth(), frame.getHeight());
+        } finally {
+            graphics.dispose();
+        }
     }
 
     private static void require(boolean condition, String message) {
