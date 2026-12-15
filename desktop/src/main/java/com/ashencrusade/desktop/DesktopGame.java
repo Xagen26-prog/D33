@@ -210,27 +210,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void generateMap() {
-        java.util.Arrays.fill(map, WALL);
-        // Five distinct chambers connected by readable two-tile corridors.
-        carveRoom(4, 4, 15, 15);
-        carveRoom(32, 4, 43, 15);
-        carveRoom(17, 17, 30, 30);
-        carveRoom(4, 32, 15, 43);
-        carveRoom(32, 32, 43, 43);
-        // NW and NE chambers join the central hall through bent passages.
-        carveCorridor(9, 15, 9, 23); carveCorridor(9, 23, 17, 23);
-        carveCorridor(38, 15, 38, 23); carveCorridor(30, 23, 38, 23);
-        // Southern chambers use the same two-tile passage width.
-        carveCorridor(9, 30, 9, 32); carveCorridor(9, 30, 17, 30);
-        carveCorridor(38, 30, 38, 32); carveCorridor(30, 30, 38, 30);
-        // Broken pillars and rubble create cover without sealing any route.
-        addPillar(8, 8); addPillar(11, 12);
-        addPillar(36, 8); addPillar(40, 12);
-        addPillar(8, 36); addPillar(12, 40);
-        addPillar(36, 36); addPillar(40, 40);
-        // Keep the central arrival chamber clear for the hero and portal stairs.
-        for (int y = 20; y <= 27; y++) for (int x = 20; x <= 27; x++)
-            map[y * MAP_W + x] = FLOOR;
+        DesktopBiomeMapGenerator.generate(map, MAP_W, MAP_H, progression.biomeId(floor));
     }
 
     private void carveRoom(int left, int top, int right, int bottom) {
