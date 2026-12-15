@@ -555,8 +555,20 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             for (int k = 0; k < cnt; k++) {
                 float q = rnd.nextFloat();
                 int type = T_HOLLOW;
-                if (floor >= 3 && q < 0.18f) type = T_BRUTE;
-                else if (floor >= 2 && q < 0.45f) type = T_ARCHER;
+                int zone = biomeId();
+                if (zone == 0) {
+                    if (floor >= 3 && q < 0.18f) type = T_BRUTE;
+                    else if (floor >= 2 && q < 0.45f) type = T_ARCHER;
+                } else if (zone == 1) {
+                    if (q < 0.24f) type = T_ARCHER;
+                    else if (q < 0.43f) type = T_BRUTE;
+                } else if (zone == 2) {
+                    if (q < 0.32f) type = T_BRUTE;
+                    else if (q < 0.52f) type = T_ARCHER;
+                } else {
+                    if (q < 0.38f) type = T_BRUTE;
+                    else if (q < 0.68f) type = T_ARCHER;
+                }
                 spawnInRoom(type, s, r);
             }
             for (int k = 0; k < 2; k++) {
@@ -568,7 +580,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         dropLoot(1, px + 90, py, 0, null);
 
         placeCompanion();
-        bannerText = bossFloor ? "FLOOR " + floor + " - THE ASH WARDEN" : "FLOOR " + floor;
+        bannerText = biomeName() + " - " + (bossFloor ? "ЭТАЖ " + floor + ": ПЕПЕЛЬНЫЙ СТРАЖ" : "ЭТАЖ " + floor);
         bannerT = 2.6f;
     }
 
@@ -1079,6 +1091,17 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         snd.play(SoundEngine.STAIRS);
         genFloor();
         saveGame();
+    }
+
+    int biomeId() { return Math.min(3, Math.max(0, (floor - 1) / 5)); }
+
+    String biomeName() {
+        switch (biomeId()) {
+            case 1: return "Чёрный лес";
+            case 2: return "Ледяные склепы";
+            case 3: return "Пепельные пустоши";
+            default: return "Забытые катакомбы";
+        }
     }
 
     String questTitle() {
