@@ -2,6 +2,8 @@ package com.ashencrusade.desktop;
 
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.BooleanControl;
+import javax.sound.sampled.FloatControl;
 import javax.sound.sampled.DataLine;
 import javax.sound.sampled.Mixer;
 import javax.sound.sampled.SourceDataLine;
@@ -15,6 +17,9 @@ public final class DesktopAudio implements AutoCloseable {
     private SourceDataLine line;
     private Thread audioThread;
     private final Object writeLock = new Object();
+    private volatile float toneFrequency = 440f, toneVolume;
+    private volatile int toneSamplesRemaining;
+    private volatile double tonePhase;
 
     public synchronized boolean start() {
         if (running && line != null && line.isOpen()) return true;
@@ -30,14 +35,16 @@ public final class DesktopAudio implements AutoCloseable {
                     candidate = i < 0 ? (SourceDataLine) AudioSystem.getLine(info)
                             : (SourceDataLine) AudioSystem.getMixer(mixers[i]).getLine(info);
                     candidate.open(format, 8192);
+                    configureOutput(candidate);
                     candidate.start();
                     line = candidate;
                     sampleRate = rate;
                     running = true;
-                    status = "Звук включён";
+                    status = "Звук включён: " + (i < 0 ? "системный микшер" : mixers[i].getName());
                     audioThread = new Thread(this::streamAmbience, "ashen-desktop-audio");
                     audioThread.setDaemon(true);
                     audioThread.start();
+                    tone(523.25f, 220, 0.55f);
                     return true;
                 } catch (Exception unavailable) {
                     if (candidate != null) try { candidate.close(); } catch (Exception ignored) { }
@@ -75,11 +82,20 @@ public final class DesktopAudio implements AutoCloseable {
                     filteredNoise += (raw - filteredNoise) * (safeHub ? 0.018f : 0.006f);
                     double drone = Math.sin(phaseA) * 0.34 + Math.sin(phaseB) * 0.18
                             + Math.sin(phaseC) * 0.08;
-                    double texture = filteredNoise * (safeHub ? 0.055 : 0.12);
+                    double texture = filteredNoise * (safeHub ? 0.10 : 0.19);
                     double pulse = safeHub ? 0.78 + 0.05 * Math.sin(phaseA * 0.25)
                             : 0.72 + 0.12 * Math.sin(phaseA * 0.13);
+                    double effect = 0.0;
+                    int toneLeft = toneSamplesRemaining;
+                    if (toneLeft > 0) {
+                        tonePhase += 2.0 * Math.PI * toneFrequency / rate;
+                        double envelope = Math.min(1.0, toneLeft / Math.max(1.0, rate * 0.035));
+                        effect = Math.sin(tonePhase) * toneVolume * envelope * 0.42;
+                        toneSamplesRemaining = toneLeft - 1;
+                    }
+                    double mixed = (drone + texture) * pulse * 0.34 + effect;
                     short sample = (short) Math.max(Short.MIN_VALUE,
-                            Math.min(Short.MAX_VALUE, (int) ((muted ? 0 : (drone + texture) * pulse * 0.22) * 32767)));
+                            Math.min(Short.MAX_VALUE, (int) ((muted ? 0 : mixed) * 32767)));
                     pcm[i * 2] = (byte) (sample & 0xff);
                     pcm[i * 2 + 1] = (byte) ((sample >>> 8) & 0xff);
                 }
@@ -101,21 +117,33 @@ public final class DesktopAudio implements AutoCloseable {
     public void setMuted(boolean value) { muted = value; }
     public boolean isMuted() { return muted; }
 
+    /** Queues a short effect for mixing on the audio thread; gameplay never blocks on audio I/O. */
     public void tone(float frequencyHz, int durationMs, float volume) {
-        SourceDataLine output = line;
-        if (muted || output == null || !running || !output.isOpen()) return;
-        int rate = sampleRate, samples = Math.max(1, rate * durationMs / 1000);
-        byte[] pcm = new byte[samples * 2];
-        for (int i = 0; i < samples; i++) {
-            float envelope = 1f - (float) i / samples;
-            short sample = (short) (Math.sin(2.0 * Math.PI * frequencyHz * i / rate)
-                    * 9000f * Math.max(0f, Math.min(1f, volume)) * envelope);
-            pcm[i * 2] = (byte) (sample & 0xff);
-            pcm[i * 2 + 1] = (byte) ((sample >>> 8) & 0xff);
-        }
-        synchronized (writeLock) {
-            if (output == line && running) output.write(pcm, 0, pcm.length);
-        }
+        if (muted || !isAvailable() || durationMs <= 0) return;
+        toneFrequency = Math.max(45f, Math.min(2400f, frequencyHz));
+        toneVolume = Math.max(0f, Math.min(1f, volume));
+        tonePhase = 0.0;
+        toneSamplesRemaining = Math.max(1, sampleRate * durationMs / 1000);
+    }
+
+    private static void configureOutput(SourceDataLine output) {
+        try {
+            if (output.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                FloatControl gain = (FloatControl) output.getControl(FloatControl.Type.MASTER_GAIN);
+                if (gain.getMinimum() <= 0f && gain.getMaximum() >= 0f) gain.setValue(0f);
+            }
+        } catch (IllegalArgumentException ignored) { }
+        try {
+            if (output.isControlSupported(FloatControl.Type.VOLUME)) {
+                FloatControl volume = (FloatControl) output.getControl(FloatControl.Type.VOLUME);
+                volume.setValue(Math.min(volume.getMaximum(), Math.max(volume.getMinimum(), 0.8f)));
+            }
+        } catch (IllegalArgumentException ignored) { }
+        try {
+            if (output.isControlSupported(BooleanControl.Type.MUTE)) {
+                ((BooleanControl) output.getControl(BooleanControl.Type.MUTE)).setValue(false);
+            }
+        } catch (IllegalArgumentException ignored) { }
     }
 
     private void closeLine() {
