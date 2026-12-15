@@ -65,7 +65,27 @@ final class LocaleRU {
         {"Heals you over time", "Постепенно лечит"}, {"Shield Knight", "Рыцарь-защитник"},
         {"Archer", "Лучник"}, {"Healer", "Целитель"}, {"Sell price:", "Цена продажи:"},
         {"vs equipped:", "Разница с надетым:"}, {"Bag full: sold ", "Рюкзак полон: продано "},
-        {"Equipped ", "Надето: "}, {"HIRED (rank ", "НАНЯТ (ранг "}
+        {"Equipped ", "Надето: "}, {"HIRED (rank ", "НАНЯТ (ранг "},
+        {"Orsk", "Орск"}, {"Veyla", "Вейла"}, {"Captain Dross", "Капитан Дросс"},
+        {"Sage Elowen", "Мудрец Элоуэн"}, {"Blacksmith", "Кузнец"}, {"Jeweler", "Ювелир"},
+        {"Mercenaries", "Наёмники"}, {"Talents", "Таланты"},
+        {"Bulwark", "Оплот"}, {"Scout", "Разведчик"}, {"Mender", "Целитель"},
+        {"Shield Knight", "Рыцарь-защитник"}, {"Ruby", "Рубин"}, {"Emerald", "Изумруд"},
+        {"Sapphire", "Сапфир"}, {"Topaz", "Топаз"},
+        {"Chipped", "Сколотый"}, {"Flawed", "Неровный"}, {"Perfect", "Совершенный"},
+        {"Upgrade:", "Улучшение:"}, {"REFORGE", "ПЕРЕКОВАТЬ"},
+        {"FLOOR ", "ЭТАЖ "}, {"LEVEL ", "УРОВЕНЬ "},
+        {"ASHEN", "ПЕПЕЛЬНЫЙ"}, {"Gloom", "Мрак"}, {"Vile", "Гнусный"},
+        {"Iron", "Железный"}, {"Hollow", "Полый"}, {"Dusk", "Сумрачный"},
+        {"Crypt", "Склеповый"}, {"Storm", "Штормовой"}, {"Pale", "Бледный"},
+        {"Blade", "Клинок"}, {"Cleaver", "Тесак"}, {"Saber", "Сабля"},
+        {"Hammer", "Молот"}, {"Staff", "Посох"}, {"Wand", "Жезл"},
+        {"Scepter", "Скипетр"}, {"Rod", "Стержень"}, {"Bow", "Лук"},
+        {"Longbow", "Длинный лук"}, {"Crossbow", "Арбалет"}, {"Recurve", "Рекурсивный лук"},
+        {"Plate", "Латы"}, {"Hauberk", "Кольчуга"}, {"Mail", "Броня"},
+        {"Cuirass", "Кираса"}, {"Greaves", "Поножи"}, {"Treads", "Башмаки"},
+        {"Band", "Перстень"}, {"Signet", "Печатка"}, {"Loop", "Кольцо"},
+        {"Charm", "Оберег"}, {"Talisman", "Талисман"}, {"of Cinders", "Пепла"}
     };
 
     static String tr(String source) {
