@@ -43,6 +43,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final DesktopFloatingTextSystem floatingTexts = new DesktopFloatingTextSystem();
     private final List<Point> movePath = new ArrayList<>();
     private int movePathIndex;
+    private int heldMouseTargetX = -1, heldMouseTargetY = -1;
     private DesktopAudio audio;
     private final List<GameEntities.PlayerProjectile> playerShots = new ArrayList<>();
     private final List<GameEntities.Projectile> enemyShots = new ArrayList<>();
@@ -132,7 +133,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (heroKey && !previousHero && inTown)
                 characterPanel = characterPanel == 6 ? 0 : 6;
             if (characterPanel == 0) {
-                if (rightMouse && !previousRightMouse) setMoveTargetFromMouse();
+                if (rightMouse) updateMoveTargetFromHeldMouse();
+                else { heldMouseTargetX = -1; heldMouseTargetY = -1; }
                 updatePlaying(dt, mouse, q && !previousQ, e && !previousE,
                     rSkill && !previousRSkill, p && !previousP, interact && !previousInteract);
             } else if (characterPanel == 4) {
@@ -360,6 +362,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     direction[1] * CLASS_SPEED[character.heroClass()] * moveBonus * dt);
         }
 
+        if (!inTown && interact && nearDungeonPortal()) {
+            generateTown();
+            banner = "ВОЗВРАЩЕНИЕ В EMBERFALL";
+            waveBanner = 2.0f;
+            return;
+        }
         if (inTown) {
             float[] townAim = aimDirection();
             heroFacingX = aimX = townAim[0]; heroFacingY = aimY = townAim[1];
@@ -708,14 +716,17 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         return out;
     }
 
-    private void setMoveTargetFromMouse() {
+    private void updateMoveTargetFromHeldMouse() {
         float cameraX = playerX - width * 0.5f + DesktopHitFeedback.cameraOffset(shakeTimer, elapsed, 0);
         float cameraY = playerY - height * 0.5f + DesktopHitFeedback.cameraOffset(shakeTimer, elapsed, 1);
-        float worldX = input.mouseX() + cameraX;
-        float worldY = input.mouseY() + cameraY;
+        float worldX = input.mouseX() + cameraX, worldY = input.mouseY() + cameraY;
+        int targetX = Math.max(0, Math.min(MAP_W - 1, (int) (worldX / TILE)));
+        int targetY = Math.max(0, Math.min(MAP_H - 1, (int) (worldY / TILE)));
+        if (targetX == heldMouseTargetX && targetY == heldMouseTargetY) return;
+        heldMouseTargetX = targetX; heldMouseTargetY = targetY;
         movePath.clear();
         movePath.addAll(DesktopPathfinder.findPath(map, MAP_W, MAP_H, TILE,
-                playerX, playerY, worldX, worldY));
+                playerX, playerY, (targetX + 0.5f) * TILE, (targetY + 0.5f) * TILE));
         movePathIndex = 0;
     }
 
@@ -1020,6 +1031,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (!inTown && tile != WALL) graphics.drawDungeonDetail(g, x, y, sx, sy, (int) TILE);
         }
         if (inTown) drawTown(g, cameraX, cameraY);
+        else drawDungeonPortal(g, cameraX, cameraY, elapsed);
         for (DesktopLootSystem.Drop drop : loot.drops()) {
             float sx = drop.x - cameraX, sy = drop.y - cameraY;
             if (drop.kind == 0) g.setColor(new Color(235, 190, 65));
@@ -1047,6 +1059,79 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         floatingTexts.draw(g, cameraX, cameraY);
     }
 
+    private static final float DUNGEON_PORTAL_X = 26.5f * TILE;
+    private static final float DUNGEON_PORTAL_Y = 24.5f * TILE;
+
+    private boolean nearDungeonPortal() {
+        return GameMath.distanceSquared(playerX, playerY, DUNGEON_PORTAL_X, DUNGEON_PORTAL_Y) < 68f * 68f;
+    }
+
+    static void drawDungeonPortal(Graphics2D g, float cameraX, float cameraY, float time) {
+        float x = DUNGEON_PORTAL_X - cameraX, y = DUNGEON_PORTAL_Y - cameraY;
+        float pulse = 1f + 0.09f * (float) Math.sin(time * 3.2f);
+        Graphics2D p = (Graphics2D) g.create();
+        try {
+            p.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            p.setColor(new Color(42, 105, 190, 48));
+            p.fill(new Ellipse2D.Float(x - 38 * pulse, y - 25 * pulse, 76 * pulse, 50 * pulse));
+            p.setColor(new Color(45, 130, 235, 65));
+            p.fill(new Ellipse2D.Float(x - 24 * pulse, y - 34 * pulse, 48 * pulse, 68 * pulse));
+            p.setStroke(new BasicStroke(5f));
+            p.setColor(new Color(76, 158, 255, 220));
+            p.draw(new Ellipse2D.Float(x - 20 * pulse, y - 30 * pulse, 40 * pulse, 60 * pulse));
+            p.setStroke(new BasicStroke(2f));
+            p.setColor(new Color(198, 231, 255, 230));
+            p.draw(new Ellipse2D.Float(x - 13 * pulse, y - 23 * pulse, 26 * pulse, 46 * pulse));
+            for (int i = 0; i < 6; i++) {
+                double angle = time * 0.8 + i * Math.PI / 3.0;
+                int sx = Math.round(x + (float) Math.cos(angle) * 29f);
+                int sy = Math.round(y + (float) Math.sin(angle) * 37f);
+                p.setColor(new Color(155, 215, 255, 210));
+                p.fillOval(sx - 3, sy - 3, 6, 6);
+            }
+            p.setFont(new Font("Dialog", Font.BOLD, 12));
+            p.setColor(new Color(224, 240, 255));
+            p.drawString("ВЫХОД · F", x - 30, y - 43);
+        } finally { p.dispose(); }
+    }
+
+    private void drawMiniMap(Graphics2D g) {
+        int tile = 3, mapSize = MAP_W * tile, x0 = width - mapSize - 30, y0 = 24;
+        Graphics2D m = (Graphics2D) g.create();
+        try {
+            m.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            m.setColor(new Color(5, 8, 13, 205));
+            m.fillRoundRect(x0 - 8, y0 - 8, mapSize + 16, mapSize + 34, 12, 12);
+            m.setColor(new Color(178, 153, 111, 190));
+            m.drawRoundRect(x0 - 8, y0 - 8, mapSize + 16, mapSize + 34, 12, 12);
+            for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) {
+                byte type = map[y * MAP_W + x];
+                if (type == WALL) m.setColor(inTown ? new Color(65, 75, 82) : new Color(52, 48, 61));
+                else if (type == ROCK) m.setColor(new Color(110, 91, 73));
+                else m.setColor(inTown ? new Color(116, 105, 83) : new Color(105, 100, 91));
+                m.fillRect(x0 + x * tile, y0 + y * tile, tile, tile);
+            }
+            if (!inTown) {
+                m.setColor(new Color(95, 190, 255));
+                m.fillOval(x0 + Math.round(DUNGEON_PORTAL_X / TILE * tile) - 3,
+                        y0 + Math.round(DUNGEON_PORTAL_Y / TILE * tile) - 3, 7, 7);
+                for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) {
+                    m.setColor(new Color(224, 75, 65));
+                    m.fillOval(x0 + Math.round(enemy.x / TILE * tile) - 1,
+                            y0 + Math.round(enemy.y / TILE * tile) - 1, 3, 3);
+                }
+            } else {
+                m.setColor(new Color(100, 190, 255));
+                m.fillOval(x0 + mapSize / 2 - 3, y0 + mapSize / 2 - 3, 7, 7);
+            }
+            m.setColor(Color.WHITE);
+            int px = x0 + Math.round(playerX / TILE * tile), py = y0 + Math.round(playerY / TILE * tile);
+            m.fillOval(px - 3, py - 3, 7, 7);
+            m.setFont(new Font("Dialog", Font.BOLD, 11));
+            m.drawString(inTown ? "EMBERFALL" : "КАРТА · ЭТАЖ " + floor, x0, y0 + mapSize + 18);
+        } finally { m.dispose(); }
+    }
+
     private void drawHud(Graphics2D g) {
         g.setColor(new Color(12, 14, 20, 220)); g.fillRoundRect(16, 16, 300, 82, 12, 12);
         g.setColor(new Color(65, 24, 28)); g.fillRoundRect(28, 29, 270, 18, 8, 8);
@@ -1059,7 +1144,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.drawString("Этаж " + floor + "   Уровень " + level + "   Опыт " + xp + "/" + nextXp, 28, 84);
         g.drawString("Убийства: " + kills + "   Зелья: " + potions + "   Золото: " + gold, 28, 116);
         g.drawString("Ресурс: " + (int) resource + "/" + (int) maxResource, 28, 188);
-        g.drawString("ПКМ — идти к точке | WASD — ручное управление | ЛКМ — атака", 28, 212);
+        g.drawString("Зажми ПКМ и веди мышь — движение | WASD — вручную | ЛКМ — атака", 28, 212);
         if (inTown) {
             g.drawString("EMBERFALL — WASD движение | F — поговорить / открыть портал", 28, 140);
             g.drawString("H — класс | S — специализация | T — таланты | I — инвентарь | C — достижения", 28, 164);
@@ -1070,6 +1155,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             g.drawString("Q Навык 1 [" + (int) skillCooldown + "с]   E Навык 2 [" + (int) dashCooldown
                     + "с]   R Лечение [" + (int) healCooldown + "с]   P Зелье   C — достижения", 28, height - 24);
         }
+        if (audio != null) {
+            g.setFont(new Font("Dialog", Font.BOLD, 11));
+            g.setColor(audio.isAvailable() ? new Color(130, 220, 150) : new Color(255, 150, 125));
+            g.drawString(audio.isAvailable() ? (audio.isMuted() ? "ЗВУК: ВЫКЛ" : "ЗВУК: ВКЛ") : "ЗВУК: НЕДОСТУПЕН",
+                    width - 190, height - 14);
+        }
+        drawMiniMap(g);
         if (waveBanner > 0f) {
             g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(new Color(245, 200, 125));
             centered(g, banner, 54, 22, new Color(245, 200, 125));
