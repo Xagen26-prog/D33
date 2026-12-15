@@ -46,6 +46,7 @@ public final class DesktopLootSystem {
     }
     public static final class Stats {
         public float damage, damagePercent, armor, crit, movePercent, lifeSteal, maxHealth;
+        public float skillPower = 1f, attackSpeed = 1f;
     }
 
     public void reset() { drops.clear(); for(int i=0;i<SLOT_COUNT;i++) equipment[i]=null; for(int i=0;i<BAG_SIZE;i++) bag[i]=null; lastMessage=""; }
@@ -140,10 +141,19 @@ public final class DesktopLootSystem {
             if(it.setId>=0&&it.setId<4)sets[it.setId]++;
             switch(it.slot){case 0:s.damage+=it.value;break;case 4:s.crit+=it.value;break;case 5:s.maxHealth+=it.value;break;default:s.armor+=it.value;}
             for(int a=0;a<it.affixCount;a++)switch(it.affixType[a]){case 0:s.damagePercent+=it.affixValue[a];break;case 1:s.movePercent+=it.affixValue[a];break;case 2:s.maxHealth+=it.affixValue[a];break;case 3:s.armor+=it.affixValue[a];break;default:s.lifeSteal+=it.affixValue[a];}
-            if(it.uniqueEffect==0)s.damagePercent+=12f; else if(it.uniqueEffect==1)s.maxHealth*=1.18f; else if(it.uniqueEffect==2)s.movePercent+=8f; else if(it.uniqueEffect==3)s.lifeSteal+=2.5f;
+            if(it.uniqueEffect==0)s.damagePercent+=12f;
+            else if(it.uniqueEffect==1)s.maxHealth+=baseHp*.18f;
+            else if(it.uniqueEffect==2)s.movePercent+=8f;
+            else if(it.uniqueEffect==3)s.lifeSteal+=2.5f;
         }
-        if(sets[0]>=2)s.damagePercent+=8f;if(sets[1]>=2)s.maxHealth*=1.12f;if(sets[2]>=2)s.movePercent+=6f;if(sets[3]>=2)s.lifeSteal+=1.5f;
-        if(sets[1]>=4)s.armor+=10f;if(sets[3]>=4)s.lifeSteal+=3f;
+        if(sets[0]>=2)s.damagePercent+=8f;
+        if(sets[1]>=2)s.maxHealth+=baseHp*.12f;
+        if(sets[2]>=2)s.movePercent+=6f;
+        if(sets[3]>=2)s.lifeSteal+=1.5f;
+        if(sets[0]>=4)s.skillPower+=.15f;
+        if(sets[1]>=4)s.armor+=10f;
+        if(sets[2]>=4)s.attackSpeed+=.10f;
+        if(sets[3]>=4)s.lifeSteal+=3f;
         for(Item it:equipment) if(it!=null) for(int g=0;g<Math.min(2,it.sockets);g++) { int code=it.gems[g]; if(code>0){int type=(code-1)/3,tier=(code-1)%3;float value=GEM_VALUES[type][tier]; if(type==0)s.damagePercent+=value;else if(type==1)s.crit+=value;else if(type==2)s.maxHealth+=value;else s.armor+=value;} }
         return s;
     }
