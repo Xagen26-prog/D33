@@ -133,6 +133,10 @@ public final class BiomeMapGenerator {
                     c[0] + c[2] / 2, c[1] + c[3] / 2, random.nextBoolean());
         }
 
+        // Optional side chambers create dead-end discoveries and alternate routes.
+        // Each annex is carved first and connected directly to a parent chamber.
+        carveSideChambers(tiles, rooms, random);
+
         // Small biome-flavoured stone pillars vary the silhouette but stay away
         // from room centres and corridor junctions.
         for (int i = 0; i < 10 + b * 2; i++) {
@@ -143,6 +147,35 @@ public final class BiomeMapGenerator {
             if (!nearRoomCenter(rooms, x, y)) carvePillar(tiles, x, y);
         }
         return new Layout(tiles, rooms);
+    }
+
+    private static void carveSideChambers(byte[] map, int[][] rooms, Random random) {
+        int annexCount = 1 + random.nextInt(3);
+        for (int i = 0; i < annexCount; i++) {
+            int[] parent = rooms[random.nextInt(rooms.length)];
+            int parentX = parent[0] + parent[2] / 2;
+            int parentY = parent[1] + parent[3] / 2;
+            int halfW = 2 + random.nextInt(2);
+            int halfH = 2 + random.nextInt(2);
+            int side = random.nextInt(4);
+            int offsetX = parent[2] / 2 + halfW + 2 + random.nextInt(4);
+            int offsetY = parent[3] / 2 + halfH + 2 + random.nextInt(4);
+            int centerX = parentX;
+            int centerY = parentY;
+            if (side == 0) centerX -= offsetX;
+            else if (side == 1) centerX += offsetX;
+            else if (side == 2) centerY -= offsetY;
+            else centerY += offsetY;
+
+            centerX = Math.max(halfW + 2, Math.min(SIZE - halfW - 3, centerX));
+            centerY = Math.max(halfH + 2, Math.min(SIZE - halfH - 3, centerY));
+            int left = centerX - halfW;
+            int right = centerX + halfW;
+            int top = centerY - halfH;
+            int bottom = centerY + halfH;
+            carveRoom(map, left, top, right, bottom);
+            carveBentCorridor(map, parentX, parentY, centerX, centerY, random.nextBoolean());
+        }
     }
 
     private static boolean nearRoomCenter(int[][] rooms, int x, int y) {
