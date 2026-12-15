@@ -65,7 +65,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private float attackCooldown, skillCooldown, dashCooldown, healCooldown;
     private float dashTime, dashDx, dashDy, dashSpeed, dashDamageMultiplier;
     private int dashCount;
-    private float invulnerable, hitFlash, waveBanner = 2.5f, elapsed;
+    private float invulnerable, hitFlash, hurtFlash, shakeTimer, waveBanner = 2.5f, elapsed;
     private boolean previousMouse, previousQ, previousE, previousP, previousRSkill, previousEnter, previousEscape, previousC, previousInventory, previousTalent;
     private float aimX = 1f, aimY, heroFacingX = 1f, heroFacingY, attackAnimTimer;
     private boolean heroWalking;
@@ -279,6 +279,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         healCooldown = Math.max(0f, healCooldown - dt);
         invulnerable = Math.max(0f, invulnerable - dt);
         hitFlash = Math.max(0f, hitFlash - dt);
+        hurtFlash = Math.max(0f, hurtFlash - dt);
+        shakeTimer = Math.max(0f, shakeTimer - dt);
         waveBanner = Math.max(0f, waveBanner - dt);
         attackAnimTimer = Math.max(0f, attackAnimTimer - dt);
 
@@ -890,6 +892,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         hp -= GameCombat.damageAfterArmor(damage, 12f + level * 1.5f + currentStats().armor);
         invulnerable = 0.55f;
         hitFlash = 0.18f;
+        hurtFlash = 0.18f;
+        shakeTimer = 0.18f;
         particles.burst(playerX, playerY, 0xFFB52D35, 6, 135f, 3f, random);
     }
 
@@ -900,6 +904,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (state == 0) { drawTitle(g, "ASHEN CRUSADE", "Нажми ENTER или кликни, чтобы начать"); return; }
         if (state == 2) { drawTitle(g, "ПУТЬ ОКОНЧЕН", "Этаж: " + floor + "   Убийств: " + kills + "   Нажми ENTER"); return; }
         drawWorld(g);
+        DesktopHitFeedback.drawHurtFlash(g, width, height, hurtFlash);
         drawHud(g);
         if (characterPanel == 3) drawCompanionPanel(g);
         else if (characterPanel == 4) drawStoryPanel(g);
@@ -921,7 +926,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void drawWorld(Graphics2D g) {
-        float cameraX = playerX - width * 0.5f, cameraY = playerY - height * 0.5f;
+        float cameraX = playerX - width * 0.5f
+                + DesktopHitFeedback.cameraOffset(shakeTimer, elapsed, 0);
+        float cameraY = playerY - height * 0.5f
+                + DesktopHitFeedback.cameraOffset(shakeTimer, elapsed, 1);
         int minX = Math.max(0, (int) (cameraX / TILE) - 1);
         int minY = Math.max(0, (int) (cameraY / TILE) - 1);
         int maxX = Math.min(MAP_W - 1, (int) ((cameraX + width) / TILE) + 1);
