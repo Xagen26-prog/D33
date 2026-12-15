@@ -637,6 +637,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 : (input.isKeyDown(java.awt.event.KeyEvent.VK_PAGE_DOWN) ? 1 : 0);
         if (pageKey != 0 && pageKey != previousBagPageKey) {
             bagPage = (bagPage + (pageKey < 0 ? 3 : 1)) % 4;
+            selectedBagSlot = -1;
             banner = "СТРАНИЦА РЮКЗАКА: " + (bagPage + 1) + "/4";
             waveBanner = 1f;
         }

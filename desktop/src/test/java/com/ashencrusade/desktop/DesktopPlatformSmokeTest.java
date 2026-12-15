@@ -168,7 +168,7 @@ public final class DesktopPlatformSmokeTest {
     private static void verifiesAndroidParityTalentReset() {
         DesktopCharacterSystems character = new DesktopCharacterSystems();
         character.grantTalentPoints(3);
-        require(character.upgradeTalent(0, 1), "Initial talent purchase failed");
+        require(character.upgradeTalent(0, 4), "Initial talent purchase failed");
         require(character.spentTalentPoints() == 1, "Talent rank was not tracked");
         require(character.resetTalents(2, 99) == -1, "Talent reset must reject insufficient gold");
         require(character.resetTalents(2, 100) == 100, "Talent reset must cost 50 gold per level");
