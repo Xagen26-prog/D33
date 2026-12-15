@@ -104,13 +104,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     float experienceThreshold() { return nextXp; }
     void setAudio(DesktopAudio audio) {
         this.audio = audio;
-        if (audio != null) { audio.setTown(inTown); audio.setMuted(saves.getBoolean("desktop-audio-muted", false)); }
+        if (audio != null) { audio.setTown(inTown); audio.setBiome(progression.biomeId(floor)); audio.setMuted(saves.getBoolean("desktop-audio-muted", false)); }
     }
     void closeAudio() { if (audio != null) audio.close(); }
 
     @Override public void update(float dt) {
         elapsed += dt;
-        if (audio != null) audio.setTown(inTown);
+        if (audio != null) { audio.setTown(inTown); audio.setBiome(progression.biomeId(floor)); }
         particles.update(dt);
         floatingTexts.update(dt);
         if (state == 2) deathTimer += dt;
