@@ -48,6 +48,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private int previousEquipKey, selectedGearSlot;
     private boolean previousU, previousR, previousJ, previousM, previousZ, previousX, previousV, previousB;
     private int characterPanel;
+    private boolean inTown;
+    private int townNpcPanel = -1;
+    private int storyPage;
+    private boolean previousInteract;
     private float playerX = MAP_W * TILE * 0.5f, playerY = MAP_H * TILE * 0.5f;
     private float hp = 120f, maxHp = 120f, attackCooldown, skillCooldown, dashCooldown;
     private float invulnerable, hitFlash, waveBanner = 2.5f, elapsed;
@@ -83,19 +87,23 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean inventoryKey = input.isKeyDown(java.awt.event.KeyEvent.VK_I);
         boolean talentKey = input.isKeyDown(java.awt.event.KeyEvent.VK_T);
         boolean companionKey = input.isKeyDown(java.awt.event.KeyEvent.VK_K);
+        boolean interact = input.isKeyDown(java.awt.event.KeyEvent.VK_F);
 
         if (state == 0) {
             if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
         } else if (state == 2) {
             if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
         } else if (escape && !previousEscape) {
-            state = state == 1 ? 3 : (state == 3 ? 1 : state);
+            if (characterPanel != 0) { characterPanel = 0; townNpcPanel = -1; }
+            else state = state == 1 ? 3 : (state == 3 ? 1 : state);
         } else if (state == 1) {
             if (inventoryKey && !previousInventory) characterPanel = characterPanel == 1 ? 0 : 1;
             if (talentKey && !previousTalent) characterPanel = characterPanel == 2 ? 0 : 2;
             if (companionKey && !previousK) characterPanel = characterPanel == 3 ? 0 : 3;
-            if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP);
-            else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
+                if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP, interact && !previousInteract);
+            else if (characterPanel == 4) {
+                if (interact && !previousInteract) storyPage = (storyPage + 1) % 4;
+            } else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
             if (claim && !previousC) claimAchievements();
             if (characterPanel == 1) { updateEquipmentHotkeys(); updateSmithJewelerHotkeys(); }
             if (characterPanel == 3) updateCompanionPanelHotkeys();
@@ -111,6 +119,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousInventory = inventoryKey;
         previousTalent = talentKey;
         previousK = companionKey;
+        previousInteract = interact;
     }
 
     // DesktopGameLoop deliberately keeps the callback small; actual dimensions are
@@ -145,9 +154,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         recalculateGearStats();
         playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
         playerShots.clear(); enemyShots.clear(); enemies.clear();
-        generateMap(); spawnWave();
+        generateTown();
         state = 1;
-        banner = resume ? "ПРОДОЛЖЕНИЕ ПУТИ" : "ЭТАЖ 1 — НАЧАЛО ПУТИ";
+        banner = "EMBERFALL — ГОРОД-УБЕЖИЩЕ";
         waveBanner = 2.5f;
         saveCampaign();
     }
@@ -213,7 +222,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         enemies.add(enemy);
     }
 
-    private void updatePlaying(float dt, boolean fire, boolean skill, boolean dash, boolean potion) {
+    private void updatePlaying(float dt, boolean fire, boolean skill, boolean dash, boolean potion, boolean interact) {
         attackCooldown = Math.max(0f, attackCooldown - dt);
         skillCooldown = Math.max(0f, skillCooldown - dt);
         dashCooldown = Math.max(0f, dashCooldown - dt);
@@ -234,6 +243,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         } else if (moveLength > 0f) {
             float moveBonus = 1f + loot.stats(character.heroClass(), level, 120f).movePercent / 100f;
             movePlayer(direction[0] * 210f * moveBonus * dt, direction[1] * 210f * moveBonus * dt);
+        }
+
+        if (inTown) {
+            updateTown(interact);
+            updateCompanion(dt);
+            return;
         }
 
         float[] aim = aimDirection();
@@ -272,6 +287,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             saveCampaign();
         }
         boolean alive = false;
+        if (inTown) drawTown(g, cameraX, cameraY);
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) { alive = true; break; }
         if (!alive) {
             floor++;
@@ -547,7 +563,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (state == 2) { drawTitle(g, "ПУТЬ ОКОНЧЕН", "Этаж: " + floor + "   Убийств: " + kills + "   Нажми ENTER"); return; }
         drawWorld(g);
         drawHud(g);
-        if (characterPanel == 3) drawCompanionPanel(g); else if (characterPanel != 0) drawCharacterPanel(g);
+        if (characterPanel == 3) drawCompanionPanel(g);
+        else if (characterPanel == 4) drawStoryPanel(g);
+        else if (characterPanel != 0) drawCharacterPanel(g);
         if (state == 3) {
             g.setColor(new Color(0, 0, 0, 170)); g.fillRect(0, 0, width, height);
             centered(g, "ПАУЗА", height / 2, 34, Color.WHITE);
@@ -632,10 +650,15 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setColor(Color.WHITE); g.setFont(new Font("Dialog", Font.PLAIN, 13));
         g.drawString("Этаж " + floor + "   Уровень " + level + "   Опыт " + xp + "/" + nextXp, 28, 84);
         g.drawString("Убийства: " + kills + "   Зелья: " + potions + "   Золото: " + gold, 28, 116);
-        g.drawString(progression.biomeName(floor) + "   |   " + progression.questName()
-                + " (" + progression.questProgress() + "/" + progression.questTarget() + ")", 28, 140);
-        g.drawString("Q Волна [" + (int) skillCooldown + "с]   E Рывок [" + (int) dashCooldown
-                + "с]   P Зелье   C — награды достижений", 28, height - 24);
+        if (inTown) {
+            g.drawString("EMBERFALL — WASD движение | F — поговорить / открыть портал", 28, 140);
+            g.drawString("Орск: кузнец   Вейла: ювелир   Дросс: наёмники   Элоуэн: история", 28, height - 24);
+        } else {
+            g.drawString(progression.biomeName(floor) + "   |   " + progression.questName()
+                    + " (" + progression.questProgress() + "/" + progression.questTarget() + ")", 28, 140);
+            g.drawString("Q Волна [" + (int) skillCooldown + "с]   E Рывок [" + (int) dashCooldown
+                    + "с]   P Зелье   C — награды достижений", 28, height - 24);
+        }
         if (waveBanner > 0f) {
             g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(new Color(245, 200, 125));
             centered(g, banner, 54, 22, new Color(245, 200, 125));
@@ -644,6 +667,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private void saveCampaign() {
         saves.putBoolean("desktop-campaign-started", true);
+        saves.putBoolean("desktop-campaign-in-town", inTown);
         saves.putInt("desktop-campaign-floor", floor);
         saves.putInt("desktop-campaign-level", level);
         saves.putInt("desktop-campaign-xp", xp);
@@ -703,7 +727,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setColor(new Color(8, 10, 16, 238)); g.fillRoundRect(x, y, panelW, panelH, 18, 18);
         g.setColor(new Color(205, 160, 95)); g.drawRoundRect(x, y, panelW, panelH, 18, 18);
         g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(Color.WHITE);
-        g.drawString(characterPanel == 1 ? "ИНВЕНТАРЬ И СНАРЯЖЕНИЕ" : "ДРЕВО ТАЛАНТОВ", x + 24, y + 38);
+        String panelTitle = characterPanel == 1
+                ? (townNpcPanel == 0 ? "ОРСК — КУЗНЕЦ" : (townNpcPanel == 1 ? "ВЕЙЛА — ЮВЕЛИР" : "ИНВЕНТАРЬ И СНАРЯЖЕНИЕ"))
+                : "ДРЕВО ТАЛАНТОВ";
+        g.drawString(panelTitle, x + 24, y + 38);
         g.setFont(new Font("Dialog", Font.PLAIN, 15)); g.setColor(new Color(210, 215, 225));
         if (characterPanel == 1) {
             g.drawString("Класс: " + (character.heroClass() + 1) + "   Специализация: "
@@ -730,6 +757,104 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             }
             g.drawString("T — закрыть. Система талантов сохраняется.", x + 24, y + panelH - 28);
         }
+    }
+
+
+    /** Builds Emberfall as a safe hub with four service NPCs and a dungeon portal. */
+    private void generateTown() {
+        DesktopTownSystem.generate(map, MAP_W, MAP_H);
+        inTown = true;
+        townNpcPanel = -1;
+        characterPanel = 0;
+        playerX = DesktopTownSystem.spawnX(MAP_W, TILE);
+        playerY = DesktopTownSystem.spawnY(MAP_H, TILE);
+        enemies.clear();
+        playerShots.clear();
+        enemyShots.clear();
+        hp = maxHp;
+        saveCampaign();
+    }
+
+    private void updateTown(boolean interact) {
+        if (!interact) return;
+        int npc = DesktopTownSystem.nearbyNpc(playerX, playerY, TILE);
+        if (npc >= 0) {
+            townNpcPanel = npc;
+            switch (npc) {
+                case DesktopTownSystem.SMITH:
+                case DesktopTownSystem.JEWELER:
+                    characterPanel = 1;
+                    break;
+                case DesktopTownSystem.MERCENARY_CAPTAIN:
+                    characterPanel = 3;
+                    break;
+                case DesktopTownSystem.SAGE:
+                    storyPage = 0;
+                    characterPanel = 4;
+                    break;
+                default:
+                    characterPanel = 0;
+            }
+            banner = DesktopTownSystem.NPC_NAMES[npc];
+            waveBanner = 1.5f;
+            return;
+        }
+        if (DesktopTownSystem.nearPortal(playerX, playerY, TILE)) {
+            inTown = false;
+            characterPanel = 0;
+            townNpcPanel = -1;
+            playerX = MAP_W * TILE * 0.5f;
+            playerY = MAP_H * TILE * 0.5f;
+            generateMap();
+            spawnWave();
+            banner = "ПОДЗЕМЕЛЬЕ — ЭТАЖ " + floor;
+            waveBanner = 2.2f;
+            saveCampaign();
+        }
+    }
+
+    private void drawTown(Graphics2D g, float cameraX, float cameraY) {
+        float portalX = DesktopTownSystem.portalX(MAP_W, TILE) - cameraX;
+        float portalY = DesktopTownSystem.portalY(MAP_H, TILE) - cameraY;
+        g.setColor(new Color(75, 135, 205, 80));
+        g.fill(new Ellipse2D.Float(portalX - 30, portalY - 30, 60, 60));
+        g.setColor(new Color(115, 190, 255));
+        g.setStroke(new BasicStroke(3f));
+        g.draw(new Ellipse2D.Float(portalX - 23, portalY - 23, 46, 46));
+        g.setColor(new Color(205, 225, 255));
+        g.drawString("ПОРТАЛ", portalX - 26, portalY - 38);
+
+        for (int i = 0; i < DesktopTownSystem.NPC_COUNT; i++) {
+            float nx = DesktopTownSystem.npcX(i, MAP_W, TILE) - cameraX;
+            float ny = DesktopTownSystem.npcY(i, MAP_H, TILE) - cameraY;
+            Color npcColor = i == 0 ? new Color(205, 145, 85)
+                    : i == 1 ? new Color(115, 175, 220)
+                    : i == 2 ? new Color(170, 185, 125) : new Color(190, 155, 210);
+            g.setColor(new Color(15, 17, 22, 210));
+            g.fill(new Ellipse2D.Float(nx - 17, ny - 17, 34, 34));
+            g.setColor(npcColor);
+            g.fill(new Ellipse2D.Float(nx - 12, ny - 12, 24, 24));
+            g.setColor(Color.WHITE);
+            g.drawString(DesktopTownSystem.SHORT_NAMES[i], nx - 27, ny - 22);
+        }
+    }
+
+    private void drawStoryPanel(Graphics2D g) {
+        int panelW = Math.min(620, width - 48), panelH = 230;
+        int x = (width - panelW) / 2, y = (height - panelH) / 2;
+        String[] story = {
+                "Пепелфолл стоит на краю гибели. Из глубин под городом доносится зов.",
+                "Страж Пепла охраняет проходы между древними землями. Каждый пятый этаж ведёт к нему.",
+                "Собирай снаряжение, укрепляйся и не доверяй тишине. Враги становятся сильнее с каждым этажом.",
+                "Найди источник порчи. Когда будешь готов — портал откроет путь вниз."
+        };
+        g.setColor(new Color(8, 10, 16, 242)); g.fillRoundRect(x, y, panelW, panelH, 18, 18);
+        g.setColor(new Color(205, 160, 95)); g.drawRoundRect(x, y, panelW, panelH, 18, 18);
+        g.setColor(Color.WHITE); g.setFont(new Font("Dialog", Font.BOLD, 22));
+        g.drawString("МУДРЕЦ ЭЛОУЭН", x + 24, y + 40);
+        g.setFont(new Font("Dialog", Font.PLAIN, 16)); g.setColor(new Color(220, 225, 235));
+        g.drawString(story[storyPage], x + 24, y + 92);
+        g.drawString("F — следующая страница | ESC — закрыть | T — дерево талантов", x + 24, y + 188);
     }
 
     private void centered(Graphics2D g, String text, int y, int size, Color color) {
