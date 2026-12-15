@@ -377,7 +377,7 @@ public final class DesktopPlatformSmokeTest {
     private static void verifiesBruteEnemyParity() {
         require(EnemyBrain.BRUTE == 2, "Android brute enemy type must remain stable");
         EnemyBrain.Decision decision = EnemyBrain.decide(EnemyBrain.BRUTE, true,
-                100f, 26f, 14f, 0f, 400f, true);
+                40f, 26f, 14f, 0f, 400f, true);
         require(decision.meleeAttack && !decision.rangedAttack,
                 "Brute must use the Android melee attack behavior");
     }
