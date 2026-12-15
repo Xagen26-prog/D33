@@ -107,7 +107,12 @@ public final class DesktopProgression {
         return reward;
     }
 
-    private void setAchievementAtLeast(int index, int value) {\n        achievementProgress[index] = Math.max(achievementProgress[index],\n                Math.min(ACHIEVEMENT_TARGETS[index], Math.max(0, value)));\n    }\n\n    private void increaseAchievement(int index, int amount) {
+    private void setAchievementAtLeast(int index, int value) {
+        achievementProgress[index] = Math.max(achievementProgress[index],
+                Math.min(ACHIEVEMENT_TARGETS[index], Math.max(0, value)));
+    }
+
+    private void increaseAchievement(int index, int amount) {
         achievementProgress[index] = Math.min(ACHIEVEMENT_TARGETS[index],
                 achievementProgress[index] + Math.max(0, amount));
     }
