@@ -203,7 +203,22 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         enemies.clear();
         int count = 4 + Math.min(12, floor * 2);
         for (int i = 0; i < count; i++) {
-            int type = random.nextFloat() < 0.22f ? EnemyBrain.ARCHER : EnemyBrain.MELEE;
+            float roll = random.nextFloat();
+            int type = EnemyBrain.MELEE;
+            int biome = floor <= 5 ? 0 : (floor <= 10 ? 1 : (floor <= 15 ? 2 : 3));
+            if (biome == 0) {
+                if (floor >= 3 && roll < 0.18f) type = EnemyBrain.BRUTE;
+                else if (floor >= 2 && roll < 0.45f) type = EnemyBrain.ARCHER;
+            } else if (biome == 1) {
+                if (roll < 0.24f) type = EnemyBrain.ARCHER;
+                else if (roll < 0.43f) type = EnemyBrain.BRUTE;
+            } else if (biome == 2) {
+                if (roll < 0.32f) type = EnemyBrain.BRUTE;
+                else if (roll < 0.52f) type = EnemyBrain.ARCHER;
+            } else {
+                if (roll < 0.38f) type = EnemyBrain.BRUTE;
+                else if (roll < 0.68f) type = EnemyBrain.ARCHER;
+            }
             spawnEnemy(type, false);
         }
         if (floor % 5 == 0) {
@@ -227,10 +242,16 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         GameEntities.Enemy enemy = new GameEntities.Enemy();
         enemy.type = type; enemy.x = x; enemy.y = y;
         float scale = 1f + (floor - 1) * 0.18f;
-        enemy.r = boss ? 31f : (type == EnemyBrain.ARCHER ? 12f : 15f);
-        enemy.maxHp = enemy.hp = (boss ? 900f : (type == EnemyBrain.ARCHER ? 48f : 70f)) * scale;
-        enemy.speed = boss ? 74f : (type == EnemyBrain.ARCHER ? 88f : 96f);
-        enemy.dmg = (boss ? 22f : (type == EnemyBrain.ARCHER ? 10f : 13f)) * scale;
+        enemy.r = boss ? 31f : (type == EnemyBrain.BRUTE ? 26f
+                : (type == EnemyBrain.ARCHER ? 14f : 16f));
+        enemy.maxHp = enemy.hp = (boss ? 900f : (type == EnemyBrain.BRUTE ? 150f
+                : (type == EnemyBrain.ARCHER ? 28f : 40f))) * (1f + (floor - 1) * 0.25f);
+        enemy.speed = boss ? 85f : (type == EnemyBrain.BRUTE ? 68f
+                : (type == EnemyBrain.ARCHER ? 95f : 105f));
+        enemy.dmg = (boss ? 32f : (type == EnemyBrain.BRUTE ? 22f
+                : (type == EnemyBrain.ARCHER ? 11f : 9f))) * (1f + (floor - 1) * 0.25f);
+        enemy.xp = boss ? 250f : (type == EnemyBrain.BRUTE ? 35f
+                : (type == EnemyBrain.ARCHER ? 16f : 12f));
         enemy.atkCd = 0.8f + random.nextFloat();
         if (!boss && floor >= 3 && random.nextFloat() < 0.10f) {
             enemy.elite = true;
@@ -743,8 +764,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             int reward = progression.onKill(enemy.type == EnemyBrain.BOSS, enemy.elite, level);
             gold += reward + progression.takePendingAchievementGold()
                     + (enemy.type == EnemyBrain.BOSS ? 75 : (enemy.elite ? 18 : 3 + random.nextInt(5)));
-            xp += Math.round((enemy.type == EnemyBrain.BOSS ? 180 : (enemy.elite ? 45 : 25))
-                    * (1f + currentStats().xpGain / 100f));
+            xp += Math.round(enemy.xp * (1f + currentStats().xpGain / 100f));
             while (xp >= nextXp) {
                 xp -= nextXp; level++; nextXp = Math.round(nextXp * 1.35f);
                 recalculateGearStats(); hp = maxHp;
