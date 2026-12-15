@@ -155,6 +155,7 @@ final class Renderer {
 
         drawLighting(c, camX, camY, z);
         drawMotes(c);
+        drawBiomeAtmosphere(c);
         c.drawRect(0, 0, W, H, vigP);
         // floating texts live above the darkness so they always read
         c.save();
@@ -316,10 +317,18 @@ final class Renderer {
                         tex = Gfx.floor[h & 7];
                     }
                     c.drawBitmap(tex, null, rect, bmpP);
+                    if (!g.inTown) {
+                        fill.setColor(biomeTint(g.biomeId(), 0x42));
+                        c.drawRect(rect, fill);
+                    }
                 } else {
                     boolean below = ty + 1 < n && g.tiles[(ty + 1) * n + tx] != 0;
                     Bitmap tex = below ? Gfx.wallFace[h & 3] : Gfx.wallTop[h % 3];
                     c.drawBitmap(tex, null, rect, bmpP);
+                    if (!g.inTown) {
+                        fill.setColor(biomeTint(g.biomeId(), below ? 0x58 : 0x48));
+                        c.drawRect(rect, fill);
+                    }
                     if (below && h % 29 == 0 && torchN < torch.length - 2) {
                         torch[torchN++] = l + ts / 2;
                         torch[torchN++] = t + ts - 20;
@@ -345,6 +354,42 @@ final class Renderer {
         }
         stroke.setColor(0xFF05030A);
         stroke.setStrokeWidth(10);
+    }
+
+    /** Android biome palette matching the desktop renderer. */
+    int biomeTint(int biome, int alpha) {
+        int rgb;
+        switch (biome) {
+            case 1: rgb = 0x00548E5B; break; // Black forest
+            case 2: rgb = 0x005B9DD3; break; // Frozen crypts
+            case 3: rgb = 0x00AE5B3A; break; // Ashen wastes
+            default: rgb = 0x008A74A4; break; // Forgotten catacombs
+        }
+        return (alpha << 24) | rgb;
+    }
+
+    /** Subtle screen-space particles make each dungeon biome immediately recognizable. */
+    void drawBiomeAtmosphere(Canvas c) {
+        if (g.inTown) return;
+        int biome = g.biomeId();
+        int color = biome == 1 ? 0x997FCB78 : (biome == 2 ? 0x99D8F2FF
+                : (biome == 3 ? 0x99FF9860 : 0x998F7AC0));
+        for (int i = 0; i < 34; i++) {
+            int h = hash(i * 37 + biome * 101, i * 19 + 7);
+            float x = (h % Math.max(1, W));
+            float speed = 8f + (h % 17);
+            float y = (hash(i + 91, biome + 13) % Math.max(1, H)
+                    + time * speed * (biome == 2 ? 0.55f : 1f)) % Math.max(1, H);
+            fill.setColor(color);
+            if (biome == 2) {
+                stroke.setColor(color);
+                stroke.setStrokeWidth(1.2f * d);
+                c.drawLine(x, y, x - 3 * d, y + 7 * d, stroke);
+            } else {
+                float radius = (0.8f + (h % 3) * 0.45f) * d;
+                c.drawCircle(x, y, radius, fill);
+            }
+        }
     }
 
     void drawStairs(Canvas c) {
@@ -1284,9 +1329,11 @@ final class Renderer {
 
         // top right
         float rx = W - 14 * d;
-        textR(c, g.inTown ? "Emberfall" : "Floor " + g.floor, rx, 24 * d, 18 * d, 0xFFFFFFFF);
-        textR(c, "Gold " + g.gold, rx, 44 * d, 14 * d, 0xFFE8B923);
-        textR(c, "Kills " + g.kills, rx, 62 * d, 12 * d, 0xFFCCCCCC);
+        textR(c, g.inTown ? "Emberfall" : "Этаж " + g.floor, rx, 24 * d, 18 * d, 0xFFFFFFFF);
+        if (!g.inTown) textR(c, g.biomeName(), rx, 42 * d, 11 * d,
+                new int[]{0xFFBDA9D8, 0xFF8FCB91, 0xFF9DD9FF, 0xFFFFA078}[g.biomeId()]);
+        textR(c, "Gold " + g.gold, rx, 60 * d, 14 * d, 0xFFE8B923);
+        textR(c, "Kills " + g.kills, rx, 78 * d, 12 * d, 0xFFCCCCCC);
         int[] ics = {Gfx.I_BAG, Gfx.I_STAR, Gfx.I_PORTAL, g.snd.isMuted() ? Gfx.I_MUTE : Gfx.I_SOUND, Gfx.I_STAR};
         String[] labs = {"BAG", "TALENTS", "TOWN", g.snd.isMuted() ? "OFF" : "SOUND", "ACH"};
         for (int i = 0; i < 5; i++) {
