@@ -192,13 +192,13 @@ final class Renderer {
     void text(Canvas c, String s, float x, float y, float size, int color, float alpha, boolean center) {
         textP.setTextSize(size);
         textP.setTextAlign(center ? Paint.Align.CENTER : Paint.Align.LEFT);
-        paintText(c, s, x, y, size, color, alpha);
+        paintText(c, LocaleRU.tr(s), x, y, size, color, alpha);
     }
 
     void textR(Canvas c, String s, float x, float y, float size, int color) {
         textP.setTextSize(size);
         textP.setTextAlign(Paint.Align.RIGHT);
-        paintText(c, s, x, y, size, color, 1f);
+        paintText(c, LocaleRU.tr(s), x, y, size, color, 1f);
     }
 
     void paintText(Canvas c, String s, float x, float y, float size, int color, float alpha) {
@@ -988,6 +988,19 @@ final class Renderer {
         float x = e.x, y = e.y, r = e.r;
         boolean flash = e.hitFlash > 0;
         shadow(c, x, y + r * 0.7f, r * 1.4f);
+        if (e.elite) {
+            int eliteColor = e.eliteAffix == 0 ? 0xFF8FB8FF : (e.eliteAffix == 1 ? 0xFFFFD45A : 0xFFB78AFF);
+            stroke.setColor(eliteColor);
+            stroke.setStrokeWidth(3f);
+            c.drawCircle(x, y - r * 0.35f, r + 5f, stroke);
+            fill.setColor(eliteColor);
+            path.reset();
+            path.moveTo(x, y - r * 2.45f);
+            path.lineTo(x - 8, y - r * 1.75f);
+            path.lineTo(x + 8, y - r * 1.75f);
+            path.close();
+            c.drawPath(path, fill);
+        }
         float bob = (float) Math.sin(time * 8 + x) * 1.5f;
         boolean walk = e.aggro;
         float step = walk ? (float) Math.sin(time * 10 + x) : 0f;
@@ -1248,6 +1261,14 @@ final class Renderer {
         text(c, GameView.CLASS_NAME[cls] + "  Lv " + g.level, x, y, 16 * d, 0xFFFFD24A, 1f, false);
         text(c, Defs.SPEC_NAME[cls][g.spec], x, y + 16 * d, 11 * d, 0xFFB8C8E8, 1f, false);
         drawMinimap(c, x, y + 26 * d);
+        if (!g.inTown) {
+            float qy = y + 174 * d;
+            text(c, "ЗАДАНИЕ", x, qy, 10 * d, 0xFFFFD24A, 1f, false);
+            text(c, g.questTitle(), x, qy + 14 * d, 9 * d, 0xFFE8E0D0, 1f, false);
+            String qp = g.questId == 1 ? Math.min(g.floor, g.questTarget()) + "/" + g.questTarget()
+                    : g.questProgress + "/" + g.questTarget();
+            text(c, qp + "  -  Выполнено: " + g.questCompletions, x, qy + 27 * d, 9 * d, 0xFFB8C8E8, 1f, false);
+        }
 
         // top right
         float rx = W - 14 * d;
