@@ -1282,12 +1282,18 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         for (String word : words) {
             String candidate = line.isEmpty() ? word : line + " " + word;
             if (g.getFontMetrics().stringWidth(candidate) > maxWidth && !line.isEmpty()) {
-                centered(g, line, lineY, g.getFont().getSize(), new Color(205, 210, 220));
+                FontMetrics fm = g.getFontMetrics();
+                g.setColor(new Color(205, 210, 220));
+                g.drawString(line, centerX - fm.stringWidth(line) / 2, lineY);
                 line = word;
                 lineY += lineHeight;
             } else line = candidate;
         }
-        if (!line.isEmpty()) centered(g, line, lineY, g.getFont().getSize(), new Color(205, 210, 220));
+        if (!line.isEmpty()) {
+            FontMetrics fm = g.getFontMetrics();
+            g.setColor(new Color(205, 210, 220));
+            g.drawString(line, centerX - fm.stringWidth(line) / 2, lineY);
+        }
     }
 
     private void drawWorld(Graphics2D g) {
