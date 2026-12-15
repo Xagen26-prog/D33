@@ -39,9 +39,7 @@ public final class DesktopProgression {
         return 3;
     }
 
-    public String biomeName(int floor) {
-        return BIOMES[biomeId(floor)];
-    }
+    public String biomeName(int floor) { return BIOMES[biomeId(floor)]; }
 
     public String questName() {
         if (questId == QUEST_KILLS) return "Уничтожить 15 противников";
@@ -77,7 +75,7 @@ public final class DesktopProgression {
     /** Returns the gold reward earned by reaching this floor, or zero. */
     public int onFloorReached(int floor, int level) {
         setAchievementAtLeast(3, floor);
-        if (questId == QUEST_DEPTH && floor >= 5) return advanceQuest(1, 100 + level * 20);
+        if (questId == QUEST_DEPTH && floor >= 5) return advanceQuest(5, 100 + level * 20);
         return 0;
     }
 
