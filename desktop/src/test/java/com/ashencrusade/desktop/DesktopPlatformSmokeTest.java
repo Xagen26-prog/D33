@@ -126,10 +126,23 @@ public final class DesktopPlatformSmokeTest {
                 "Boss quest did not complete");
 
         for (int i = 0; i < 100; i++) progression.onKill(false, false, 1);
-        require(progression.claimAchievement(0) == 50,
-                "Kill achievement reward was not claimable");
+        require(progression.takePendingAchievementGold() == 250,
+                "Automatic kill and quest achievement rewards were incorrect");
+        require(progression.achievementClaimed(0) && progression.achievementClaimed(7),
+                "Completed achievements were not auto-claimed");
         require(progression.claimAchievement(0) == 0,
-                "Achievement reward was claimable more than once");
+                "Automatically claimed achievement paid out twice");
+
+        DesktopProgression achievements = new DesktopProgression();
+        for (int i = 0; i < 50; i++) achievements.onKill(i < 3, i < 10, 1);
+        achievements.onFloorReached(10, 1);
+        achievements.onLevelReached(10);
+        achievements.onLegendaryFound();
+        achievements.onLegendaryFound();
+        achievements.onLegendaryFound();
+        achievements.onSetPieceEquipped(4);
+        require(achievements.takePendingAchievementGold() == 1450,
+                "Android achievement targets or rewards did not match");
 
         DesktopSaveStore store = new DesktopSaveStore();
         progression.save(store);
@@ -138,7 +151,7 @@ public final class DesktopPlatformSmokeTest {
         restored.load(store);
         require(restored.questsCompleted() == 3
                         && restored.achievementClaimed(0)
-                        && restored.achievementProgress(0) == 100,
+                        && restored.achievementProgress(0) == 50,
                 "Campaign progression did not persist");
         restored.reset();
         restored.save(store);
