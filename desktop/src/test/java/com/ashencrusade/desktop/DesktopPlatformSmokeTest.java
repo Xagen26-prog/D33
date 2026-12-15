@@ -149,11 +149,20 @@ public final class DesktopPlatformSmokeTest {
         DesktopInput windowInput = DesktopWindow.bindInput(canvas, gameInput);
         require(windowInput == gameInput, "Window created a different input object from the game");
 
-        DesktopGame game = new DesktopGame(gameInput, new DesktopSaveStore());
+        DesktopSaveStore saves = new DesktopSaveStore();
+        saves.putBoolean("desktop-campaign-started", false);
+        DesktopGame game = new DesktopGame(gameInput, saves);
         windowInput.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
                 System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
         game.update(1f / 60f);
-        require(game.isPlaying(), "Enter from the window input did not start the game");
+        require(game.isSelectingHero(), "Enter from the window input did not open hero selection");
+        windowInput.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
+        game.update(1f / 60f);
+        windowInput.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_1, '1'));
+        game.update(1f / 60f);
+        require(game.isPlaying(), "Choosing a hero from the window input did not start the game");
         windowInput.clear();
     }
 
