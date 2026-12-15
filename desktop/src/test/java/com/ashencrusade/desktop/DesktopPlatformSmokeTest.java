@@ -1,6 +1,7 @@
 package com.ashencrusade.desktop;
 
 import com.ashencrusade.core.GameMath;
+import com.ashencrusade.core.GameEntities;
 
 import java.awt.Canvas;
 import java.awt.event.FocusEvent;
@@ -17,6 +18,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesInputAndFocusHandling();
         verifiesPersistentPreferences();
         verifiesSharedGameMath();
+        verifiesSharedGameplayEntities();
         System.out.println("Desktop platform smoke checks passed.");
     }
 
@@ -74,6 +76,24 @@ public final class DesktopPlatformSmokeTest {
                 "Shared squared distance failed");
         require(Math.abs(GameMath.approach(2f, 5f, 1f) - 3f) < 0.0001f,
                 "Shared approach failed");
+    }
+
+    private static void verifiesSharedGameplayEntities() {
+        GameEntities.Enemy enemy = new GameEntities.Enemy();
+        enemy.hp = 80f;
+        enemy.bossPhase = 2;
+        require(enemy.hp == 80f && enemy.bossPhase == 2, "Shared enemy state failed");
+
+        GameEntities.Item item = new GameEntities.Item();
+        item.setId = 3;
+        item.gem[0] = 2;
+        require(item.setId == 3 && item.gem[0] == 2, "Shared item state failed");
+
+        GameEntities.PlayerProjectile projectile = new GameEntities.PlayerProjectile();
+        projectile.kind = 1;
+        projectile.life = 0.75f;
+        require(projectile.kind == 1 && projectile.life == 0.75f,
+                "Shared projectile state failed");
     }
 
     private static void require(boolean condition, String message) {
