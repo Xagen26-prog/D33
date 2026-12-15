@@ -2065,7 +2065,6 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         }
         if (t != null) {
             float ax = t.x - compX, ay = t.y - compY;
-            GameMath.normalizeDirection(ax, ay, direction);
             float al = GameMath.normalizeDirection(ax, ay, direction);
             compFx = direction[0];
             compFy = direction[1];
