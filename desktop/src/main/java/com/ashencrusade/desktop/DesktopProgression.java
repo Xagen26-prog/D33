@@ -76,17 +76,17 @@ public final class DesktopProgression {
 
     /** Returns the gold reward earned by reaching this floor, or zero. */
     public int onFloorReached(int floor, int level) {
-        increaseAchievement(3, floor);
+        setAchievementAtLeast(3, floor);
         if (questId == QUEST_DEPTH && floor >= 5) return advanceQuest(1, 100 + level * 20);
         return 0;
     }
 
-    public void onLevelReached(int level) { increaseAchievement(4, level); }
+    public void onLevelReached(int level) { setAchievementAtLeast(4, level); }
     public void onLegendaryFound() { increaseAchievement(5, 1); }
-    public void onSetPieceEquipped(int pieces) { increaseAchievement(6, pieces); }
+    public void onSetPieceEquipped(int pieces) { setAchievementAtLeast(6, pieces); }
 
     public void onQuestRewardClaimed() {
-        increaseAchievement(7, questsCompleted);
+        setAchievementAtLeast(7, questsCompleted);
     }
 
     /** Claims an achievement once and returns its gold reward; zero means unavailable. */
@@ -107,7 +107,7 @@ public final class DesktopProgression {
         return reward;
     }
 
-    private void increaseAchievement(int index, int amount) {
+    private void setAchievementAtLeast(int index, int value) {\n        achievementProgress[index] = Math.max(achievementProgress[index],\n                Math.min(ACHIEVEMENT_TARGETS[index], Math.max(0, value)));\n    }\n\n    private void increaseAchievement(int index, int amount) {
         achievementProgress[index] = Math.min(ACHIEVEMENT_TARGETS[index],
                 achievementProgress[index] + Math.max(0, amount));
     }
