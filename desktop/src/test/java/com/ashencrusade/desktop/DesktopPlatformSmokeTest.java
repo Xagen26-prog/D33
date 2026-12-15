@@ -27,6 +27,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesPersistentPreferences();
         verifiesDesktopCampaignProgression();
         verifiesDesktopTownSystem();
+        verifiesLegendarySetBonuses();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
         verifiesSharedDirectionMath();
@@ -294,6 +295,70 @@ public final class DesktopPlatformSmokeTest {
                 "Town portal proximity was not detected");
         require(!DesktopTownSystem.nearPortal(0f, 0f, tile),
                 "Portal proximity incorrectly matched a distant position");
+    }
+
+
+    private static void verifiesLegendarySetBonuses() {
+        DesktopSaveStore store = new DesktopSaveStore();
+        String[] previous = new String[DesktopLootSystem.SLOT_COUNT];
+        for (int i = 0; i < previous.length; i++) {
+            previous[i] = store.getString("desktop-loot-eq-" + i, "");
+            store.putString("desktop-loot-eq-" + i, "");
+        }
+
+        try {
+            // Two-piece bonuses must not accidentally activate the four-piece effects.
+            for (int i = 0; i < 2; i++) {
+                store.putString("desktop-loot-eq-" + i, encodedSetItem(i, 0));
+            }
+            DesktopLootSystem loot = new DesktopLootSystem();
+            loot.load(store);
+            DesktopLootSystem.Stats twoPiece = loot.stats(0, 1, 120f);
+            require(Math.abs(twoPiece.damagePercent - 32f) < 0.001f,
+                    "Ember Heart two-piece damage bonus failed");
+            require(Math.abs(twoPiece.skillPower - 1f) < 0.001f,
+                    "Four-piece skill bonus activated with only two pieces");
+
+            // Check every four-piece set against Android's intended effects.
+            for (int set = 0; set < 4; set++) {
+                for (int i = 0; i < DesktopLootSystem.SLOT_COUNT; i++) {
+                    store.putString("desktop-loot-eq-" + i, "");
+                }
+                for (int i = 0; i < 4; i++) {
+                    store.putString("desktop-loot-eq-" + i, encodedSetItem(i, set));
+                }
+                loot.load(store);
+                DesktopLootSystem.Stats stats = loot.stats(0, 1, 120f);
+                if (set == 0) {
+                    require(Math.abs(stats.skillPower - 1.15f) < 0.001f,
+                            "Ember Heart four-piece skill power failed");
+                    require(Math.abs(stats.damagePercent - 56f) < 0.001f,
+                            "Ember Heart damage bonuses failed");
+                } else if (set == 1) {
+                    require(Math.abs(stats.armor - 10f) < 0.001f,
+                            "Titan Oath four-piece armor failed");
+                    require(Math.abs(stats.maxHealth - 220.8f) < 0.01f,
+                            "Titan Oath health bonuses failed");
+                } else if (set == 2) {
+                    require(Math.abs(stats.attackSpeed - 1.10f) < 0.001f,
+                            "Windwing four-piece attack speed failed");
+                    require(Math.abs(stats.movePercent - 38f) < 0.001f,
+                            "Windwing movement bonuses failed");
+                } else {
+                    require(Math.abs(stats.lifeSteal - 14.5f) < 0.001f,
+                            "Soul Thief four-piece life-steal bonus failed");
+                }
+            }
+        } finally {
+            for (int i = 0; i < previous.length; i++) {
+                store.putString("desktop-loot-eq-" + i, previous[i]);
+            }
+            store.flush();
+        }
+    }
+
+    private static String encodedSetItem(int slot, int setId) {
+        return slot + "|3|0|0|0|0|0|0|0|0|0|0|0|0|Set test|" + setId + "|" + setId;
     }
 
     private static void verifiesDesktopGameLaunchAndRender() {
