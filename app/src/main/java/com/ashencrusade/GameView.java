@@ -1437,13 +1437,23 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         String nm = PREFIX[rnd.nextInt(PREFIX.length)] + " " + nouns[rnd.nextInt(nouns.length)];
         if (it.rarity == 3) {
             it.uniqueEffect = rnd.nextInt(4);
-            String[] relics = {", Emberheart", ", Titan's Oath", ", Windrunner", ", Siphon Soul"};
+            String[] relics = {", Сердце углей", ", Клятва титана", ", Ветрокрыл", ", Похититель душ"};
             nm += relics[it.uniqueEffect];
         }
         it.name = nm;
         it.sockets = it.rarity == 3 ? 2 : (it.rarity == 2 ? (rnd.nextFloat() < 0.3f ? 2 : 1)
                 : (it.rarity == 1 && rnd.nextFloat() < 0.3f ? 1 : 0));
         return it;
+    }
+
+    String uniqueLine(Item it) {
+        switch (it.uniqueEffect) {
+            case 0: return "Уникально: +12% к урону";
+            case 1: return "Уникально: +18% к здоровью";
+            case 2: return "Уникально: +8% к скорости";
+            case 3: return "Уникально: +2.5% к похищению жизни";
+            default: return "";
+        }
     }
 
     String primaryLine(Item it) {
