@@ -1,5 +1,5 @@
 plugins {
-    id 'java-library'
+    id 'application'
 }
 
 java {
@@ -17,13 +17,20 @@ dependencies {
     implementation project(':core')
 }
 
+application {
+    mainClass = 'com.ashencrusade.desktop.DesktopLauncher'
+}
+
 jar {
-    archiveBaseName = 'ashen-crusade-desktop-platform'
+    archiveBaseName = 'ashen-crusade-desktop'
+    manifest {
+        attributes 'Main-Class': application.mainClass.get()
+    }
 }
 
 tasks.register('platformSmokeTest', JavaExec) {
     group = 'verification'
-    description = 'Runs dependency-free checks for desktop input and save adapters.'
+    description = 'Runs dependency-free checks for desktop input, saves, and shared game systems.'
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.ashencrusade.desktop.DesktopPlatformSmokeTest'
