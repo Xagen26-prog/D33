@@ -32,6 +32,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesAndroidParityMapExploration();
         verifiesAndroidParitySoundBank();
         verifiesAndroidParityInventoryActions();
+        verifiesAndroidParityGenericItemCrafting();
         verifiesAndroidParityTalentReset();
         verifiesDesktopTownSystem();
         verifiesLegendarySetBonuses();
@@ -185,6 +186,19 @@ public final class DesktopPlatformSmokeTest {
         require(loot.equipped(item.slot) == item, "Equipped item did not reach its matching slot");
         require(loot.unequipEquipment(item.slot), "Equipped item could not be returned to the backpack");
         require(loot.equipped(item.slot) == null, "Unequipped slot was not cleared");
+    }
+
+    private static void verifiesAndroidParityGenericItemCrafting() {
+        DesktopLootSystem loot = new DesktopLootSystem();
+        DesktopLootSystem.Item item = loot.makeItem(3, 0, 5, DesktopCharacterSystems.HERO_MAGE);
+        int upgrade = loot.upgradeItem(item, 100000);
+        require(upgrade > 0 && item.plus == 1, "Selected backpack item could not be upgraded");
+        int reforge = loot.reforgeItem(item, 100000, 5, 5);
+        require(reforge > 0 && item.affixCount == 3, "Selected backpack item could not be reforged");
+        loot.cycleGemTier();
+        int gem = loot.socketGem(item, 2, 100000);
+        require(gem > 0 && !loot.gemSummary(item).isEmpty(), "Selected backpack item could not receive a gem");
+        require(loot.removeGem(item), "Gem could not be removed from a selected backpack item");
     }
 
     private static void verifiesAndroidParityTalentReset() {

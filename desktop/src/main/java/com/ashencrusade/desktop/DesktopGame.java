@@ -692,34 +692,39 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousDeleteItem = delete; previousUnequipItem = unequip; previousEquipSelected = equipSelected;
     }
 
+    private DesktopLootSystem.Item selectedInventoryItem() {
+        return selectedBagSlot >= 0 ? loot.bagItem(selectedBagSlot) : loot.equipped(selectedGearSlot);
+    }
+
     private void updateSmithJewelerHotkeys() {
-        for (int i = 0; i < 6; i++) if (input.isKeyDown(java.awt.event.KeyEvent.VK_F1 + i)) selectedGearSlot = i;
+        for (int i = 0; i < 6; i++) if (input.isKeyDown(java.awt.event.KeyEvent.VK_F1 + i)) { selectedGearSlot = i; selectedBagSlot = -1; }
         boolean u=input.isKeyDown(java.awt.event.KeyEvent.VK_U), r=input.isKeyDown(java.awt.event.KeyEvent.VK_R);
         boolean j=input.isKeyDown(java.awt.event.KeyEvent.VK_J), m=input.isKeyDown(java.awt.event.KeyEvent.VK_M);
         boolean z=input.isKeyDown(java.awt.event.KeyEvent.VK_Z), x=input.isKeyDown(java.awt.event.KeyEvent.VK_X);
         boolean v=input.isKeyDown(java.awt.event.KeyEvent.VK_V), b=input.isKeyDown(java.awt.event.KeyEvent.VK_B);
-        if (u && !previousU) {
-            int cost=loot.upgradeEquipment(selectedGearSlot,gold);
-            if(cost>=0){gold-=cost;recalculateGearStats();banner="КУЗНЕЦ: ПРЕДМЕТ УЛУЧШЕН +"+loot.equipped(selectedGearSlot).plus;saveCampaign();}
+        DesktopLootSystem.Item item = selectedInventoryItem();
+        if (townNpcPanel == 0 && u && !previousU) {
+            int cost=loot.upgradeItem(item,gold);
+            if(cost>=0){gold-=cost;recalculateGearStats();banner="КУЗНЕЦ: ПРЕДМЕТ УЛУЧШЕН";saveCampaign();}
             else banner="КУЗНЕЦ: НЕТ ПРЕДМЕТА, ЗОЛОТА ИЛИ ДОСТИГНУТ +5";
             waveBanner=1.6f;
         }
-        if (r && !previousR) {
-            int cost=loot.reforgeEquipment(selectedGearSlot,gold,floor,saves.getInt("desktop-best-floor",1));
+        if (townNpcPanel == 0 && r && !previousR) {
+            int cost=loot.reforgeItem(item,gold,floor,saves.getInt("desktop-best-floor",1));
             if(cost>=0){gold-=cost;recalculateGearStats();banner="КУЗНЕЦ: СВОЙСТВА ПЕРЕКОВАНЫ";saveCampaign();}
             else banner="КУЗНЕЦ: НЕТ ПОДХОДЯЩЕГО ПРЕДМЕТА ИЛИ ЗОЛОТА";
             waveBanner=1.6f;
         }
-        if (j && !previousJ) { loot.cycleGemTier(); banner="ЮВЕЛИР: "+loot.selectedGemTierName(); waveBanner=1.2f; }
+        if (townNpcPanel == 1 && j && !previousJ) { loot.cycleGemTier(); banner="ЮВЕЛИР: "+loot.selectedGemTierName(); waveBanner=1.2f; }
         int gemType=z&&!previousZ?0:(x&&!previousX?1:(v&&!previousV?2:(b&&!previousB?3:-1)));
-        if(gemType>=0){
-            int cost=loot.socketGem(selectedGearSlot,gemType,gold);
+        if(townNpcPanel == 1 && gemType>=0){
+            int cost=loot.socketGem(item,gemType,gold);
             if(cost>=0){gold-=cost;recalculateGearStats();banner="ЮВЕЛИР: САМОЦВЕТ УСТАНОВЛЕН";saveCampaign();}
             else banner="ЮВЕЛИР: НЕТ СЛОТА ИЛИ ЗОЛОТА";
             waveBanner=1.6f;
         }
-        if(m&&!previousM){
-            if(loot.removeGem(selectedGearSlot)){recalculateGearStats();banner="ЮВЕЛИР: САМОЦВЕТ СНЯТ";saveCampaign();}
+        if(townNpcPanel == 1 && m&&!previousM){
+            if(loot.removeGem(item)){recalculateGearStats();banner="ЮВЕЛИР: САМОЦВЕТ СНЯТ";saveCampaign();}
             else banner="ЮВЕЛИР: В ЭТОМ ПРЕДМЕТЕ НЕТ САМОЦВЕТОВ";
             waveBanner=1.5f;
         }
@@ -1298,6 +1303,127 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
     }
 
+    private static boolean hitRect(float mx,float my,int x,int y,int w,int h) {
+        return mx>=x && mx<=x+w && my>=y && my<=y+h;
+    }
+
+    private void performUpgradeSelectedItem() {
+        int cost=loot.upgradeItem(selectedInventoryItem(),gold);
+        if(cost>=0){gold-=cost;recalculateGearStats();banner="КУЗНЕЦ: ПРЕДМЕТ УЛУЧШЕН";saveCampaign();}
+        else banner="КУЗНЕЦ: НЕТ ПРЕДМЕТА, ЗОЛОТА ИЛИ ДОСТИГНУТ +5";
+        waveBanner=1.6f;
+    }
+
+    private void performReforgeSelectedItem() {
+        int cost=loot.reforgeItem(selectedInventoryItem(),gold,floor,saves.getInt("desktop-best-floor",1));
+        if(cost>=0){gold-=cost;recalculateGearStats();banner="КУЗНЕЦ: СВОЙСТВА ПЕРЕКОВАНЫ";saveCampaign();}
+        else banner="КУЗНЕЦ: НЕТ ПОДХОДЯЩЕГО ПРЕДМЕТА ИЛИ ЗОЛОТА";
+        waveBanner=1.6f;
+    }
+
+    private void performSocketSelectedGem(int type) {
+        int cost=loot.socketGem(selectedInventoryItem(),type,gold);
+        if(cost>=0){gold-=cost;recalculateGearStats();banner="ЮВЕЛИР: САМОЦВЕТ УСТАНОВЛЕН";saveCampaign();}
+        else banner="ЮВЕЛИР: НЕТ СЛОТА ИЛИ ЗОЛОТА";
+        waveBanner=1.6f;
+    }
+
+    private void performRemoveSelectedGem() {
+        if(loot.removeGem(selectedInventoryItem())){recalculateGearStats();banner="ЮВЕЛИР: САМОЦВЕТ СНЯТ";saveCampaign();}
+        else banner="ЮВЕЛИР: В ЭТОМ ПРЕДМЕТЕ НЕТ САМОЦВЕТОВ";
+        waveBanner=1.5f;
+    }
+
+    private void performEquipSelectedItem() {
+        if(selectedBagSlot>=0 && loot.equipBagItem(selectedBagSlot)){selectedBagSlot=-1;recalculateGearStats();saveCampaign();}
+        else banner="ВЫБЕРИ ПРЕДМЕТ В РЮКЗАКЕ";
+    }
+
+    private void performSellSelectedItem() {
+        if(selectedBagSlot<0){banner="ПРОДАВАТЬ МОЖНО ТОЛЬКО ПРЕДМЕТЫ ИЗ РЮКЗАКА";return;}
+        int value=loot.sellBagItem(selectedBagSlot);
+        if(value>=0){gold+=value;selectedBagSlot=-1;banner="ПРЕДМЕТ ПРОДАН: +"+value+" ЗОЛОТА";saveCampaign();}
+        else banner="ПРЕДМЕТ НЕ НАЙДЕН";
+        waveBanner=1.4f;
+    }
+
+    private void performUnequipSelectedItem() {
+        if(loot.unequipEquipment(selectedGearSlot)){recalculateGearStats();banner="ПРЕДМЕТ СНЯТ";saveCampaign();}
+        else banner="НЕ УДАЛОСЬ СНЯТЬ: РЮКЗАК ПУСТОЙ ИЛИ СЛОТ ПУСТ";
+        waveBanner=1.4f;
+    }
+
+    private void drawActionButton(Graphics2D g,String label,int x,int y,int w,int h) {
+        g.setColor(new Color(36,43,56));g.fillRoundRect(x,y,w,h,8,8);
+        g.setColor(new Color(178,153,111));g.drawRoundRect(x,y,w,h,8,8);
+        g.setFont(new Font("Dialog",Font.BOLD,12));g.setColor(Color.WHITE);
+        int tx=x+(w-g.getFontMetrics().stringWidth(label))/2;
+        g.drawString(label,tx,y+h/2+4);
+    }
+
+    private void drawInventoryPanel(Graphics2D g,int x,int y,int panelW,int panelH) {
+        g.setFont(new Font("Dialog",Font.PLAIN,14));g.setColor(new Color(210,215,225));
+        g.drawString("Класс: "+(character.heroClass()+1)+"   Специализация: "+
+                DesktopCharacterSystems.SPECIALIZATIONS[character.heroClass()][character.specialization()],x+24,y+70);
+        g.drawString("ЭКИПИРОВКА",x+24,y+94);
+        for(int i=0;i<DesktopCharacterSystems.EQUIPMENT_SLOTS;i++){
+            DesktopLootSystem.Item worn=loot.equipped(i);
+            String line=(i+1)+". "+(worn==null?"Пусто":worn.name+" +"+worn.plus+" ["+worn.rarityName()+"]");
+            if(line.length()>35)line=line.substring(0,32)+"...";
+            g.setColor(selectedBagSlot<0&&selectedGearSlot==i?new Color(245,200,125):new Color(210,215,225));
+            g.drawString(line,x+34,y+117+i*23);
+        }
+        g.setColor(new Color(210,215,225));
+        g.drawString("РЮКЗАК — "+(bagPage+1)+"/4  (PgUp/PgDn)",x+24,y+260);
+        for(int i=0;i<6;i++){
+            DesktopLootSystem.Item item=loot.bagItem(bagPage*6+i);
+            String line=(i+1)+". "+(item==null?"Пусто":item.name+" ["+item.rarityName()+"]");
+            if(line.length()>35)line=line.substring(0,32)+"...";
+            g.setColor(selectedBagSlot==bagPage*6+i?new Color(245,200,125):new Color(210,215,225));
+            g.drawString(line,x+34,y+300+i*18);
+        }
+        g.setColor(new Color(178,153,111));g.drawRoundRect(x+288,y+56,248,270,12,12);
+        drawItemDetail(g,selectedInventoryItem(),x+300,y+72,224);
+        if(townNpcPanel==0){
+            drawActionButton(g,"УЛУЧШИТЬ",x+300,y+340,105,28);
+            drawActionButton(g,"ПЕРЕКОВАТЬ",x+415,y+340,115,28);
+        }else if(townNpcPanel==1){
+            drawActionButton(g,loot.selectedGemTierName(),x+300,y+340,105,28);
+            drawActionButton(g,"СНЯТЬ КАМЕНЬ",x+415,y+340,115,28);
+            String[] gems={"РУБИН","ИЗУМРУД","САПФИР","ТОПАЗ"};
+            for(int i=0;i<4;i++)drawActionButton(g,gems[i],x+300+i*58,y+374,54,28);
+        }else{
+            drawActionButton(g,"НАДЕТЬ",x+300,y+340,105,28);
+            drawActionButton(g,"ПРОДАТЬ",x+415,y+340,115,28);
+            drawActionButton(g,"СНЯТЬ СЛОТ",x+300,y+374,230,28);
+        }
+        g.setFont(new Font("Dialog",Font.PLAIN,11));g.setColor(new Color(165,175,190));
+        g.drawString("Клик — выбрать | ENTER — надеть | DELETE — продать",x+24,y+panelH-25);
+        g.drawString("F1–F6 — слот | U/R — кузнец | J/Z/X/V/B/M — ювелир",x+24,y+panelH-9);
+    }
+
+    private void drawItemDetail(Graphics2D g,DesktopLootSystem.Item item,int x,int y,int width) {
+        g.setFont(new Font("Dialog",Font.BOLD,15));g.setColor(new Color(235,205,145));
+        if(item==null){g.drawString("ВЫБЕРИ ПРЕДМЕТ",x,y+24);return;}
+        String name=item.name.length()>27?item.name.substring(0,24)+"...":item.name;
+        g.drawString(name,x,y+20);
+        g.setFont(new Font("Dialog",Font.PLAIN,12));g.setColor(new Color(210,215,225));
+        g.drawString(item.rarityName()+"  |  +"+item.plus+"  |  Цена продажи: "+loot.sellValue(item),x,y+42);
+        g.drawString("Базовая сила: "+Math.round(item.value)+"  |  Слоты камней: "+item.sockets,x,y+62);
+        String[] affixNames={"Урон","Скорость","Здоровье","Броня","Похищение жизни"};
+        int line=0;
+        for(int i=0;i<item.affixCount&&i<3;i++){
+            String affix=affixNames[Math.max(0,Math.min(4,item.affixType[i]))]+" +"+Math.round(item.affixValue[i])+"%";
+            g.drawString(affix,x,y+84+line*20);line++;
+        }
+        if(item.sockets>0){
+            String gems=loot.gemSummary(item);
+            if(gems.length()>30)gems=gems.substring(0,27)+"...";
+            g.drawString("Самоцветы: "+gems,x,y+84+line*20);line++;
+        }
+        if(item.uniqueEffect>=0)g.drawString("Уникальный эффект #"+(item.uniqueEffect+1),x,y+84+line*20);
+    }
+
     private void handleCharacterPanelClick(float mx, float my) {
         int panelW = Math.min(560, width - 48), panelH = Math.min(420, height - 100);
         int x = (width - panelW) / 2, y = (height - panelH) / 2;
@@ -1327,13 +1453,29 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
         if (characterPanel == 1) {
             for (int i = 0; i < DesktopCharacterSystems.EQUIPMENT_SLOTS; i++) {
-                int top = y + 124 + i * 25;
-                if (mx >= x + 20 && mx <= x + panelW / 2 && my >= top - 18 && my <= top + 8) { selectedGearSlot = i; return; }
+                int top = y + 102 + i * 23;
+                if (mx >= x + 18 && mx <= x + 276 && my >= top && my <= top + 20) {
+                    selectedGearSlot = i; selectedBagSlot = -1; return;
+                }
             }
             for (int i = 0; i < 6; i++) {
-                int col = i % 2, row = i / 2;
-                int left = x + 24 + col * 250, top = y + 306 + row * 22;
-                if (mx >= left && mx <= left + 240 && my >= top - 17 && my <= top + 5) { selectedBagSlot = bagPage * 6 + i; return; }
+                int top = y + 286 + i * 18;
+                if (mx >= x + 20 && mx <= x + 276 && my >= top && my <= top + 17) {
+                    selectedBagSlot = bagPage * 6 + i; return;
+                }
+            }
+            DesktopLootSystem.Item item = selectedInventoryItem();
+            if (townNpcPanel == 0) {
+                if (hitRect(mx,my,x+300,y+340,105,28)) { performUpgradeSelectedItem(); return; }
+                if (hitRect(mx,my,x+415,y+340,115,28)) { performReforgeSelectedItem(); return; }
+            } else if (townNpcPanel == 1) {
+                if (hitRect(mx,my,x+300,y+340,105,28)) { loot.cycleGemTier(); banner="ЮВЕЛИР: "+loot.selectedGemTierName(); waveBanner=1.2f; return; }
+                if (hitRect(mx,my,x+415,y+340,115,28)) { performRemoveSelectedGem(); return; }
+                for (int i=0;i<4;i++) if(hitRect(mx,my,x+300+i*58,y+374,54,28)){performSocketSelectedGem(i);return;}
+            } else {
+                if (hitRect(mx,my,x+300,y+340,105,28)) { performEquipSelectedItem(); return; }
+                if (hitRect(mx,my,x+415,y+340,115,28)) { performSellSelectedItem(); return; }
+                if (hitRect(mx,my,x+300,y+374,230,28)) { performUnequipSelectedItem(); return; }
             }
             return;
         }
@@ -1375,27 +1517,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.drawString(panelTitle, x + 24, y + 38);
         g.setFont(new Font("Dialog", Font.PLAIN, 15)); g.setColor(new Color(210, 215, 225));
         if (characterPanel == 1) {
-            g.drawString("Класс: " + (character.heroClass() + 1) + "   Специализация: "
-                    + DesktopCharacterSystems.SPECIALIZATIONS[character.heroClass()][character.specialization()], x + 24, y + 72);
-            g.drawString("Экипировка (6 слотов):", x + 24, y + 112);
-            for (int i = 0; i < DesktopCharacterSystems.EQUIPMENT_SLOTS; i++) {
-                DesktopLootSystem.Item worn = loot.equipped(i);
-                g.drawString((i + 1) + ". " + (worn == null ? "Пусто" : worn.name + " +" + worn.plus + " [" + worn.rarityName() + "]") + (selectedGearSlot == i ? "  <" : ""), x + 34, y + 140 + i * 25);
-            }
-            g.drawString("Рюкзак — страница " + (bagPage + 1) + "/4 (PgUp/PgDn), 1–6: надеть:", x + 24, y + 278);
-            DesktopLootSystem.Item selected = selectedBagSlot >= 0 ? loot.bagItem(selectedBagSlot) : null;
-            String selectedText = selected == null ? "Выбери предмет мышью или клавишами 1–6" : "Выбран: " + selected.name + " [" + selected.rarityName() + "]";
-            if (selectedText.length() > 68) selectedText = selectedText.substring(0, 65) + "...";
-            g.drawString(selectedText, x + 24, y + 300);
-            for (int i = 0; i < 6; i++) {
-                DesktopLootSystem.Item item = loot.bagItem(bagPage * 6 + i);
-                String itemText = item == null ? "Пусто" : item.name + " [" + item.rarityName() + "]";
-                if (itemText.length() > 28) itemText = itemText.substring(0, 25) + "...";
-                g.drawString((i + 1) + ". " + itemText, x + 34 + (i % 2) * 250, y + 322 + (i / 2) * 22);
-            }
-            g.drawString("F1–F6 выбрать слот | U улучшить | R перековать | J выбрать уровень камня", x + 24, y + panelH - 42);
-            g.drawString("Z/X/V/B вставить камень | M снять | I закрыть", x + 24, y + panelH - 42);
-            g.drawString("ENTER надеть | DELETE продать | BACKSPACE снять выбранный слот", x + 24, y + panelH - 22);
+            drawInventoryPanel(g, x, y, panelW, panelH);
         } else if (characterPanel == 6) {
             String[] classes = {"ВОИН — ближний бой, ярость за попадания", "МАГ — энергия постепенно восстанавливается", "ЛОВЧИЙ — скорость и спутники"};
             g.drawString("Выберите класс персонажа:", x + 24, y + 72);

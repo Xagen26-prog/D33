@@ -221,30 +221,27 @@ public final class DesktopLootSystem {
     public int selectedGemTier(){return selectedGemTier;}
     public String selectedGemTierName(){return GEM_TIERS[selectedGemTier];}
     public void cycleGemTier(){selectedGemTier=(selectedGemTier+1)%GEM_TIERS.length;}
-    public int upgradeCost(int equipmentSlot){Item it=equipment[equipmentSlot];return it==null||it.plus>=5?-1:60*(it.plus+1)*(1+it.rarity);}
-    public int upgradeEquipment(int equipmentSlot,int availableGold){
-        if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT)return -1;Item it=equipment[equipmentSlot];int cost=upgradeCost(equipmentSlot);
-        if(it==null||cost<0||availableGold<cost)return -1;it.plus++;it.value*=1.10f;return cost;
-    }
-    public int reforgeCost(int equipmentSlot){Item it=equipment[equipmentSlot];return it==null||it.affixCount<=0?-1:120*(1+it.rarity);}
+    public int upgradeCost(int equipmentSlot){return equipmentSlot<0||equipmentSlot>=SLOT_COUNT?-1:upgradeCost(equipment[equipmentSlot]);}
+    public int upgradeCost(Item it){return it==null||it.plus>=5?-1:60*(it.plus+1)*(1+it.rarity);}
+    public int upgradeItem(Item it,int availableGold){int cost=upgradeCost(it);if(cost<0||availableGold<cost)return -1;it.plus++;it.value*=1.10f;return cost;}
+    public int upgradeEquipment(int equipmentSlot,int availableGold){if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT)return -1;return upgradeItem(equipment[equipmentSlot],availableGold);}
+    public int reforgeCost(int equipmentSlot){return equipmentSlot<0||equipmentSlot>=SLOT_COUNT?-1:reforgeCost(equipment[equipmentSlot]);}
+    public int reforgeCost(Item it){return it==null||it.affixCount<=0?-1:120*(1+it.rarity);}
     static float reforgeGrowthMultiplier(int floor,int bestFloor){return 1f+.12f*Math.max(0,Math.max(Math.max(floor,1),Math.max(bestFloor,1))-1);}
-    public int reforgeEquipment(int equipmentSlot,int availableGold,int floor,int bestFloor){
-        if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT)return -1;Item it=equipment[equipmentSlot];int cost=reforgeCost(equipmentSlot);
-        if(it==null||cost<0||availableGold<cost)return -1;boolean[] used=new boolean[5];float growth=reforgeGrowthMultiplier(floor,bestFloor);
+    public int reforgeItem(Item it,int availableGold,int floor,int bestFloor){
+        int cost=reforgeCost(it);if(cost<0||availableGold<cost)return -1;boolean[] used=new boolean[5];float growth=reforgeGrowthMultiplier(floor,bestFloor);
         for(int a=0;a<it.affixCount;a++){int type;do{type=random.nextInt(5);}while(used[type]);used[type]=true;it.affixType[a]=type;
             switch(type){case 0:it.affixValue[a]=(4+random.nextFloat()*6)*(1f+.04f*Math.max(0,floor-1));break;case 1:it.affixValue[a]=3+random.nextFloat()*4;break;case 2:it.affixValue[a]=(10+random.nextFloat()*15)*growth;break;case 3:it.affixValue[a]=(3+random.nextFloat()*5)*growth;break;default:it.affixValue[a]=1+random.nextFloat()*2;}}
         return cost;
     }
-    public int socketGem(int equipmentSlot,int gemType,int availableGold){
-        if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT||gemType<0||gemType>=4)return -1;Item it=equipment[equipmentSlot];
-        if(it==null)return -1;int slot=-1;for(int i=0;i<Math.min(2,it.sockets);i++)if(it.gems[i]==0){slot=i;break;}
-        int cost=GEM_COSTS[selectedGemTier];if(slot<0||availableGold<cost)return -1;
-        it.gems[slot]=gemType*3+selectedGemTier+1;return cost;
+    public int reforgeEquipment(int equipmentSlot,int availableGold,int floor,int bestFloor){if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT)return -1;return reforgeItem(equipment[equipmentSlot],availableGold,floor,bestFloor);}
+    public int socketGem(Item it,int gemType,int availableGold){
+        if(it==null||gemType<0||gemType>=4)return -1;int slot=-1;for(int i=0;i<Math.min(2,it.sockets);i++)if(it.gems[i]==0){slot=i;break;}
+        int cost=GEM_COSTS[selectedGemTier];if(slot<0||availableGold<cost)return -1;it.gems[slot]=gemType*3+selectedGemTier+1;return cost;
     }
-    public boolean removeGem(int equipmentSlot){
-        if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT)return false;Item it=equipment[equipmentSlot];if(it==null)return false;
-        for(int i=Math.min(2,it.sockets)-1;i>=0;i--)if(it.gems[i]!=0){it.gems[i]=0;return true;}return false;
-    }
+    public int socketGem(int equipmentSlot,int gemType,int availableGold){if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT)return -1;return socketGem(equipment[equipmentSlot],gemType,availableGold);}
+    public boolean removeGem(Item it){if(it==null)return false;for(int i=Math.min(2,it.sockets)-1;i>=0;i--)if(it.gems[i]!=0){it.gems[i]=0;return true;}return false;}
+    public boolean removeGem(int equipmentSlot){if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT)return false;return removeGem(equipment[equipmentSlot]);}
     public String gemSummary(Item it){if(it==null)return "";StringBuilder b=new StringBuilder();for(int i=0;i<Math.min(2,it.sockets);i++){if(i>0)b.append(" / ");int code=it.gems[i];b.append(code==0?"Пусто":GEM_TIERS[(code-1)%3]+" "+GEM_NAMES[(code-1)/3]);}return b.toString();}
 
     public void save(DesktopSaveStore store) {
