@@ -39,6 +39,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesAndroidTownPortalChannel();
         verifiesAndroidParityMapExploration();
         verifiesAndroidParitySoundBank();
+        verifiesBiomeAmbientProfiles();
         verifiesAndroidParityInventoryActions();
         verifiesAndroidParityGenericItemCrafting();
         verifiesAndroidParityTalentReset();
@@ -249,6 +250,26 @@ public final class DesktopPlatformSmokeTest {
             frequencies[frequency] = true;
             require(DesktopAudio.effectDuration(i) > 0, "Sound effect duration must be positive");
         }
+    }
+
+    private static void verifiesBiomeAmbientProfiles() {
+        for (int biome = 0; biome < 4; biome++) {
+            float low = DesktopAudio.ambienceFrequency(biome, 0);
+            float middle = DesktopAudio.ambienceFrequency(biome, 1);
+            float high = DesktopAudio.ambienceFrequency(biome, 2);
+            require(low >= 90f && low < middle && middle < high && high <= 300f,
+                    "Biome " + biome + " ambience must use an audible, ordered tonal profile");
+            for (int other = biome + 1; other < 4; other++) {
+                boolean differs = false;
+                for (int voice = 0; voice < 3; voice++)
+                    if (DesktopAudio.ambienceFrequency(biome, voice)
+                            != DesktopAudio.ambienceFrequency(other, voice)) differs = true;
+                require(differs, "Biome " + biome + " and " + other
+                        + " must not share the same dungeon ambience profile");
+            }
+        }
+        require(DesktopAudio.ambienceFrequency(-1, 0) == DesktopAudio.ambienceFrequency(0, 0),
+                "Invalid biome ambience must safely fall back to catacombs");
     }
 
     private static void verifiesAndroidParityPortalFloorSelection() {
