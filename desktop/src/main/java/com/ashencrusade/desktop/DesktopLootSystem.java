@@ -26,6 +26,7 @@ public final class DesktopLootSystem {
     private static final String[] GEM_TIERS = {"Крошечный","Тусклый","Совершенный"};
     private final Random random = new Random();
     private int selectedGemTier;
+    private int treasureFloor = 1, treasureHeroClass;
     private int pendingLegendaryDrops;
     private final List<Drop> drops = new ArrayList<>();
     private final Item[] equipment = new Item[SLOT_COUNT];
@@ -86,6 +87,13 @@ public final class DesktopLootSystem {
     public void dropGold(float x,float y,float amount) { addDrop(0,x,y,amount,null); }
     public void dropHealthOrb(float x,float y) { addDrop(1,x,y,0,null); }
 
+    /** Places a one-use treasure chest; approaching it opens it and releases rewards. */
+    public void dropTreasureChest(float x, float y, int floor, int heroClass) {
+        treasureFloor = Math.max(1, floor);
+        treasureHeroClass = Math.max(0, Math.min(2, heroClass));
+        addDrop(3, x, y, 0, null);
+    }
+
     private void addDrop(int kind,float x,float y,float amount,Item item) {
         Drop d=new Drop(); d.kind=kind; d.x=x+(random.nextFloat()-.5f)*40f; d.y=y+(random.nextFloat()-.5f)*40f;
         d.amount=amount; d.item=item; drops.add(d);
@@ -124,12 +132,17 @@ public final class DesktopLootSystem {
         for(int i=drops.size()-1;i>=0;i--) {
             Drop d=drops.get(i); float dx=px-d.x,dy=py-d.y;
             float dist=GameMath.normalizeDirection(dx,dy,new float[2]);
-            float magnet=d.kind==2?40f:110f;
+            float magnet=(d.kind==2 || d.kind==3)?0f:110f;
             if(dist<magnet && dist>0.001f) { float step=Math.min(1f,420f*dt/dist); d.x+=dx*step; d.y+=dy*step; }
             if(dist<30f) {
                 if(d.kind==0) goldEarned+=(int)(d.amount*goldMultiplier);
                 else if(d.kind==1) pendingHealing++;
-                else pickup(d.item);
+                else if(d.kind==3) {
+                    float scale = 1f + (treasureFloor - 1) * 0.25f;
+                    addDrop(0, d.x, d.y, (25 + random.nextInt(26)) * scale, null);
+                    addDrop(2, d.x, d.y, 0, makeItem(1, 1, treasureFloor, treasureHeroClass));
+                    lastMessage = "Сокровищница открыта!";
+                } else pickup(d.item);
                 drops.remove(i);
             }
         }
