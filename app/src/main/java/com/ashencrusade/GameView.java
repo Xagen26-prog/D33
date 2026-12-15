@@ -1606,7 +1606,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             float nx = dx / dist, ny = dy / dist;
 
             float wake = e.type == T_BOSS ? 520f : 380f;
-            boolean visible = lineOfSight(e.x, e.y, px, py);
+            boolean needsSight = (!e.aggro && dist < wake)
+                    || (e.type == T_ARCHER && e.atkCd <= 0 && dist < 520f);
+            boolean visible = needsSight && lineOfSight(e.x, e.y, px, py);
             EnemyBrain.Decision brain = EnemyBrain.decide(
                     e.type == T_ARCHER ? EnemyBrain.ARCHER
                             : (e.type == T_BOSS ? EnemyBrain.BOSS : EnemyBrain.MELEE),
@@ -1738,7 +1740,6 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             p.x = ProjectileMotion.nextPosition(p.x, p.vx, dt);
             p.y = ProjectileMotion.nextPosition(p.y, p.vy, dt);
             p.life = ProjectileMotion.remainingLife(p.life, dt);
-            float dx = px - p.x, dy = py - p.y;
             if (ProjectileMotion.overlaps(px, py, p.x, p.y, PR + 7)) {
                 hurt(p.dmg);
                 projs.remove(i);
@@ -1751,15 +1752,14 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void updatePlayerProjectiles(float dt) {
         for (int i = pprojs.size() - 1; i >= 0; i--) {
             PProj p = pprojs.get(i);
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            p.life -= dt;
+            p.x = ProjectileMotion.nextPosition(p.x, p.vx, dt);
+            p.y = ProjectileMotion.nextPosition(p.y, p.vy, dt);
+            p.life = ProjectileMotion.remainingLife(p.life, dt);
             boolean gone = ProjectileMotion.expired(p.life) || solidAt(p.x, p.y);
             if (!gone) {
                 for (int k = 0; k < enemies.size(); k++) {
                     Enemy e = enemies.get(k);
                     if (e.dead) continue;
-                    float dx = e.x - p.x, dy = e.y - p.y;
                     if (ProjectileMotion.overlaps(e.x, e.y, p.x, p.y, e.r + 8)) {
                         if (p.comp) compHit(e, dmgTotal * p.mult);
                         else hitEnemy(e, p.mult, p.kind == 0 ? 160f : 90f, false);
