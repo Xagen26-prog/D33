@@ -1001,6 +1001,17 @@ final class Renderer {
             path.close();
             c.drawPath(path, fill);
         }
+        if (e.type == GameView.T_BOSS) {
+            int bossColor = e.bossPhase == 3 ? 0xFFFF654F : (e.bossPhase == 2 ? 0xFFFFB34D : 0xFFB78AFF);
+            stroke.setColor(bossColor);
+            stroke.setStrokeWidth(3.5f);
+            c.drawCircle(x, y - r * 0.2f, r + 8f + (float)Math.sin(time * 5) * 2f, stroke);
+            if (e.bossWarn > 0) {
+                stroke.setColor(0xFFFF5A4A);
+                stroke.setStrokeWidth(2.5f);
+                c.drawCircle(x, y, r + 22f + (0.75f - e.bossWarn) * 28f, stroke);
+            }
+        }
         float bob = (float) Math.sin(time * 8 + x) * 1.5f;
         boolean walk = e.aggro;
         float step = walk ? (float) Math.sin(time * 10 + x) : 0f;
