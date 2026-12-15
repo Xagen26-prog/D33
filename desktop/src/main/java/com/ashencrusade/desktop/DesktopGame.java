@@ -131,6 +131,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             character.reset();
             loot.reset();
         }
+        recalculateGearStats();
         playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
         playerShots.clear(); enemyShots.clear(); enemies.clear();
         generateMap(); spawnWave();
@@ -430,7 +431,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             xp += enemy.type == EnemyBrain.BOSS ? 180 : (enemy.elite ? 45 : 25);
             while (xp >= nextXp) {
                 xp -= nextXp; level++; nextXp = Math.round(nextXp * 1.35f);
-                maxHp += 12f; hp = maxHp;
+                recalculateGearStats(); hp = maxHp;
                 progression.onLevelReached(level);
                 character.grantTalentPoints(1);
             }
@@ -601,8 +602,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 DesktopLootSystem.Item worn = loot.equipped(i);
                 g.drawString((i + 1) + ". " + (worn == null ? "Пусто" : worn.name + " [" + worn.rarityName() + "]"), x + 34, y + 140 + i * 25);
             }
-            g.drawString("Рюкзак (1–6: надеть предмет из соответствующей ячейки):", x + 24, y + panelH - 58);
-            for (int i = 0; i < 6; i++) { DesktopLootSystem.Item item = loot.bagItem(i); g.drawString((i+1) + ". " + (item == null ? "Пусто" : item.name + " [" + item.rarityName() + "]"), x + 34 + (i%2)*250, y + panelH - 34 + (i/2)*0); }
+            g.drawString("Рюкзак (1–6: надеть предмет):", x + 24, y + 296);
+            for (int i = 0; i < 6; i++) { DesktopLootSystem.Item item = loot.bagItem(i); g.drawString((i+1) + ". " + (item == null ? "Пусто" : item.name + " [" + item.rarityName() + "]"), x + 34 + (i%2)*250, y + 322 + (i/2)*22); }
             g.drawString("Предметы, добыча и торговцы — следующий этап переноса.", x + 24, y + panelH - 42);
             g.drawString("I — закрыть", x + 24, y + panelH - 28);
         } else {
