@@ -43,7 +43,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private float playerX = MAP_W * TILE * 0.5f, playerY = MAP_H * TILE * 0.5f;
     private float hp = 120f, maxHp = 120f, attackCooldown, skillCooldown, dashCooldown;
     private float invulnerable, hitFlash, waveBanner = 2.5f, elapsed;
-    private boolean previousMouse, previousQ, previousE, previousP, previousEnter;
+    private boolean previousMouse, previousQ, previousE, previousP, previousEnter, previousEscape;
     private float aimX = 1f, aimY;
     private String banner = "ПЕПЕЛЬНЫЕ КАТАКОМБЫ";
 
@@ -64,12 +64,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean e = input.isKeyDown(java.awt.event.KeyEvent.VK_E);
         boolean p = input.isKeyDown(java.awt.event.KeyEvent.VK_P);
         boolean enter = input.isKeyDown(java.awt.event.KeyEvent.VK_ENTER);
+        boolean escape = input.isKeyDown(java.awt.event.KeyEvent.VK_ESCAPE);
 
         if (state == 0) {
             if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
         } else if (state == 2) {
             if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
-        } else if (input.isKeyDown(java.awt.event.KeyEvent.VK_ESCAPE)) {
+        } else if (escape && !previousEscape) {
             state = state == 1 ? 3 : (state == 3 ? 1 : state);
         } else if (state == 1) {
             updatePlaying(dt, mouse && !previousMouse, q && !previousQ, e && !previousE, p && !previousP);
@@ -80,6 +81,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousE = e;
         previousP = p;
         previousEnter = enter;
+        previousEscape = escape;
     }
 
     // DesktopGameLoop deliberately keeps the callback small; actual dimensions are
