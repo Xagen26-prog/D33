@@ -348,6 +348,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 loot.dropGold(x,y,(4+random.nextInt(5))*scale);
             }
         }
+        if (dungeonRooms.length > 2) {
+            int[] treasureRoom = dungeonRooms[2];
+            float chestX = (treasureRoom[0] + treasureRoom[2] * 0.5f) * TILE;
+            float chestY = (treasureRoom[1] + treasureRoom[3] * 0.5f) * TILE;
+            loot.dropTreasureChest(chestX, chestY, floor, character.heroClass());
+        }
         loot.dropHealthOrb(playerX+90f,playerY);
         banner=bossFloor?"БОСС: СТРАЖ ПЕПЛА":"ВОЛНА ВРАГОВ";
         waveBanner=2.2f;
@@ -1178,7 +1184,16 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         else { drawDungeonPortal(g, cameraX, cameraY, elapsed); drawDungeonStairs(g, cameraX, cameraY, elapsed); }
         for (DesktopLootSystem.Drop drop : loot.drops()) {
             float sx = drop.x - cameraX, sy = drop.y - cameraY;
-            if (drop.kind == 0) g.setColor(new Color(235, 190, 65));
+            if (drop.kind == 3) {
+                g.setColor(new Color(88, 48, 24));
+                g.fill(new RoundRectangle2D.Float(sx-11, sy-8, 22, 16, 4, 4));
+                g.setColor(new Color(205, 151, 54));
+                g.fill(new Rectangle2D.Float(sx-12, sy-5, 24, 4));
+                g.fill(new Rectangle2D.Float(sx-2, sy-7, 4, 14));
+                g.setColor(new Color(255, 221, 125, 180));
+                g.draw(new Ellipse2D.Float(sx-15, sy-12, 30, 24));
+                continue;
+            } else if (drop.kind == 0) g.setColor(new Color(235, 190, 65));
             else if (drop.kind == 1) g.setColor(new Color(90, 205, 125));
             else {
                 int rarity = drop.item == null ? 0 : drop.item.rarity;
