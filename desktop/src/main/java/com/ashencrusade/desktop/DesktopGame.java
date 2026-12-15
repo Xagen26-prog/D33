@@ -385,7 +385,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         resource -= 30f;
         skillCooldown = 3f * Math.max(0.4f, 1f - stats.cooldownReduction / 100f);
         if (character.heroClass() == DesktopCharacterSystems.HERO_RANGER) {
-            float[] aim = aimDirection();
+            float[] aim = DesktopCombatTargeting.nearestEnemyDirection(playerX, playerY, 560f,
+                    enemies, map, MAP_W, MAP_H, TILE, aimDirection());
             double base = Math.atan2(aim[1], aim[0]);
             for (int i = -3; i <= 3; i++) {
                 double angle = base + i * 0.17;
