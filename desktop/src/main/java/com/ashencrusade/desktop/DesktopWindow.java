@@ -20,8 +20,7 @@ public final class DesktopWindow implements AutoCloseable {
         if (input == null) throw new IllegalArgumentException("shared game input is required");
         frame = new JFrame(title);
         canvas = new Canvas();
-        this.input = input;
-        input.attach(canvas);
+        this.input = bindInput(canvas, input);
         loop = new DesktopGameLoop(canvas, game);
 
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
@@ -34,6 +33,12 @@ public final class DesktopWindow implements AutoCloseable {
             @Override public void windowOpened(WindowEvent e) { canvas.requestFocusInWindow(); }
             @Override public void windowActivated(WindowEvent e) { canvas.requestFocusInWindow(); }
         });
+    }
+
+    static DesktopInput bindInput(Canvas canvas, DesktopInput input) {
+        if (canvas == null || input == null) throw new IllegalArgumentException("canvas and shared input are required");
+        input.attach(canvas);
+        return input;
     }
 
     public DesktopInput input() { return input; }
