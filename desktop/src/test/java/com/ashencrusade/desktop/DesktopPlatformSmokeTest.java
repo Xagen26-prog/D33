@@ -619,6 +619,24 @@ public final class DesktopPlatformSmokeTest {
 
             DesktopVfxRenderer.drawWorld(g, 640, 480, 0f, 0f, 3.2f, true, 5,
                     300f, 260f, enemies, playerShots, enemyShots, drops);
+            BufferedImage laterFrame = new BufferedImage(640, 480, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D later = laterFrame.createGraphics();
+            try {
+                DesktopVfxRenderer.drawWorld(later, 640, 480, 0f, 0f, 3.8f, true, 5,
+                        300f, 260f, enemies, playerShots, enemyShots, drops);
+            } finally {
+                later.dispose();
+            }
+            boolean flameChanged = false;
+            for (int y = 245; y < 285 && !flameChanged; y++) {
+                for (int x = 245; x < 285; x++) {
+                    if (frame.getRGB(x, y) != laterFrame.getRGB(x, y)) {
+                        flameChanged = true;
+                        break;
+                    }
+                }
+            }
+            require(flameChanged, "Emberfall torch flame did not animate between frames");
         } finally {
             g.dispose();
         }
