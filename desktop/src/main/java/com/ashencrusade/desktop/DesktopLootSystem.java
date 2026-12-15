@@ -26,6 +26,7 @@ public final class DesktopLootSystem {
     private static final String[] GEM_TIERS = {"Крошечный","Тусклый","Совершенный"};
     private final Random random = new Random();
     private int selectedGemTier;
+    private int pendingLegendaryDrops;
     private final List<Drop> drops = new ArrayList<>();
     private final Item[] equipment = new Item[SLOT_COUNT];
     private final Item[] bag = new Item[BAG_SIZE];
@@ -50,7 +51,7 @@ public final class DesktopLootSystem {
         public float cooldownReduction, resourceGain, goldFind, xpGain, companionDamage;
     }
 
-    public void reset() { drops.clear(); for(int i=0;i<SLOT_COUNT;i++) equipment[i]=null; for(int i=0;i<BAG_SIZE;i++) bag[i]=null; lastMessage=""; }
+    public void reset() { drops.clear(); for(int i=0;i<SLOT_COUNT;i++) equipment[i]=null; for(int i=0;i<BAG_SIZE;i++) bag[i]=null; lastMessage=""; pendingLegendaryDrops=0; }
 
     public void enemyDefeated(float x, float y, boolean boss, boolean elite, int floor, int heroClass) {
         int coins = boss ? 8 : (elite ? 6 : 1 + random.nextInt(3));
@@ -71,6 +72,7 @@ public final class DesktopLootSystem {
     private void addDrop(int kind,float x,float y,float amount,Item item) {
         Drop d=new Drop(); d.kind=kind; d.x=x+(random.nextFloat()-.5f)*40f; d.y=y+(random.nextFloat()-.5f)*40f;
         d.amount=amount; d.item=item; drops.add(d);
+        if (kind == 2 && item != null && item.rarity == 3) pendingLegendaryDrops++;
     }
 
     public Item makeItem(int minRarity,int bonusRolls,int floor,int heroClass) {
@@ -131,6 +133,8 @@ public final class DesktopLootSystem {
     public int sellValue(Item it){return (int)(it.value*4f*(1+it.rarity)+it.affixCount*6);}
     public String takeMessage(){String m=lastMessage;lastMessage="";return m;}
     public List<Drop> drops(){return drops;}
+    public int takeLegendaryDropCount(){int count=pendingLegendaryDrops;pendingLegendaryDrops=0;return count;}
+    public int bestEquippedSetCount(){int[] counts=new int[4];for(Item it:equipment)if(it!=null&&it.setId>=0&&it.setId<4)counts[it.setId]++;int best=0;for(int count:counts)best=Math.max(best,count);return best;}
     public Item equipped(int slot){return equipment[slot];}
     public Item bagItem(int slot){return bag[slot];}
     public boolean equipBagItem(int bagSlot){if(bagSlot<0||bagSlot>=BAG_SIZE||bag[bagSlot]==null)return false; Item it=bag[bagSlot]; Item old=equipment[it.slot]; equipment[it.slot]=it; bag[bagSlot]=old; lastMessage="Экипировка обновлена: "+it.name; return true;}
