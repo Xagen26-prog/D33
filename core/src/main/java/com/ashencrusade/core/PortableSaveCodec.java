@@ -71,7 +71,7 @@ public final class PortableSaveCodec {
         String body = encoded.substring(0, footerStart);
         CRC32 crc = new CRC32();
         crc.update(body.getBytes(StandardCharsets.UTF_8));
-        long expected = Long.parseLong(footer.substring(5), 16);
+        long expected = Long.parseLong(footer.substring(6), 16);
         if (crc.getValue() != expected) throw new IllegalArgumentException("Save checksum mismatch");
 
         String[] bodyLines = body.split("\\n");
