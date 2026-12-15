@@ -22,6 +22,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesInputAndFocusHandling();
         verifiesPersistentPreferences();
         verifiesSharedGameMath();
+        verifiesSharedInputVectorMath();
         verifiesSharedGameplayEntities();
         verifiesSharedCombatFormulas();
         verifiesSharedEnemyBrain();
@@ -84,6 +85,21 @@ public final class DesktopPlatformSmokeTest {
                 "Shared squared distance failed");
         require(Math.abs(GameMath.approach(2f, 5f, 1f) - 3f) < 0.0001f,
                 "Shared approach failed");
+    }
+
+    private static void verifiesSharedInputVectorMath() {
+        float[] out = new float[2];
+        float length = GameMath.normalizeVector(3f, 4f, 1f, out);
+        require(Math.abs(length - 1f) < 0.0001f, "Input vector length cap failed");
+        require(Math.abs(out[0] - 0.6f) < 0.0001f
+                        && Math.abs(out[1] - 0.8f) < 0.0001f,
+                "Input vector normalization failed");
+
+        length = GameMath.normalizeVector(0.3f, 0.4f, 1f, out);
+        require(Math.abs(length - 0.5f) < 0.0001f
+                        && Math.abs(out[0] - 0.3f) < 0.0001f
+                        && Math.abs(out[1] - 0.4f) < 0.0001f,
+                "Sub-unit input vector was changed");
     }
 
     private static void verifiesSharedGameplayEntities() {
