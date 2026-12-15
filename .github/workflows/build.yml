@@ -39,3 +39,28 @@ jobs:
           name: AshenCrusade-release-unsigned
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
+
+  build-desktop-platform:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Compile Windows desktop platform module
+        run: gradle :desktop:clean :desktop:build --no-daemon
+
+      - name: Upload desktop platform JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: AshenCrusade-desktop-platform
+          path: desktop/build/libs/ashen-crusade-desktop-platform.jar
+          if-no-files-found: error
