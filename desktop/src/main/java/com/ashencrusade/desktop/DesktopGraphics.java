@@ -56,6 +56,57 @@ final class DesktopGraphics {
         g.drawImage(texture, sx, sy, size + 1, size + 1, null);
     }
 
+    void drawDungeonDetail(Graphics2D g, int tx, int ty, int sx, int sy, int size) {
+        int h = hash(tx, ty);
+        Graphics2D detail = (Graphics2D) g.create();
+        try {
+            detail.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            switch (Math.floorMod(h, 11)) {
+                case 0:
+                    detail.setColor(new Color(8, 7, 12, 105));
+                    detail.fillOval(sx + 8, sy + 29, 18, 8);
+                    detail.setColor(new Color(126, 118, 112, 145));
+                    detail.fillPolygon(new int[]{sx + 10, sx + 18, sx + 23, sx + 14},
+                            new int[]{sy + 30, sy + 22, sy + 29, sy + 35}, 4);
+                    detail.setColor(new Color(195, 183, 162, 85));
+                    detail.drawLine(sx + 12, sy + 29, sx + 18, sy + 25);
+                    break;
+                case 1:
+                    detail.setColor(new Color(65, 92, 48, 92));
+                    detail.fillOval(sx + 5, sy + 5, 15, 10);
+                    detail.fillOval(sx + 11, sy + 11, 12, 8);
+                    detail.setColor(new Color(120, 139, 76, 80));
+                    detail.drawLine(sx + 9, sy + 8, sx + 16, sy + 7);
+                    break;
+                case 2:
+                    detail.setColor(new Color(160, 112, 66, 75));
+                    detail.drawOval(sx + 12, sy + 12, 23, 23);
+                    detail.drawLine(sx + 23, sy + 15, sx + 23, sy + 32);
+                    detail.drawLine(sx + 16, sy + 23, sx + 31, sy + 23);
+                    detail.drawLine(sx + 18, sy + 18, sx + 28, sy + 28);
+                    break;
+                case 3:
+                    detail.setColor(new Color(0, 0, 0, 105));
+                    detail.drawLine(sx + 8, sy + 14, sx + 17, sy + 21);
+                    detail.drawLine(sx + 17, sy + 21, sx + 13, sy + 31);
+                    detail.drawLine(sx + 17, sy + 21, sx + 27, sy + 27);
+                    detail.setColor(new Color(190, 177, 154, 65));
+                    detail.drawLine(sx + 9, sy + 13, sx + 18, sy + 20);
+                    break;
+                case 4:
+                    detail.setColor(new Color(30, 25, 20, 115));
+                    detail.fillOval(sx + 27, sy + 8, 13, 9);
+                    detail.setColor(new Color(122, 91, 56, 90));
+                    detail.drawOval(sx + 27, sy + 8, 13, 9);
+                    break;
+                default:
+                    break;
+            }
+        } finally {
+            detail.dispose();
+        }
+    }
+
     void drawShadow(Graphics2D g, float cx, float cy, float radius, float alpha) {
         int d = Math.max(2, Math.round(radius * 2));
         Graphics2D copy = (Graphics2D) g.create();
