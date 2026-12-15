@@ -193,8 +193,11 @@ public final class BiomeMapGenerator {
                                          Random random, int biome) {
         // Each region has its own chamber silhouette: ice keeps cleaner edges,
         // while ash and overgrown ruins use deeper, more broken corner cuts.
-        int minCut = biome == 2 ? 1 : 0;
-        int cutRange = biome == 1 ? 3 : (biome == 2 ? 4 : 4);
+        int minCut = 0;
+        // Keep corner cuts within the proven 0..2-cell range so every
+        // chamber retains enough width for its corridor and side connections.
+        // Biomes still differ in how frequently they use the deepest cut.
+        int cutRange = biome == 0 ? 2 : 3;
         int topLeft = minCut + random.nextInt(cutRange);
         int topRight = minCut + random.nextInt(cutRange);
         int bottomLeft = minCut + random.nextInt(cutRange);
