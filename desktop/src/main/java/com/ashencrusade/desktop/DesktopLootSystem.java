@@ -55,7 +55,7 @@ public final class DesktopLootSystem {
 
     /** Mirrors Android GameView.killEnemy drop counts, values and chances. */
     public void enemyDefeated(float x, float y, boolean boss, boolean elite,
-                              boolean archer, int floor, int heroClass) {
+                              boolean archer, boolean brute, int floor, int heroClass) {
         float floorScale = 1f + (Math.max(1, floor) - 1) * 0.25f;
         int coinDrops = boss ? 12 : (random.nextFloat() < 0.7f ? 1 : 0);
         for (int i = 0; i < coinDrops; i++) {
@@ -75,7 +75,7 @@ public final class DesktopLootSystem {
             addDrop(2, x, y, 0, makeItem(3, 1, floor, heroClass));
             addDrop(2, x, y, 0, makeItem(2, 1, floor, heroClass));
         } else {
-            float itemChance = archer ? 0.12f : 0.10f;
+            float itemChance = brute ? 0.35f : (archer ? 0.12f : 0.10f);
             if (random.nextFloat() < itemChance) {
                 addDrop(2, x, y, 0, makeItem(0, 0, floor, heroClass));
             }

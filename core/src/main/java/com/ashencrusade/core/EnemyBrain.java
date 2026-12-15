@@ -4,6 +4,7 @@ package com.ashencrusade.core;
 public final class EnemyBrain {
     public static final int MELEE = 0;
     public static final int ARCHER = 1;
+    public static final int BRUTE = 2;
     public static final int BOSS = 3;
 
     public static final class Decision {

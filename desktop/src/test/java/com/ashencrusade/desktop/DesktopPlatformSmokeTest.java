@@ -29,6 +29,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesDesktopTownSystem();
         verifiesLegendarySetBonuses();
         verifiesAndroidLootDropParity();
+        verifiesBruteEnemyParity();
         verifiesSpecializationAndTalentModifiers();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
@@ -373,9 +374,17 @@ public final class DesktopPlatformSmokeTest {
         }
     }
 
+    private static void verifiesBruteEnemyParity() {
+        require(EnemyBrain.BRUTE == 2, "Android brute enemy type must remain stable");
+        EnemyBrain.Decision decision = EnemyBrain.decide(EnemyBrain.BRUTE, true,
+                40f, 26f, 14f, 0f, 400f, true);
+        require(decision.meleeAttack && !decision.rangedAttack,
+                "Brute must use the Android melee attack behavior");
+    }
+
     private static void verifiesAndroidLootDropParity() {
         DesktopLootSystem loot = new DesktopLootSystem();
-        loot.enemyDefeated(100f, 100f, true, false, false, 5, 0);
+        loot.enemyDefeated(100f, 100f, true, false, false, false, 5, 0);
         require(loot.drops().size() == 17,
                 "Android boss loot must contain 12 coin drops, 3 healing orbs and 2 items");
         int coins = 0, healing = 0, items = 0, legendary = 0, rareOrBetter = 0;
