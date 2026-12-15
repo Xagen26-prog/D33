@@ -17,6 +17,7 @@ import android.view.SurfaceView;
 
 import com.ashencrusade.core.GameMath;
 import com.ashencrusade.core.GameCombat;
+import com.ashencrusade.core.EnemyBrain;
 import com.ashencrusade.core.GameEntities;
 
 import java.util.ArrayList;
@@ -1602,39 +1603,28 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             float dist = (float) Math.sqrt(dx * dx + dy * dy) + 0.001f;
             float nx = dx / dist, ny = dy / dist;
 
-            if (!e.aggro) {
-                float wake = e.type == T_BOSS ? 520f : 380f;
-                if (dist < wake && lineOfSight(e.x, e.y, px, py)) e.aggro = true;
-            }
+            float wake = e.type == T_BOSS ? 520f : 380f;
+            boolean visible = lineOfSight(e.x, e.y, px, py);
+            EnemyBrain.Decision brain = EnemyBrain.decide(
+                    e.type == T_ARCHER ? EnemyBrain.ARCHER
+                            : (e.type == T_BOSS ? EnemyBrain.BOSS : EnemyBrain.MELEE),
+                    e.aggro, dist, e.r, PR, e.atkCd, wake, visible);
+            if (brain.wake) e.aggro = true;
             float mvx = 0, mvy = 0;
             float spd = e.speed;
             if (e.aggro) {
                 e.fx = nx;
                 e.fy = ny;
                 if (e.type == T_BOSS && e.hp < e.maxHp * 0.5f) spd *= 1.3f;
-                if (e.type == T_ARCHER) {
-                    if (dist < 250) {
-                        mvx = -nx;
-                        mvy = -ny;
-                    } else if (dist > 360) {
-                        mvx = nx;
-                        mvy = ny;
-                    } else {
-                        mvx = -ny * 0.6f;
-                        mvy = nx * 0.6f;
-                    }
-                    if (e.atkCd <= 0 && dist < 520 && lineOfSight(e.x, e.y, px, py)) {
-                        e.atkCd = 2.0f;
-                        shoot(e.x, e.y, nx, ny, 330, e.dmg);
-                    }
-                } else {
-                    if (dist > e.r + PR + 4) {
-                        mvx = nx;
-                        mvy = ny;
-                    } else if (e.atkCd <= 0) {
-                        e.atkCd = e.type == T_BOSS ? 0.9f : 1.1f;
-                        hurt(e.dmg);
-                    }
+                mvx = nx * brain.forward - ny * brain.strafe;
+                mvy = ny * brain.forward + nx * brain.strafe;
+                if (brain.rangedAttack) {
+                    e.atkCd = brain.nextAttackCooldown;
+                    shoot(e.x, e.y, nx, ny, 330, e.dmg);
+                }
+                if (brain.meleeAttack) {
+                    e.atkCd = brain.nextAttackCooldown;
+                    hurt(e.dmg);
                 }
                 if (e.type == T_BOSS) bossLogic(e, dt);
             }
