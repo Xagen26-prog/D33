@@ -54,6 +54,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         spawnWave();
     }
 
+    public boolean isPlaying() { return state == 1; }
+
     @Override public void update(float dt) {
         elapsed += dt;
         width = Math.max(1, inputWidth());
