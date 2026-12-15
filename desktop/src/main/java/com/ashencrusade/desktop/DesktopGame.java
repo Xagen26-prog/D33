@@ -43,7 +43,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final DesktopCharacterSystems character = new DesktopCharacterSystems();
     private final DesktopLootSystem loot = new DesktopLootSystem();
     private final DesktopCompanionSystem companion = new DesktopCompanionSystem();
-    private int previousCompanionKey, previousSpecializationChoice;
+    private int previousCompanionKey, previousSpecializationChoice, previousHeroChoice;
     private boolean previousK;
     private int previousEquipKey, selectedGearSlot;
     private boolean previousU, previousR, previousJ, previousM, previousZ, previousX, previousV, previousB;
@@ -51,7 +51,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private boolean inTown;
     private int townNpcPanel = -1;
     private int storyPage;
-    private boolean previousInteract, previousSpecialization;
+    private boolean previousInteract, previousSpecialization, previousHero;
     private float playerX = MAP_W * TILE * 0.5f, playerY = MAP_H * TILE * 0.5f;
     private float hp = 120f, maxHp = 120f, resource = 100f, maxResource = 100f;
     private float attackCooldown, skillCooldown, dashCooldown;
@@ -90,6 +90,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean companionKey = input.isKeyDown(java.awt.event.KeyEvent.VK_K);
         boolean interact = input.isKeyDown(java.awt.event.KeyEvent.VK_F);
         boolean specializationKey = input.isKeyDown(java.awt.event.KeyEvent.VK_S);
+        boolean heroKey = input.isKeyDown(java.awt.event.KeyEvent.VK_H);
 
         if (state == 0) {
             if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
@@ -104,10 +105,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (companionKey && !previousK) characterPanel = characterPanel == 3 ? 0 : 3;
             if (specializationKey && !previousSpecialization && inTown)
                 characterPanel = characterPanel == 5 ? 0 : 5;
+            if (heroKey && !previousHero && inTown)
+                characterPanel = characterPanel == 6 ? 0 : 6;
             if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP, interact && !previousInteract);
             else if (characterPanel == 4) {
                 if (interact && !previousInteract) storyPage = (storyPage + 1) % 4;
             } else if (characterPanel == 5) updateSpecializationHotkeys();
+            else if (characterPanel == 6) updateHeroHotkeys();
             else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
             if (claim && !previousC) claimAchievements();
             if (characterPanel == 1) { updateEquipmentHotkeys(); updateSmithJewelerHotkeys(); }
@@ -126,6 +130,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousK = companionKey;
         previousInteract = interact;
         previousSpecialization = specializationKey;
+        previousHero = heroKey;
     }
 
     // DesktopGameLoop deliberately keeps the callback small; actual dimensions are
@@ -332,6 +337,24 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (healing > 0f) hp = Math.min(maxHp, hp + healing);
     }
 
+
+
+    private void updateHeroHotkeys() {
+        int key = 0;
+        for (int i = 0; i < DesktopCharacterSystems.HERO_COUNT; i++) {
+            if (input.isKeyDown(java.awt.event.KeyEvent.VK_1 + i)) { key = i + 1; break; }
+        }
+        if (key != 0 && key != previousHeroChoice) {
+            int selected = key - 1;
+            if (character.chooseHero(selected)) {
+                recalculateGearStats();
+                banner = "КЛАСС: " + DesktopCharacterSystems.HERO_NAMES[selected];
+                waveBanner = 1.8f;
+                saveCampaign();
+            }
+        }
+        previousHeroChoice = key;
+    }
 
     private void updateSpecializationHotkeys() {
         int key = 0;
@@ -791,7 +814,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(Color.WHITE);
         String panelTitle = characterPanel == 1
                 ? (townNpcPanel == 0 ? "ОРСК — КУЗНЕЦ" : (townNpcPanel == 1 ? "ВЕЙЛА — ЮВЕЛИР" : "ИНВЕНТАРЬ И СНАРЯЖЕНИЕ"))
-                : (characterPanel == 5 ? "СПЕЦИАЛИЗАЦИЯ" : "ДРЕВО ТАЛАНТОВ");
+                : (characterPanel == 5 ? "СПЕЦИАЛИЗАЦИЯ" : (characterPanel == 6 ? "ВЫБОР КЛАССА" : "ДРЕВО ТАЛАНТОВ"));
         g.drawString(panelTitle, x + 24, y + 38);
         g.setFont(new Font("Dialog", Font.PLAIN, 15)); g.setColor(new Color(210, 215, 225));
         if (characterPanel == 1) {
@@ -806,6 +829,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             for (int i = 0; i < 6; i++) { DesktopLootSystem.Item item = loot.bagItem(i); g.drawString((i+1) + ". " + (item == null ? "Пусто" : item.name + " [" + item.rarityName() + "]"), x + 34 + (i%2)*250, y + 322 + (i/2)*22); }
             g.drawString("F1–F6 выбрать слот | U улучшить | R перековать | J выбрать уровень камня", x + 24, y + panelH - 42);
             g.drawString("Z/X/V/B вставить камень | M снять | I закрыть", x + 24, y + panelH - 24);
+        } else if (characterPanel == 6) {
+            String[] classes = {"ВОИН — ближний бой, ярость за попадания", "МАГ — энергия постепенно восстанавливается", "ЛОВЧИЙ — скорость и спутники"};
+            g.drawString("Выберите класс персонажа:", x + 24, y + 72);
+            for (int i = 0; i < classes.length; i++) {
+                String selected = character.heroClass() == i ? "  [ВЫБРАНО]" : "";
+                g.drawString((i + 1) + ". " + classes[i] + selected, x + 32, y + 132 + i * 70);
+            }
+            g.drawString("1–3 — выбрать | H — закрыть (смена доступна в Emberfall)", x + 24, y + panelH - 28);
         } else if (characterPanel == 5) {
             g.drawString("Выберите специализацию для класса: " + (character.heroClass() + 1), x + 24, y + 72);
             String[] descriptions = specializationDescriptions(character.heroClass());
