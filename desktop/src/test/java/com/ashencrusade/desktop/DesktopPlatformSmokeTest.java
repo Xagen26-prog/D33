@@ -888,22 +888,29 @@ public final class DesktopPlatformSmokeTest {
     }
 
     private static void verifiesBiomeWeatherAnimates() {
-        BufferedImage forest = new BufferedImage(360, 220, BufferedImage.TYPE_INT_ARGB);
-        BufferedImage forestLater = new BufferedImage(360, 220, BufferedImage.TYPE_INT_ARGB);
-        BufferedImage ice = new BufferedImage(360, 220, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D a = forest.createGraphics(), b = forestLater.createGraphics(), c = ice.createGraphics();
-        try {
-            DesktopVfxRenderer.drawBiomeWeather(a, 360, 220, 1.0f, 7);
-            DesktopVfxRenderer.drawBiomeWeather(b, 360, 220, 5.0f, 7);
-            DesktopVfxRenderer.drawBiomeWeather(c, 360, 220, 1.0f, 12);
-        } finally { a.dispose(); b.dispose(); c.dispose(); }
-        boolean animated = false, biomeChanged = false;
-        for (int y = 0; y < 220; y++) for (int x = 0; x < 360; x++) {
-            if (forest.getRGB(x, y) != forestLater.getRGB(x, y)) animated = true;
-            if (forest.getRGB(x, y) != ice.getRGB(x, y)) biomeChanged = true;
+        BufferedImage[] frames = new BufferedImage[4];
+        int[] floors = {3, 8, 13, 18};
+        for (int biome = 0; biome < frames.length; biome++) {
+            frames[biome] = new BufferedImage(360, 220, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = frames[biome].createGraphics();
+            try { DesktopVfxRenderer.drawBiomeWeather(g, 360, 220, 1.0f, floors[biome]); }
+            finally { g.dispose(); }
         }
+        BufferedImage forestLater = new BufferedImage(360, 220, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D later = forestLater.createGraphics();
+        try { DesktopVfxRenderer.drawBiomeWeather(later, 360, 220, 5.0f, floors[1]); }
+        finally { later.dispose(); }
+        boolean animated = false;
+        for (int y = 0; y < 220; y++) for (int x = 0; x < 360; x++)
+            if (frames[1].getRGB(x, y) != forestLater.getRGB(x, y)) animated = true;
         require(animated, "Biome fog and particles should move over time");
-        require(biomeChanged, "Forest and ice weather should use different atmospheres");
+        for (int a = 0; a < frames.length; a++) for (int b = a + 1; b < frames.length; b++) {
+            boolean differs = false;
+            for (int y = 0; y < 220 && !differs; y++)
+                for (int x = 0; x < 360; x++)
+                    if (frames[a].getRGB(x, y) != frames[b].getRGB(x, y)) { differs = true; break; }
+            require(differs, "Biome weather profiles " + a + " and " + b + " must look different");
+        }
     }
 
     private static void verifiesBiomeFloorPropsDiffer() {
