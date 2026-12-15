@@ -106,7 +106,7 @@ public final class BiomeMapGenerator {
             rooms[i][1] = top;
             rooms[i][2] = right - left + 1;
             rooms[i][3] = bottom - top + 1;
-            carveOrganicRoom(tiles, left, top, right, bottom, random);
+            carveOrganicRoom(tiles, left, top, right, bottom, random, b);
         }
 
         // Always connect the five rooms in sequence. Randomized elbows change the
@@ -134,7 +134,7 @@ public final class BiomeMapGenerator {
 
         // Optional side chambers create dead-end discoveries and alternate routes.
         // Each annex is carved first and connected directly to a parent chamber.
-        carveSideChambers(tiles, rooms, random);
+        carveSideChambers(tiles, rooms, random, b);
 
         // Small biome-flavoured stone pillars vary the silhouette but stay away
         // from room centres and corridor junctions.
@@ -148,7 +148,7 @@ public final class BiomeMapGenerator {
         return new Layout(tiles, rooms);
     }
 
-    private static void carveSideChambers(byte[] map, int[][] rooms, Random random) {
+    private static void carveSideChambers(byte[] map, int[][] rooms, Random random, int biome) {
         int annexCount = 1 + random.nextInt(3);
         for (int i = 0; i < annexCount; i++) {
             int[] parent = rooms[random.nextInt(rooms.length)];
@@ -172,7 +172,7 @@ public final class BiomeMapGenerator {
             int right = centerX + halfW;
             int top = centerY - halfH;
             int bottom = centerY + halfH;
-            carveOrganicRoom(map, left, top, right, bottom, random);
+            carveOrganicRoom(map, left, top, right, bottom, random, biome);
             carveBentCorridor(map, parentX, parentY, centerX, centerY, random.nextBoolean());
         }
     }
@@ -190,11 +190,15 @@ public final class BiomeMapGenerator {
      * The middle remains open so room spawn points and connecting corridors stay valid.
      */
     private static void carveOrganicRoom(byte[] map, int left, int top, int right, int bottom,
-                                         Random random) {
-        int topLeft = random.nextInt(3);
-        int topRight = random.nextInt(3);
-        int bottomLeft = random.nextInt(3);
-        int bottomRight = random.nextInt(3);
+                                         Random random, int biome) {
+        // Each region has its own chamber silhouette: ice keeps cleaner edges,
+        // while ash and overgrown ruins use deeper, more broken corner cuts.
+        int minCut = biome == 2 ? 1 : 0;
+        int cutRange = biome == 1 ? 3 : (biome == 2 ? 4 : 4);
+        int topLeft = minCut + random.nextInt(cutRange);
+        int topRight = minCut + random.nextInt(cutRange);
+        int bottomLeft = minCut + random.nextInt(cutRange);
+        int bottomRight = minCut + random.nextInt(cutRange);
         for (int y = top; y <= bottom; y++) {
             for (int x = left; x <= right; x++) {
                 int dxLeft = x - left, dxRight = right - x;
