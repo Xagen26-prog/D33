@@ -23,7 +23,7 @@ public final class DesktopWindow implements AutoCloseable {
         loop = new DesktopGameLoop(canvas, game);
 
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-        frame.setContentPane(canvas);
+        frame.add(canvas);
         frame.setMinimumSize(new Dimension(960, 540));
         frame.pack();
         frame.setLocationRelativeTo(null);
