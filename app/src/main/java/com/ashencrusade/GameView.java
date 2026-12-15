@@ -21,6 +21,7 @@ import com.ashencrusade.core.EnemyBrain;
 import com.ashencrusade.core.BossBrain;
 import com.ashencrusade.core.ProjectileMotion;
 import com.ashencrusade.core.GameEntities;
+import com.ashencrusade.core.TileMapCollision;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -647,10 +648,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     boolean solidAt(float x, float y) {
-        int tx = (int) Math.floor(x / TS), ty = (int) Math.floor(y / TS);
-        if (tx < 0 || ty < 0 || tx >= N || ty >= N) return true;
-        byte t = tiles[ty * N + tx];
-        return t == 0 || t == 3;
+        return TileMapCollision.isSolidAt(tiles, N, N, TS, x, y);
     }
 
     boolean blocked(float x, float y, float r) {
@@ -668,14 +666,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     boolean lineOfSight(float x1, float y1, float x2, float y2) {
-        float dx = x2 - x1, dy = y2 - y1;
-        float len = (float) Math.sqrt(dx * dx + dy * dy);
-        int n = (int) (len / 24f);
-        for (int i = 1; i < n; i++) {
-            float t = i / (float) n;
-            if (solidAt(x1 + dx * t, y1 + dy * t)) return false;
-        }
-        return true;
+        return TileMapCollision.hasLineOfSight(tiles, N, N, TS, x1, y1, x2, y2, 24f);
     }
 
     // ---------- input ----------
