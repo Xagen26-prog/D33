@@ -28,6 +28,9 @@ public final class DesktopPlatformSmokeTest {
         verifiesWindowUsesTheGameInput();
         verifiesPersistentPreferences();
         verifiesDesktopCampaignProgression();
+        verifiesAndroidParityPortalFloorSelection();
+        verifiesAndroidParityInventoryActions();
+        verifiesAndroidParityTalentReset();
         verifiesDesktopTownSystem();
         verifiesLegendarySetBonuses();
         verifiesAndroidLootDropParity();
@@ -140,6 +143,37 @@ public final class DesktopPlatformSmokeTest {
         node.remove(key + "-float");
         node.remove(key + "-bool");
         node.flush();
+    }
+
+    private static void verifiesAndroidParityPortalFloorSelection() {
+        require(DesktopGame.clampPortalFloor(0, 4, 8) == 1, "Portal selection must not go below floor 1");
+        require(DesktopGame.clampPortalFloor(99, 4, 8) == 8, "Portal selection must not exceed the highest unlocked floor");
+        require(DesktopGame.clampPortalFloor(3, 4, 2) == 3, "Current floor must remain selectable if saved best floor is stale");
+    }
+
+    private static void verifiesAndroidParityInventoryActions() {
+        DesktopLootSystem loot = new DesktopLootSystem();
+        DesktopLootSystem.Item item = loot.makeItem(0, 0, 1, DesktopCharacterSystems.HERO_WARRIOR);
+        require(loot.addToBag(item), "New item could not be stored in the backpack");
+        int expectedSale = loot.sellValue(item);
+        require(loot.sellBagItem(0) == expectedSale, "Selling a backpack item returned the wrong gold value");
+        require(loot.bagItem(0) == null, "Sold backpack item was not removed");
+        require(loot.addToBag(item), "Item could not be returned to the backpack");
+        require(loot.equipBagItem(0), "Backpack item could not be equipped");
+        require(loot.equipped(item.slot) == item, "Equipped item did not reach its matching slot");
+        require(loot.unequipEquipment(item.slot), "Equipped item could not be returned to the backpack");
+        require(loot.equipped(item.slot) == null, "Unequipped slot was not cleared");
+    }
+
+    private static void verifiesAndroidParityTalentReset() {
+        DesktopCharacterSystems character = new DesktopCharacterSystems();
+        character.grantTalentPoints(3);
+        require(character.upgradeTalent(0, 1), "Initial talent purchase failed");
+        require(character.spentTalentPoints() == 1, "Talent rank was not tracked");
+        require(character.resetTalents(2, 99) == -1, "Talent reset must reject insufficient gold");
+        require(character.resetTalents(2, 100) == 100, "Talent reset must cost 50 gold per level");
+        require(character.spentTalentPoints() == 0 && character.talentPoints() == 3,
+                "Talent reset must refund spent points");
     }
 
     private static void verifiesDesktopCampaignProgression() {

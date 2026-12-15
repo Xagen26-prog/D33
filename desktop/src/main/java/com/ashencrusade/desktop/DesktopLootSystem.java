@@ -150,7 +150,27 @@ public final class DesktopLootSystem {
     public int bestEquippedSetCount(){int[] counts=new int[4];for(Item it:equipment)if(it!=null&&it.setId>=0&&it.setId<4)counts[it.setId]++;int best=0;for(int count:counts)best=Math.max(best,count);return best;}
     public Item equipped(int slot){return equipment[slot];}
     public Item bagItem(int slot){return bag[slot];}
+    public boolean addToBag(Item item) {
+        if (item == null) return false;
+        for (int i = 0; i < bag.length; i++) if (bag[i] == null) { bag[i] = item; return true; }
+        return false;
+    }
     public boolean equipBagItem(int bagSlot){if(bagSlot<0||bagSlot>=BAG_SIZE||bag[bagSlot]==null)return false; Item it=bag[bagSlot]; Item old=equipment[it.slot]; equipment[it.slot]=it; bag[bagSlot]=old; lastMessage="Экипировка обновлена: "+it.name; return true;}
+
+    /** Returns equipped gear to the first free backpack slot. */
+    public boolean unequipEquipment(int equipmentSlot) {
+        if (equipmentSlot < 0 || equipmentSlot >= SLOT_COUNT || equipment[equipmentSlot] == null) return false;
+        for (int i = 0; i < bag.length; i++) if (bag[i] == null) {
+            bag[i] = equipment[equipmentSlot]; equipment[equipmentSlot] = null; return true;
+        }
+        lastMessage = "Рюкзак полон"; return false;
+    }
+
+    /** Sells a selected backpack item and returns its gold value, or -1 if empty. */
+    public int sellBagItem(int bagSlot) {
+        if (bagSlot < 0 || bagSlot >= BAG_SIZE || bag[bagSlot] == null) return -1;
+        int value = sellValue(bag[bagSlot]); bag[bagSlot] = null; return value;
+    }
 
     public Stats stats(int heroClass,int level,float baseHp) {
         return stats(heroClass, level, baseHp, null);

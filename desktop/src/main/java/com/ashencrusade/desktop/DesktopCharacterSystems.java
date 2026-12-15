@@ -115,6 +115,19 @@ public final class DesktopCharacterSystems {
         talentPoints = Math.max(0, Math.min(999, talentPoints + Math.max(0, amount)));
     }
 
+    public int spentTalentPoints() { int spent = 0; for (int rank : talentRanks) spent += rank; return spent; }
+
+    /** Refunds purchased ranks for the Android-equivalent cost of 50 gold per level. */
+    public int resetTalents(int level, int availableGold) {
+        int spent = spentTalentPoints();
+        if (spent == 0) return 0;
+        int cost = 50 * Math.max(1, level);
+        if (availableGold < cost) return -1;
+        Arrays.fill(talentRanks, 0);
+        talentPoints = Math.min(999, talentPoints + spent);
+        return cost;
+    }
+
     public boolean upgradeTalent(int id, int level) {
         check(id, TALENT_COUNT);
         int spent = 0;
