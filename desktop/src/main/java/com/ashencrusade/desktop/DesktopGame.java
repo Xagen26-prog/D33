@@ -1472,12 +1472,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 if (hitRect(mx,my,x+300,y+320,105,28)) { performUpgradeSelectedItem(); return; }
                 if (hitRect(mx,my,x+415,y+320,115,28)) { performReforgeSelectedItem(); return; }
             } else if (townNpcPanel == 1) {
-                if (hitRect(mx,my,x+300,y+340,105,28)) { loot.cycleGemTier(); banner="ЮВЕЛИР: "+loot.selectedGemTierName(); waveBanner=1.2f; return; }
-                if (hitRect(mx,my,x+415,y+340,115,28)) { performRemoveSelectedGem(); return; }
-                for (int i=0;i<4;i++) if(hitRect(mx,my,x+300+i*58,y+374,54,28)){performSocketSelectedGem(i);return;}
+                if (hitRect(mx,my,x+300,y+320,105,28)) { loot.cycleGemTier(); banner="ЮВЕЛИР: "+loot.selectedGemTierName(); waveBanner=1.2f; return; }
+                if (hitRect(mx,my,x+415,y+320,115,28)) { performRemoveSelectedGem(); return; }
+                for (int i=0;i<4;i++) if(hitRect(mx,my,x+300+i*58,y+352,54,28)){performSocketSelectedGem(i);return;}
             } else {
-                if (hitRect(mx,my,x+300,y+340,105,28)) { performEquipSelectedItem(); return; }
-                if (hitRect(mx,my,x+415,y+340,115,28)) { performSellSelectedItem(); return; }
+                if (hitRect(mx,my,x+300,y+320,105,28)) { performEquipSelectedItem(); return; }
+                if (hitRect(mx,my,x+415,y+320,115,28)) { performSellSelectedItem(); return; }
                 if (hitRect(mx,my,x+300,y+352,230,28)) { performUnequipSelectedItem(); return; }
             }
             return;
