@@ -32,6 +32,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesBruteEnemyParity();
         verifiesBossSpawnStatParity();
         verifiesAndroidExperienceCurve();
+        verifiesAndroidRangerVolleyTargeting();
         verifiesSpecializationAndTalentModifiers();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
@@ -221,6 +222,9 @@ public final class DesktopPlatformSmokeTest {
     private static void verifiesSharedCombatFormulas() {
         require(Math.abs(GameCombat.outgoingDamage(100f, 1.5f, 1f, 2f) - 300f) < 0.0001f,
                 "Shared critical damage formula failed");
+        require(Math.abs(GameCombat.outgoingDamage(100f, 1f, 0.9f, 1f) - 90f) < 0.0001f
+                        && Math.abs(GameCombat.outgoingDamage(100f, 1f, 1.1f, 1f) - 110f) < 0.0001f,
+                "Android damage variance boundaries failed");
         require(Math.abs(GameCombat.damageAfterArmor(100f, 60f) - 50f) < 0.0001f,
                 "Shared armor mitigation formula failed");
     }
@@ -407,6 +411,31 @@ public final class DesktopPlatformSmokeTest {
                 "Windows XP curve must preserve fractional thresholds");
     }
 
+    private static void verifiesAndroidRangerVolleyTargeting() {
+        byte[] map = new byte[12 * 12];
+        java.util.Arrays.fill(map, (byte) 1);
+        GameEntities.Enemy far = new GameEntities.Enemy();
+        far.x = 180f; far.y = 100f;
+        GameEntities.Enemy nearest = new GameEntities.Enemy();
+        nearest.x = 130f; nearest.y = 100f;
+        GameEntities.Enemy dead = new GameEntities.Enemy();
+        dead.x = 110f; dead.y = 100f; dead.dead = true;
+        java.util.List<GameEntities.Enemy> enemies = new java.util.ArrayList<>();
+        enemies.add(far); enemies.add(dead); enemies.add(nearest);
+        float[] direction = DesktopCombatTargeting.nearestEnemyDirection(
+                100f, 100f, 560f, enemies, map, 12, 12, 30f, new float[]{0f, 1f});
+        require(Math.abs(direction[0] - 1f) < 0.0001f
+                        && Math.abs(direction[1]) < 0.0001f,
+                "Ranger volley must auto-target the nearest living enemy in line of sight");
+
+        nearest.x = 110f; nearest.y = 220f;
+        float[] fallback = DesktopCombatTargeting.nearestEnemyDirection(
+                100f, 100f, 20f, enemies, map, 12, 12, 30f, new float[]{0f, 1f});
+        require(Math.abs(fallback[0]) < 0.0001f
+                        && Math.abs(fallback[1] - 1f) < 0.0001f,
+                "Ranger volley must retain mouse aim when no enemy is in range");
+    }
+
     private static void verifiesAndroidLootDropParity() {
         DesktopLootSystem loot = new DesktopLootSystem();
         loot.enemyDefeated(100f, 100f, true, false, false, false, 5, 0);
@@ -481,6 +510,8 @@ public final class DesktopPlatformSmokeTest {
                 System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
         game.update(1f / 60f);
         require(game.isPlaying(), "Desktop game did not leave the title screen");
+        require(Math.abs(game.experienceThreshold() - 60f) < 0.0001f,
+                "Fresh Windows campaign must start with Android's 60 XP threshold");
         BufferedImage frame = new BufferedImage(960, 540, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = frame.createGraphics();
         try {
