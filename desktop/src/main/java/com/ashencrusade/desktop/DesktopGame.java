@@ -287,7 +287,6 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             saveCampaign();
         }
         boolean alive = false;
-        if (inTown) drawTown(g, cameraX, cameraY);
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) { alive = true; break; }
         if (!alive) {
             floor++;
@@ -595,6 +594,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             g.fillRect(sx, sy, (int) TILE, (int) TILE);
             g.setColor(new Color(255, 255, 255, 10)); g.drawRect(sx, sy, (int) TILE, (int) TILE);
         }
+        if (inTown) drawTown(g, cameraX, cameraY);
         for (DesktopLootSystem.Drop drop : loot.drops()) {
             float sx = drop.x - cameraX, sy = drop.y - cameraY;
             if (drop.kind == 0) g.setColor(new Color(235, 190, 65));
