@@ -208,6 +208,14 @@ final class DesktopGraphics {
                 p.drawLine(cx - 5, base - 17, cx - 4, base - 3);
                 p.setColor(new Color(126, 202, 242, 80));
                 p.fillOval(cx - 14, base - 5, 30, 8);
+                // A slow glint travels across the crystal faces instead of leaving them static.
+                float shimmer = 0.5f + 0.5f * (float) Math.sin(time * 2.7f + tx * 0.8f + ty * 0.55f);
+                int glintAlpha = 65 + Math.round(shimmer * 150);
+                p.setColor(new Color(232, 250, 255, glintAlpha));
+                p.setStroke(new BasicStroke(1.2f));
+                p.drawLine(cx + 3, base - 25, cx + 3, base - 13);
+                p.drawLine(cx - 2, base - 20, cx + 2, base - 16);
+                p.fillOval(cx + 1, base - 23, 3, 3);
             } else if (biome == 3) {
                 // Ashen wastes: glowing hairline fissures and charred stone splinters.
                 p.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -226,12 +234,19 @@ final class DesktopGraphics {
                 p.fillPolygon(new int[]{sx + 30, sx + 38, sx + 34}, new int[]{sy + 8, sy + 17, sy + 20}, 3);
             } else {
                 // Catacombs: worn rune rings and scattered old bone fragments.
-                p.setColor(new Color(147, 122, 91, 135));
+                float runePulse = 0.5f + 0.5f * (float) Math.sin(time * 2.1f + tx * 0.45f + ty * 0.6f);
+                p.setColor(new Color(147, 122, 91, 90 + Math.round(runePulse * 95)));
                 p.setStroke(new BasicStroke(1.5f));
                 p.drawOval(sx + 12, sy + 12, 24, 24);
                 p.drawOval(sx + 17, sy + 17, 14, 14);
                 p.drawLine(sx + 24, sy + 10, sx + 24, sy + 38);
                 p.drawLine(sx + 10, sy + 24, sx + 38, sy + 24);
+                // A faint rune spark circles the old seal.
+                double angle = time * 0.9 + tx * 0.7 + ty;
+                int sparkX = sx + 24 + Math.round((float) Math.cos(angle) * 13);
+                int sparkY = sy + 24 + Math.round((float) Math.sin(angle) * 13);
+                p.setColor(new Color(218, 198, 155, 80 + Math.round(runePulse * 150)));
+                p.fillOval(sparkX - 2, sparkY - 2, 4, 4);
                 p.setColor(new Color(205, 190, 160, 160));
                 p.drawLine(sx + 5, sy + 40, sx + 16, sy + 35);
                 p.drawLine(sx + 13, sy + 35, sx + 17, sy + 37);
