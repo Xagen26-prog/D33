@@ -29,6 +29,8 @@ public final class DesktopPlatformSmokeTest {
         verifiesPersistentPreferences();
         verifiesDesktopCampaignProgression();
         verifiesAndroidParityPortalFloorSelection();
+        verifiesAndroidParityStairGating();
+        verifiesAndroidTownPortalChannel();
         verifiesAndroidParityMapExploration();
         verifiesAndroidParitySoundBank();
         verifiesAndroidParityInventoryActions();
@@ -147,6 +149,19 @@ public final class DesktopPlatformSmokeTest {
         node.remove(key + "-float");
         node.remove(key + "-bool");
         node.flush();
+    }
+
+    private static void verifiesAndroidParityStairGating() {
+        require(!DesktopGame.isBossFloor(4) && DesktopGame.stairsAvailable(4, false),
+                "Normal floors must have an active staircase");
+        require(DesktopGame.isBossFloor(5) && !DesktopGame.stairsAvailable(5, false),
+                "Boss floors must lock the staircase until the boss is defeated");
+        require(DesktopGame.stairsAvailable(5, true), "Defeating the boss must unlock the staircase");
+    }
+
+    private static void verifiesAndroidTownPortalChannel() {
+        require(Math.abs(DesktopGame.townPortalChannelSeconds() - 2.5f) < 0.0001f,
+                "Town portal channel must match Android's 2.5 seconds");
     }
 
     private static void verifiesAndroidParityMapExploration() {
