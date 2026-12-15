@@ -1434,6 +1434,10 @@ final class Renderer {
                 ty += 16 * d;
                 text(c, g.affixLine(it, a), dx + 10 * d, ty, 11.5f * d, 0xFF8FB0FF, 1f, false);
             }
+            if (it.uniqueEffect >= 0) {
+                ty += 17 * d;
+                text(c, g.uniqueLine(it), dx + 10 * d, ty, 11 * d, 0xFFFFB45C, 1f, false);
+            }
             for (int k = 0; k < it.sockets && k < 2; k++) {
                 ty += 16 * d;
                 if (it.gem[k] > 0) {
