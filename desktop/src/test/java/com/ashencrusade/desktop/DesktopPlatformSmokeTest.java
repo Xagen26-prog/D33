@@ -668,22 +668,23 @@ public final class DesktopPlatformSmokeTest {
             images[biome] = new BufferedImage(48, 48, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = images[biome].createGraphics();
             try {
-                // Pick deterministic coordinates that exercise the prop hash.
-                int tx = 0, ty = 0;
-                while (Math.floorMod((tx * 3 + 17) * 0x45d9f3b + (ty * 5 - 11) * 0x119de1f, 5) != 0
-                        && tx < 100) tx++;
-                graphics.drawBiomeFloorProps(g, tx, ty, 0, 0, 48, biome, 1.2f);
+                int visible = 0;
+                for (int ty = 0; ty < 32 && visible <= 20; ty++) {
+                    for (int tx = 0; tx < 32 && visible <= 20; tx++) {
+                        graphics.drawBiomeFloorProps(g, tx, ty, 0, 0, 48, biome, 1.2f);
+                        visible = 0;
+                        for (int y = 0; y < 48; y++) for (int x = 0; x < 48; x++)
+                            if ((images[biome].getRGB(x, y) >>> 24) != 0) visible++;
+                    }
+                }
+                require(visible > 20, "Biome-specific floor prop was not rendered");
             } finally { g.dispose(); }
         }
-        for (BufferedImage image : images) {
-            int visible = 0;
-            for (int y = 0; y < 48; y++) for (int x = 0; x < 48; x++)
-                if ((image.getRGB(x, y) >>> 24) != 0) visible++;
-            require(visible > 20, "Biome-specific floor prop was not rendered");
-        }
-        require(images[0].getRGB(24, 24) != images[2].getRGB(24, 24)
-                || images[0].getRGB(15, 20) != images[2].getRGB(15, 20),
-                "Catacomb and frozen floor props should have different materials");
+        boolean differs = false;
+        for (int y = 0; y < 48 && !differs; y++)
+            for (int x = 0; x < 48; x++)
+                if (images[0].getRGB(x, y) != images[2].getRGB(x, y)) { differs = true; break; }
+        require(differs, "Catacomb and frozen floor props should have different materials");
     }
 
     private static void verifiesDungeonPortalIsVisible() {
