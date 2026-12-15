@@ -666,10 +666,10 @@ public final class DesktopPlatformSmokeTest {
         java.util.List<DesktopLootSystem.Drop> drops = new java.util.ArrayList<>();
         Graphics2D a = first.createGraphics(), b = second.createGraphics();
         try {
-            DesktopVfxRenderer.drawWorld(a, 640, 480, 0f, 0f, 0.1f, false, 1,
-                    300f, 260f, enemies, friendly, hostile, drops);
-            DesktopVfxRenderer.drawWorld(b, 640, 480, 0f, 0f, 0.8f, false, 1,
-                    300f, 260f, enemies, friendly, hostile, drops);
+            DesktopVfxRenderer.drawWorld(a, 640, 480, 600f, 600f, 0.1f, false, 1,
+                    900f, 860f, enemies, friendly, hostile, drops);
+            DesktopVfxRenderer.drawWorld(b, 640, 480, 600f, 600f, 0.8f, false, 1,
+                    900f, 860f, enemies, friendly, hostile, drops);
         } finally { a.dispose(); b.dispose(); }
         boolean changed = false;
         for (int y = 270; y < 360 && !changed; y++)
