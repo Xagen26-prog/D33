@@ -784,13 +784,26 @@ final class Renderer {
         float step = walking ? (float) Math.sin(time * 14) : 0f;
         // legs and boots
         int boot = cl == 0 ? 0xFF3A3F4C : (cl == 1 ? 0xFF2A2030 : 0xFF4A3524);
+        float stride = walking ? step * 2.2f : 0f;
+        float leftX = x - 10 + stride, rightX = x + 3 - stride;
+        float leftY = y + 2 + step * 3, rightY = y + 2 - step * 3;
         fill.setColor(boot);
-        rect.set(x - 10, y + 2 + step * 3, x - 3, y + 16 + step * 3);
+        rect.set(leftX, leftY, leftX + 7, leftY + 14);
         c.drawRoundRect(rect, 3, 3, fill);
-        rect.set(x + 3, y + 2 - step * 3, x + 10, y + 16 - step * 3);
+        rect.set(rightX, rightY, rightX + 7, rightY + 14);
         c.drawRoundRect(rect, 3, 3, fill);
-        fill.setColor(0x33FFFFFF);
-        c.drawRect(x - 9, y + 3 + step * 3, x - 7, y + 12 + step * 3, fill);
+        stroke.setColor(0x990F0D14);
+        stroke.setStrokeWidth(1.5f);
+        c.drawLine(leftX + 1, leftY + 13, leftX + 6, leftY + 13, stroke);
+        c.drawLine(rightX + 1, rightY + 13, rightX + 6, rightY + 13, stroke);
+        fill.setColor(0x55FFFFFF);
+        c.drawRect(leftX + 1, leftY + 2, leftX + 3, leftY + 9, fill);
+        c.drawRect(rightX + 1, rightY + 2, rightX + 3, rightY + 9, fill);
+        fill.setColor(0x99D8B070);
+        c.drawOval(leftX + 2 + fx * 1.5f, leftY + 10 + fy * 1.5f,
+                leftX + 5 + fx * 1.5f, leftY + 12 + fy * 1.5f, fill);
+        c.drawOval(rightX + 2 + fx * 1.5f, rightY + 10 + fy * 1.5f,
+                rightX + 5 + fx * 1.5f, rightY + 12 + fy * 1.5f, fill);
 
         float qx = -fy, qy = fx;
         float flutter = (float) Math.sin(time * 9) * (walking ? 4f : 1.5f);

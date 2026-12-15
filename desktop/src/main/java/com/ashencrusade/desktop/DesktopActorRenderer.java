@@ -31,9 +31,22 @@ final class DesktopActorRenderer {
         Color dark = heroClass == 0 ? new Color(74,83,104) : heroClass == 1
                 ? new Color(30,42,102) : new Color(58,82,38);
         shadow(g,x,y+14,24);
-        g.setColor(heroClass==0?new Color(58,63,76):heroClass==1?new Color(42,32,48):new Color(74,53,36));
-        round(g,x-10,y+2+step*3,7,14,3); round(g,x+3,y+2-step*3,7,14,3);
-        g.setColor(new Color(255,255,255,70)); g.fill(new Rectangle2D.Float(x-9,y+3+step*3,2,9));
+        // Separate animated boots make the walk cycle readable at small scale.
+        float stride = walking ? step * 2.2f : 0f;
+        float leftX = x - 10 + stride, rightX = x + 3 - stride;
+        float leftY = y + 2 + step * 3, rightY = y + 2 - step * 3;
+        Color boot = heroClass==0?new Color(58,63,76):heroClass==1?new Color(42,32,48):new Color(74,53,36);
+        g.setColor(boot);
+        round(g,leftX,leftY,7,14,3); round(g,rightX,rightY,7,14,3);
+        g.setColor(new Color(18,15,20,150));
+        g.drawLine(Math.round(leftX+1),Math.round(leftY+13),Math.round(leftX+6),Math.round(leftY+13));
+        g.drawLine(Math.round(rightX+1),Math.round(rightY+13),Math.round(rightX+6),Math.round(rightY+13));
+        g.setColor(new Color(255,255,255,85));
+        g.fill(new Rectangle2D.Float(leftX+1,leftY+2,2,7));
+        g.fill(new Rectangle2D.Float(rightX+1,rightY+2,2,7));
+        g.setColor(new Color(216,176,112,150));
+        g.fill(new Ellipse2D.Float(leftX+2+fx*1.5f,leftY+10+fy*1.5f,3,2));
+        g.fill(new Ellipse2D.Float(rightX+2+fx*1.5f,rightY+10+fy*1.5f,3,2));
         float qx=-fy,qy=fx,flutter=(float)Math.sin(time*9f)*(walking?4f:1.5f);
         Path2D.Float cape=new Path2D.Float();
         if(heroClass==1){cape.moveTo(x-14,y-6+bob);cape.lineTo(x+14,y-6+bob);cape.lineTo(x+22+flutter*.5f,y+16);cape.lineTo(x-22-flutter*.5f,y+16);}
