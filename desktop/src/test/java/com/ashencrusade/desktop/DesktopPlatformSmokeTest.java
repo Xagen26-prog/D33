@@ -53,6 +53,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesDungeonArchitectureRelief();
         verifiesDungeonPortalIsVisible();
         verifiesBiomeFloorPropsDiffer();
+        verifiesBiomeFloorPropsAnimate();
         verifiesBiomeWeatherAnimates();
         verifiesDesktopCombatParticles();
         verifiesWindowsDamageFeedback();
@@ -705,6 +706,26 @@ public final class DesktopPlatformSmokeTest {
             for (int x = 0; x < 48; x++)
                 if (images[0].getRGB(x, y) != images[2].getRGB(x, y)) { differs = true; break; }
         require(differs, "Catacomb and frozen floor props should have different materials");
+    }
+
+    private static void verifiesBiomeFloorPropsAnimate() {
+        DesktopGraphics graphics = new DesktopGraphics();
+        boolean animatedIce = false;
+        for (int ty = 0; ty < 32 && !animatedIce; ty++) {
+            for (int tx = 0; tx < 32 && !animatedIce; tx++) {
+                BufferedImage early = new BufferedImage(48, 48, BufferedImage.TYPE_INT_ARGB);
+                BufferedImage late = new BufferedImage(48, 48, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D a = early.createGraphics(), b = late.createGraphics();
+                try {
+                    graphics.drawBiomeFloorProps(a, tx, ty, 0, 0, 48, 2, 0.4f);
+                    graphics.drawBiomeFloorProps(b, tx, ty, 0, 0, 48, 2, 2.8f);
+                } finally { a.dispose(); b.dispose(); }
+                for (int y = 0; y < 48 && !animatedIce; y++)
+                    for (int x = 0; x < 48; x++)
+                        if (early.getRGB(x, y) != late.getRGB(x, y)) { animatedIce = true; break; }
+            }
+        }
+        require(animatedIce, "Frozen crystal glints should animate over time");
     }
 
     private static void verifiesDungeonPortalIsVisible() {
