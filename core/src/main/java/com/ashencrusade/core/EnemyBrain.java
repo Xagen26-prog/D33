@@ -8,13 +8,13 @@ public final class EnemyBrain {
 
     public static final class Decision {
         public final boolean wake, rangedAttack, meleeAttack;
-        public final float moveX, moveY, nextAttackCooldown;
+        public final float forward, strafe, nextAttackCooldown;
 
-        private Decision(boolean wake, float moveX, float moveY,
+        private Decision(boolean wake, float forward, float strafe,
                          boolean rangedAttack, boolean meleeAttack, float cooldown) {
             this.wake = wake;
-            this.moveX = moveX;
-            this.moveY = moveY;
+            this.forward = forward;
+            this.strafe = strafe;
             this.rangedAttack = rangedAttack;
             this.meleeAttack = meleeAttack;
             this.nextAttackCooldown = cooldown;
@@ -37,15 +37,13 @@ public final class EnemyBrain {
         boolean active = aggro || wake;
         if (!active) return new Decision(false, 0f, 0f, false, false, attackCooldown);
 
-        float nx = distance > 0.001f ? 1f : 0f;
-        // Caller applies the normalized direction to these local steering coefficients.
-        float moveX = 0f, moveY = 0f;
+        float forward = 0f, strafe = 0f;
         boolean ranged = false, melee = false;
         float cooldown = attackCooldown;
         if (type == ARCHER) {
-            if (distance < 250f) { moveX = -1f; }
-            else if (distance > 360f) { moveX = 1f; }
-            else { moveY = 0.6f; }
+            if (distance < 250f) { forward = -1f; }
+            else if (distance > 360f) { forward = 1f; }
+            else { strafe = 0.6f; }
             if (attackCooldown <= 0f && distance < 520f && lineOfSight) {
                 ranged = true;
                 cooldown = 2f;
@@ -56,6 +54,6 @@ public final class EnemyBrain {
             melee = true;
             cooldown = type == BOSS ? 0.9f : 1.1f;
         }
-        return new Decision(wake, moveX, moveY, ranged, melee, cooldown);
+        return new Decision(wake, forward, strafe, ranged, melee, cooldown);
     }
 }
