@@ -102,7 +102,7 @@ public final class DesktopLootSystem {
             if(dist<magnet && dist>0.001f) { float step=Math.min(1f,420f*dt/dist); d.x+=dx*step; d.y+=dy*step; }
             if(dist<30f) {
                 if(d.kind==0) goldEarned+=(int)(d.amount*goldMultiplier);
-                else if(d.kind==1) goldEarned-=1; // healing orb is reported separately by consumeHealing
+                else if(d.kind==1) pendingHealing++;
                 else pickup(d.item);
                 drops.remove(i);
             }
@@ -118,13 +118,9 @@ public final class DesktopLootSystem {
             int sale=sellValue(item); lastMessage="Рюкзак полон: продано за "+sale+" золота"; pendingGold+=sale;
         }
     }
-    private int pendingGold;
+    private int pendingGold, pendingHealing;
     public int takePendingGold(){int v=pendingGold;pendingGold=0;return v;}
-    public int consumeHealing(float maxHp){return 0;} // healing drops are handled by consumeHealingDrops
-    public int consumeHealingDrops(float maxHp) {
-        int count=0; for(int i=drops.size()-1;i>=0;i--) if(drops.get(i).kind==1){drops.remove(i);count++;}
-        return count;
-    }
+    public int takeHealingCount(){int count=pendingHealing;pendingHealing=0;return count;}
     public int sellValue(Item it){return (int)(it.value*4f*(1+it.rarity)+it.affixCount*6);}
     public String takeMessage(){String m=lastMessage;lastMessage="";return m;}
     public List<Drop> drops(){return drops;}
