@@ -42,6 +42,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final DesktopProgression progression = new DesktopProgression();
     private final DesktopCharacterSystems character = new DesktopCharacterSystems();
     private final DesktopLootSystem loot = new DesktopLootSystem();
+    private final DesktopCompanionSystem companion = new DesktopCompanionSystem();
+    private int previousCompanionKey;
+    private boolean previousK;
     private int previousEquipKey, selectedGearSlot;
     private boolean previousU, previousR, previousJ, previousM, previousZ, previousX, previousV, previousB;
     private int characterPanel;
@@ -58,6 +61,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         progression.load(saves);
         character.load(saves);
         loot.load(saves);
+        companion.load(saves);
         generateMap();
         spawnWave();
     }
@@ -78,6 +82,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean claim = input.isKeyDown(java.awt.event.KeyEvent.VK_C);
         boolean inventoryKey = input.isKeyDown(java.awt.event.KeyEvent.VK_I);
         boolean talentKey = input.isKeyDown(java.awt.event.KeyEvent.VK_T);
+        boolean companionKey = input.isKeyDown(java.awt.event.KeyEvent.VK_K);
 
         if (state == 0) {
             if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
@@ -88,10 +93,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         } else if (state == 1) {
             if (inventoryKey && !previousInventory) characterPanel = characterPanel == 1 ? 0 : 1;
             if (talentKey && !previousTalent) characterPanel = characterPanel == 2 ? 0 : 2;
+            if (companionKey && !previousK) characterPanel = characterPanel == 3 ? 0 : 3;
             if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP);
             else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
             if (claim && !previousC) claimAchievements();
             if (characterPanel == 1) { updateEquipmentHotkeys(); updateSmithJewelerHotkeys(); }
+            if (characterPanel == 3) updateCompanionPanelHotkeys();
         }
 
         previousMouse = mouse;
@@ -103,6 +110,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousC = claim;
         previousInventory = inventoryKey;
         previousTalent = talentKey;
+        previousK = companionKey;
     }
 
     // DesktopGameLoop deliberately keeps the callback small; actual dimensions are
@@ -125,12 +133,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             progression.load(saves);
             character.load(saves);
             loot.load(saves);
+            companion.load(saves);
         } else {
             floor = 1; level = 1; xp = 0; nextXp = 80; kills = 0; potions = 3; gold = 0;
             maxHp = 120; hp = maxHp;
             progression.reset();
             character.reset();
             loot.reset();
+            companion.reset();
         }
         recalculateGearStats();
         playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
@@ -252,6 +262,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
 
         updateEnemies(dt);
+        updateCompanion(dt);
         updateShots(dt);
         updateLoot(dt);
         if (hp <= 0f) {
@@ -273,6 +284,55 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             banner = progression.biomeName(floor) + " — ЭТАЖ " + floor;
             saveCampaign();
         }
+    }
+
+    private void updateCompanion(float dt) {
+        float damageMultiplier = 1f;
+        List<DesktopCompanionSystem.Hit> hits = companion.update(dt, playerX, playerY, enemies,
+                20f + level * 3f, damageMultiplier, maxHp, hp, playerShots,
+                (x, y, radius) -> isBlocked(x, y, radius));
+        for (DesktopCompanionSystem.Hit hit : hits) damageEnemy(hit.enemy, hit.damage);
+        float healing = companion.heal(dt, hp, maxHp);
+        if (healing > 0f) hp = Math.min(maxHp, hp + healing);
+    }
+
+    private void updateCompanionPanelHotkeys() {
+        int key = 0;
+        for (int i = 0; i < 5; i++) if (input.isKeyDown(java.awt.event.KeyEvent.VK_1 + i)) { key = i + 1; break; }
+        if (key != 0 && key != previousCompanionKey) {
+            if (key <= 3) {
+                if (companion.hire(key - 1, level, gold)) {
+                    gold -= companion.hireCost(level);
+                    banner = "СПУТНИК НАНЯТ: " + DesktopCompanionSystem.NAMES[key - 1];
+                    saveCampaign();
+                } else banner = "НЕДОСТАТОЧНО ЗОЛОТА ИЛИ СПУТНИК УЖЕ НАНЯТ";
+            } else if (key == 4) {
+                int cost = companion.trainCost();
+                if (companion.train(gold)) { gold -= cost; banner = "СПУТНИК ОБУЧЕН: РАНГ " + companion.rank(); saveCampaign(); }
+                else banner = "НЕТ СПУТНИКА, ЗОЛОТА ИЛИ ДОСТИГНУТ РАНГ 5";
+            } else {
+                companion.dismiss(); banner = "СПУТНИК ОТПУЩЕН"; saveCampaign();
+            }
+            waveBanner = 1.8f;
+        }
+        previousCompanionKey = key;
+    }
+
+    private void drawCompanionPanel(Graphics2D g) {
+        int panelW=Math.min(520,width-48),panelH=Math.min(300,height-100);
+        int x=(width-panelW)/2,y=(height-panelH)/2;
+        g.setColor(new Color(8,10,16,238));g.fillRoundRect(x,y,panelW,panelH,18,18);
+        g.setColor(new Color(205,160,95));g.drawRoundRect(x,y,panelW,panelH,18,18);
+        g.setFont(new Font("Dialog",Font.BOLD,22));g.setColor(Color.WHITE);
+        g.drawString("НАЁМНИКИ КАПИТАНА ДРОССА",x+24,y+38);
+        g.setFont(new Font("Dialog",Font.PLAIN,16));g.setColor(new Color(215,220,230));
+        String current=companion.hired()?DesktopCompanionSystem.NAMES[companion.type()]+" — ранг "+companion.rank()+"/5":"Спутник не нанят";
+        g.drawString("Сейчас с вами: "+current,x+24,y+78);
+        g.drawString("1 — Бастион (ближний бой), цена "+companion.hireCost(level)+" золота",x+24,y+120);
+        g.drawString("2 — Следопыт (дальний бой), цена "+companion.hireCost(level)+" золота",x+24,y+154);
+        g.drawString("3 — Целитель (атака и лечение), цена "+companion.hireCost(level)+" золота",x+24,y+188);
+        g.drawString("4 — обучить спутника, цена "+companion.trainCost()+" золота",x+24,y+222);
+        g.drawString("5 — отпустить спутника | K — закрыть",x+24,y+260);
     }
 
     private void updateEquipmentHotkeys() {
@@ -426,8 +486,11 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             boolean hit = false;
             for (GameEntities.Enemy enemy : enemies) {
                 if (!enemy.dead && ProjectileMotion.overlaps(shot.x, shot.y, enemy.x, enemy.y, enemy.r + 5f)) {
-                    DesktopLootSystem.Stats gear = loot.stats(character.heroClass(), level, 120f);
-                    damageEnemy(enemy, (20f + level * 3f + gear.damage) * (1f + gear.damagePercent / 100f));
+                    if (shot.comp) damageEnemy(enemy, (20f + level * 3f) * shot.mult);
+                    else {
+                        DesktopLootSystem.Stats gear = loot.stats(character.heroClass(), level, 120f);
+                        damageEnemy(enemy, (20f + level * 3f + gear.damage) * (1f + gear.damagePercent / 100f));
+                    }
                     hit = true; break;
                 }
             }
@@ -484,7 +547,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (state == 2) { drawTitle(g, "ПУТЬ ОКОНЧЕН", "Этаж: " + floor + "   Убийств: " + kills + "   Нажми ENTER"); return; }
         drawWorld(g);
         drawHud(g);
-        if (characterPanel != 0) drawCharacterPanel(g);
+        if (characterPanel == 3) drawCompanionPanel(g); else if (characterPanel != 0) drawCharacterPanel(g);
         if (state == 3) {
             g.setColor(new Color(0, 0, 0, 170)); g.fillRect(0, 0, width, height);
             centered(g, "ПАУЗА", height / 2, 34, Color.WHITE);
@@ -545,6 +608,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             g.setColor(new Color(235, 95, 65));
             g.fill(new Ellipse2D.Float(shot.x - cameraX - 4, shot.y - cameraY - 4, 8, 8));
         }
+        if (companion.hired()) {
+            float cx = companion.x() - cameraX, cy = companion.y() - cameraY;
+            g.setColor(companion.type() == 0 ? new Color(160,180,215) : (companion.type() == 1 ? new Color(120,190,115) : new Color(190,155,220)));
+            g.fill(new Ellipse2D.Float(cx-11,cy-11,22,22));
+            g.setColor(new Color(245,245,250));g.draw(new Ellipse2D.Float(cx-11,cy-11,22,22));
+        }
         float px = playerX - cameraX, py = playerY - cameraY;
         g.setColor(hitFlash > 0f ? Color.WHITE : new Color(90, 160, 220));
         g.fill(new Ellipse2D.Float(px - PLAYER_R, py - PLAYER_R, PLAYER_R * 2, PLAYER_R * 2));
@@ -586,6 +655,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         progression.save(saves);
         character.save(saves);
         loot.save(saves);
+        companion.save(saves);
         saves.flush();
     }
 
