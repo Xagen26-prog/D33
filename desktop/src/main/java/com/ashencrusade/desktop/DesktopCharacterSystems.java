@@ -126,7 +126,7 @@ public final class DesktopCharacterSystems {
 
     public int gemCount(int type, int tier) {
         check(type, GEM_TYPES); check(tier, GEM_TIERS);
-        return gemCounts[type * GEM_TIERS + tier];
+        return gemCounts[type * GEM_TIER_COUNT + tier];
     }
 
     public boolean hireCompanion(int id, int goldCost, int availableGold) {
