@@ -1,0 +1,150 @@
+package com.ashencrusade.desktop;
+
+import com.ashencrusade.core.EnemyBrain;
+import com.ashencrusade.core.GameEntities;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
+
+/**
+ * Animated Java2D actor renderer matching the hand-drawn Android Renderer style.
+ * All actors are vector-rendered at runtime; no Android or AWT assets are shared.
+ */
+final class DesktopActorRenderer {
+    private static final Color OUTLINE = new Color(28, 22, 27);
+    private DesktopActorRenderer() { }
+
+    static void drawHero(Graphics2D g, float x, float y, int heroClass,
+                         float fx, float fy, float time, boolean walking,
+                         float attack, boolean dashing, boolean hurt, boolean invulnerable) {
+        float bob = (float)Math.sin(time * 14f) * (walking ? 2f : .6f);
+        float step = walking ? (float)Math.sin(time * 14f) : 0f;
+        float angle = (float)Math.atan2(fy, fx);
+        Color cloak = heroClass == 0 ? new Color(138,28,28) : heroClass == 1
+                ? new Color(42,58,138) : new Color(47,90,42);
+        Color body = heroClass == 0 ? new Color(143,155,179) : heroClass == 1
+                ? new Color(58,79,160) : new Color(91,122,60);
+        Color dark = heroClass == 0 ? new Color(74,83,104) : heroClass == 1
+                ? new Color(30,42,102) : new Color(58,82,38);
+        shadow(g,x,y+14,24);
+        g.setColor(heroClass==0?new Color(58,63,76):heroClass==1?new Color(42,32,48):new Color(74,53,36));
+        round(g,x-10,y+2+step*3,7,14,3); round(g,x+3,y+2-step*3,7,14,3);
+        g.setColor(new Color(255,255,255,70)); g.fill(new Rectangle2D.Float(x-9,y+3+step*3,2,9));
+        float qx=-fy,qy=fx,flutter=(float)Math.sin(time*9f)*(walking?4f:1.5f);
+        Path2D.Float cape=new Path2D.Float();
+        if(heroClass==1){cape.moveTo(x-14,y-6+bob);cape.lineTo(x+14,y-6+bob);cape.lineTo(x+22+flutter*.5f,y+16);cape.lineTo(x-22-flutter*.5f,y+16);}
+        else {cape.moveTo(x+qx*13,y-8+qy*13+bob);cape.lineTo(x-qx*13,y-8-qy*13+bob);cape.lineTo(x-fx*34+qx*flutter,y+8-fy*34+qy*flutter);}
+        cape.closePath();g.setColor(cloak);g.fill(cape);
+        g.setColor(new Color(0,0,0,65));g.setStroke(new BasicStroke(1.5f));g.draw(cape);
+        g.setColor(body);g.fill(new Ellipse2D.Float(x-16,y-22+bob,32,32));
+        g.setColor(dark);g.fill(new ArcShape(x-16,y-6+bob,32,16,0,180).shape());
+        g.setColor(dark);g.setStroke(new BasicStroke(2.5f));g.draw(new Ellipse2D.Float(x-16,y-22+bob,32,32));
+        g.setColor(new Color(42,28,20));g.setStroke(new BasicStroke(3));g.drawLine(Math.round(x-12),Math.round(y+2+bob),Math.round(x+12),Math.round(y+2+bob));
+        g.setColor(new Color(216,176,80));g.fill(new Rectangle2D.Float(x-2.5f,y-.5f+bob,5,5));
+        g.setColor(new Color(255,255,255,65));g.fill(new Ellipse2D.Float(x-11,y-18+bob,10,10));
+        if(heroClass==0){g.setColor(new Color(168,180,204));g.fill(new Ellipse2D.Float(x-21,y-17+bob,12,12));g.fill(new Ellipse2D.Float(x+9,y-17+bob,12,12));}
+        else if(heroClass==2){g.setColor(new Color(74,53,36));g.setStroke(new BasicStroke(3));g.drawLine(Math.round(x-12),Math.round(y-16+bob),Math.round(x+10),Math.round(y+2+bob));}
+        float hx=x+fx*3,hy=y-24+bob+fy*2;
+        g.setColor(new Color(224,180,140));g.fill(new Ellipse2D.Float(hx-9,hy-9,18,18));
+        if(heroClass==0){g.setColor(new Color(107,119,143));g.fill(new ArcShape(hx-10,hy-10,20,20,180,180).shape());g.setColor(new Color(168,180,204));g.fill(new Rectangle2D.Float(hx-10,hy-2,20,3));g.setColor(new Color(192,48,48));Path2D.Float plume=new Path2D.Float();plume.moveTo(hx-2,hy-10);plume.quadTo(hx-4-flutter*.3f,hy-20,hx-11-flutter,hy-14);plume.lineTo(hx-1,hy-8);plume.closePath();g.fill(plume);}
+        else if(heroClass==1){g.setColor(new Color(34,48,110));Path2D.Float hat=new Path2D.Float();hat.moveTo(hx-13,hy-3);hat.lineTo(hx+13,hy-3);hat.lineTo(hx+3+flutter*.4f,hy-30);hat.closePath();g.fill(hat);g.setColor(new Color(255,210,74));g.fill(new Ellipse2D.Float(hx,hy-15,4,4));}
+        else {g.setColor(new Color(47,90,42));g.fill(new ArcShape(hx-12,hy-12,24,22,180,180).shape());g.setColor(new Color(232,216,160));g.fill(new Rectangle2D.Float(hx+4,hy-19,3,10));}
+        drawWeapon(g,x,y-6+bob,heroClass,angle,attack,time);
+        if(hurt){g.setColor(new Color(255,0,0,80));g.fill(new Ellipse2D.Float(x-18,y-22+bob,36,36));}
+        if(dashing){g.setColor(new Color(176,196,255,90));g.fill(new Ellipse2D.Float(x-23,y-20,32,32));}
+        if(invulnerable){g.setColor(new Color(112,184,255,170));g.setStroke(new BasicStroke(2));g.draw(new Ellipse2D.Float(x-25,y-29,50,50));}
+    }
+
+    private static void drawWeapon(Graphics2D g,float x,float cy,int cl,float angle,float attack,float time){
+        if(cl==0){float swing=attack>=0?attack:0;float a=angle+(attack>=0?(-1.1f+2.2f*swing):.55f);
+            float bx=x+(float)Math.cos(a)*15,by=cy+(float)Math.sin(a)*15,ex=x+(float)Math.cos(a)*58,ey=cy+(float)Math.sin(a)*58;
+            g.setColor(new Color(74,46,24));g.setStroke(new BasicStroke(6));g.drawLine((int)(x+Math.cos(a)*6),(int)(cy+Math.sin(a)*6),(int)bx,(int)by);
+            g.setColor(new Color(216,176,80));g.setStroke(new BasicStroke(4));g.drawLine((int)(bx-Math.sin(a)*6),(int)(by+Math.cos(a)*6),(int)(bx+Math.sin(a)*6),(int)(by-Math.cos(a)*6));
+            g.setColor(new Color(138,148,166));g.setStroke(new BasicStroke(6));g.drawLine((int)bx,(int)by,(int)ex,(int)ey);
+            g.setColor(new Color(239,244,251));g.setStroke(new BasicStroke(2));g.drawLine((int)bx,(int)by,(int)ex,(int)ey);
+            if(attack>=0){g.setColor(new Color(191,216,255,130));g.setStroke(new BasicStroke(8));g.drawArc((int)x-66,(int)cy-66,132,132,(int)Math.toDegrees(angle)-63,(int)(126*attack));}
+        }else if(cl==1){float a=angle+.45f,bx=x+(float)Math.cos(a)*10,by=cy+(float)Math.sin(a)*10,tx=x+(float)Math.cos(a)*46,ty=cy+(float)Math.sin(a)*46;
+            g.setColor(new Color(107,74,43));g.setStroke(new BasicStroke(4));g.drawLine((int)bx,(int)by,(int)tx,(int)ty);
+            float r=attack>=0?9:6+(float)Math.sin(time*5);
+            g.setColor(new Color(88,200,255,90));g.fill(new Ellipse2D.Float(tx-r-6,ty-r-6,(r+6)*2,(r+6)*2));
+            g.setColor(new Color(88,200,255));g.fill(new Ellipse2D.Float(tx-r,ty-r,r*2,r*2));
+            g.setColor(new Color(232,250,255));g.fill(new Ellipse2D.Float(tx-2,ty-2,4,4));
+        }else{float bx=x+(float)Math.cos(angle)*24,by=cy+(float)Math.sin(angle)*24;
+            g.setColor(new Color(122,82,48));g.setStroke(new BasicStroke(4));g.draw(new Ellipse2D.Float(bx-18,by-18,36,36));
+            g.setColor(new Color(232,224,208));g.setStroke(new BasicStroke(1.5f));g.drawLine((int)(bx-13),(int)(by-5),(int)(bx+13),(int)(by+5));
+        }
+    }
+
+    static void drawEnemy(Graphics2D g, GameEntities.Enemy e, float time, float sx, float sy){
+        float x=e.x-sx,y=e.y-sy,r=e.r,bob=(float)Math.sin(time*8+x)*1.5f;
+        float step=e.aggro?(float)Math.sin(time*10+x):0;
+        shadow(g,x,y+r*.7f,r*1.4f);
+        if(e.elite){Color elite=e.eliteAffix==0?new Color(143,184,255):e.eliteAffix==1?new Color(255,212,90):new Color(183,138,255);
+            g.setColor(elite);g.setStroke(new BasicStroke(3));g.draw(new Ellipse2D.Float(x-r-5,y-r*.35f-r-5,(r+5)*2,(r+5)*2));
+            Path2D.Float crest=new Path2D.Float();crest.moveTo(x,y-r*2.45f);crest.lineTo(x-8,y-r*1.75f);crest.lineTo(x+8,y-r*1.75f);crest.closePath();g.fill(crest);}
+        if(e.type==EnemyBrain.BOSS){Color boss=e.bossPhase==3?new Color(255,101,79):e.bossPhase==2?new Color(255,179,77):new Color(183,138,255);
+            g.setColor(boss);g.setStroke(new BasicStroke(3.5f));float pulse=(float)Math.sin(time*5)*2;g.draw(new Ellipse2D.Float(x-r-8-pulse,y-r*.2f-r-8-pulse,(r+8+pulse)*2,(r+8+pulse)*2));
+            if(e.bossWarn>0){g.setColor(new Color(255,90,74));g.setStroke(new BasicStroke(2.5f));float wr=r+22+(0.75f-e.bossWarn)*28;g.draw(new Ellipse2D.Float(x-wr,y-wr,wr*2,wr*2));}}
+        Color body=e.type==EnemyBrain.ARCHER?new Color(60,90,60):e.type==EnemyBrain.BRUTE?new Color(122,59,46):e.type==EnemyBrain.BOSS?new Color(78,36,104):new Color(201,194,168);
+        Color dark=e.type==EnemyBrain.ARCHER?new Color(36,56,42):e.type==EnemyBrain.BRUTE?new Color(78,34,24):e.type==EnemyBrain.BOSS?new Color(46,20,64):new Color(140,134,112);
+        if(e.hitFlash>0){body=Color.WHITE;dark=new Color(220,220,220);}
+        if(e.type==EnemyBrain.ARCHER){
+            g.setColor(new Color(26,30,26));round(g,x-6,y+r*.2f+step*2,5,r*.7f,2);round(g,x+1,y+r*.2f-step*2,5,r*.7f,2);
+            Path2D.Float hood=new Path2D.Float();hood.moveTo(x,y-r*2+bob);hood.lineTo(x+r*1.1f,y+r*.6f);hood.lineTo(x-r*1.1f,y+r*.6f);hood.closePath();g.setColor(body);g.fill(hood);
+            g.setColor(dark);Path2D.Float shade=new Path2D.Float();shade.moveTo(x,y-r*2+bob);shade.lineTo(x+r*1.1f,y+r*.6f);shade.lineTo(x+r*.2f,y+r*.6f);shade.closePath();g.fill(shade);
+            g.setColor(new Color(16,20,15));g.fill(new Ellipse2D.Float(x-r*.6f,y-r*1.25f+bob,r*1.2f,r*1.2f));
+            g.setColor(new Color(255,224,74));g.fill(new Ellipse2D.Float(x-4,y-r*1.25f+bob,3,3));g.fill(new Ellipse2D.Float(x+1,y-r*1.25f+bob,3,3));
+            g.setColor(new Color(107,74,43));g.setStroke(new BasicStroke(3));g.draw(new Ellipse2D.Float(x+e.fx*r-11,y+e.fy*r-11,22,22));
+        }else{
+            g.setColor(dark);round(g,x-r*.6f,y+r*.1f+step*2,r*.45f,r*.75f,2);round(g,x+r*.15f,y+r*.1f-step*2,r*.45f,r*.75f,2);
+            g.setColor(body);g.fill(new Ellipse2D.Float(x-r,y-r*1.5f+bob,r*2,r*2));
+            g.setColor(dark);g.fill(new ArcShape(x-r,y-r*.5f+bob,r*2,r,0,180).shape());
+            g.setColor(new Color(119,0,0,100));g.setStroke(new BasicStroke(2));g.draw(new Ellipse2D.Float(x-r,y-r*1.5f+bob,r*2,r*2));
+            if(e.type==EnemyBrain.MELEE){g.setColor(new Color(0,0,0,100));g.setStroke(new BasicStroke(1.5f));for(int k=0;k<3;k++){int ry=(int)(y-r*.15f+k*r*.28f+bob);g.drawLine((int)(x-r*.55f),ry,(int)(x+r*.55f),ry);}}
+            float ex=x+e.fx*r*.35f,ey=y-r*.75f+bob+e.fy*r*.2f;
+            g.setColor(e.type==EnemyBrain.BOSS?new Color(255,179,71):new Color(20,14,14));g.fill(new Ellipse2D.Float(ex-r*.49f,ey-r*.19f,r*.38f,r*.38f));g.fill(new Ellipse2D.Float(ex+r*.11f,ey-r*.19f,r*.38f,r*.38f));
+            if(e.aggro){g.setColor(e.type==EnemyBrain.BOSS?new Color(255,240,176):new Color(255,74,42));g.fill(new Ellipse2D.Float(ex-r*.38f,ey-r*.08f,r*.16f,r*.16f));g.fill(new Ellipse2D.Float(ex+r*.22f,ey-r*.08f,r*.16f,r*.16f));}
+            if(e.type==EnemyBrain.BRUTE){g.setColor(new Color(216,208,184));Path2D.Float horns=new Path2D.Float();horns.moveTo(x-r*.8f,y-r*1.1f+bob);horns.lineTo(x-r*.4f,y-r*2+bob);horns.lineTo(x-r*.2f,y-r*1.3f+bob);horns.closePath();horns.moveTo(x+r*.8f,y-r*1.1f+bob);horns.lineTo(x+r*.4f,y-r*2+bob);horns.lineTo(x+r*.2f,y-r*1.3f+bob);horns.closePath();g.fill(horns);
+                g.setColor(new Color(74,70,80));g.fill(new Ellipse2D.Float(x-r*1.27f,y-r*1.22f+bob,r*.64f,r*.64f));g.fill(new Ellipse2D.Float(x+r*.63f,y-r*1.22f+bob,r*.64f,r*.64f));}
+            if(e.type==EnemyBrain.BOSS){for(int k=-2;k<=2;k++){float bx=x+k*r*.32f,fl=(float)Math.sin(time*9+k)*r*.08f;g.setColor(new Color(255,138,42));Path2D.Float flame=new Path2D.Float();flame.moveTo(bx-r*.15f,y-r*1.35f+bob);flame.lineTo(bx,y-r*(k==0?2.35f:2.05f)+bob+fl);flame.lineTo(bx+r*.15f,y-r*1.35f+bob);flame.closePath();g.fill(flame);}}
+            g.setColor(e.type==EnemyBrain.BOSS?new Color(255,138,42):new Color(138,138,138));g.setStroke(new BasicStroke(e.type==EnemyBrain.BOSS?7:4));g.drawLine((int)(x+e.fx*r*.7f),(int)(y-r*.4f+e.fy*r*.7f),(int)(x+e.fx*r*1.7f),(int)(y-r*.4f+e.fy*r*1.7f));
+        }
+        if(e.type!=EnemyBrain.BOSS&&e.hp<e.maxHp){float w=r*2.2f;g.setColor(new Color(0,0,0,170));g.fill(new Rectangle2D.Float(x-w/2-1,y-r*2.3f-1,w+2,6));g.setColor(new Color(204,34,34));g.fill(new Rectangle2D.Float(x-w/2,y-r*2.3f,w*Math.max(0,Math.min(1,e.hp/e.maxHp)),4));}
+    }
+
+    static void drawNpc(Graphics2D g,int id,float x,float y,float time){
+        Color[] bodies={new Color(122,82,52),new Color(65,105,145),new Color(115,70,55),new Color(90,75,125)};
+        Color[] trims={new Color(220,170,75),new Color(110,210,230),new Color(190,150,90),new Color(190,170,220)};
+        shadow(g,x,y+14,22);float bob=(float)Math.sin(time*2.2f+id)*1.2f;
+        g.setColor(new Color(42,36,48));round(g,x-9,y+2,7,14,3);round(g,x+2,y+2,7,14,3);
+        Path2D.Float robe=new Path2D.Float();robe.moveTo(x-12,y-12+bob);robe.lineTo(x+12,y-12+bob);robe.lineTo(x+16,y+12);robe.lineTo(x-16,y+12);robe.closePath();
+        g.setColor(bodies[id]);g.fill(robe);g.setColor(new Color(0,0,0,55));g.setStroke(new BasicStroke(1.4f));g.draw(robe);
+        g.setColor(trims[id]);g.fill(new Rectangle2D.Float(x-13,y-1+bob,26,4));
+        g.setColor(new Color(224,180,140));g.fill(new Ellipse2D.Float(x-9,y-31+bob,18,18));
+        g.setColor(new Color(40,28,24));g.fill(new ArcShape(x-10,y-32+bob,20,13,180,180).shape());
+        if(id==0){g.setColor(new Color(115,125,145));g.fill(new ArcShape(x-11,y-34+bob,22,20,180,180).shape());g.setColor(new Color(176,40,40));g.fill(new Rectangle2D.Float(x-2,y-39+bob,4,9));}
+        else if(id==1){g.setColor(new Color(80,125,175));g.fill(new ArcShape(x-11,y-35+bob,22,16,180,180).shape());g.setColor(new Color(100,220,255));g.fill(new Ellipse2D.Float(x+12,y-7,8,8));}
+        else if(id==2){g.setColor(new Color(70,50,35));g.fill(new ArcShape(x-11,y-34+bob,22,16,180,180).shape());g.setColor(new Color(180,180,190));g.setStroke(new BasicStroke(3));g.drawLine((int)(x+14),(int)(y+6),(int)(x+14),(int)(y-44));}
+        else {g.setColor(new Color(72,47,105));Path2D.Float hat=new Path2D.Float();hat.moveTo(x-13,y-29+bob);hat.lineTo(x+13,y-29+bob);hat.lineTo(x+2,y-55+bob);hat.closePath();g.fill(hat);}
+    }
+
+    static void drawCompanion(Graphics2D g,float x,float y,int type,float time,float fx,float fy){
+        int heroClass=type==0?0:type==1?1:2;
+        drawHero(g,x,y,heroClass,fx,fy,time,false,-1,false,false,false);
+        g.setColor(new Color(170,210,255,150));g.setStroke(new BasicStroke(1.5f));g.draw(new Ellipse2D.Float(x-15,y-16,30,30));
+    }
+
+    private static void shadow(Graphics2D g,float x,float y,float radius){
+        g.setColor(new Color(0,0,0,70));g.fill(new Ellipse2D.Float(x-radius,y-radius*.36f,radius*2,radius*.72f));
+    }
+    private static void round(Graphics2D g,float x,float y,float w,float h,float arc){g.fill(new java.awt.geom.RoundRectangle2D.Float(x,y,w,h,arc,arc));}
+    private static final class ArcShape {
+        private final java.awt.geom.Arc2D.Float arc;
+        ArcShape(float x,float y,float w,float h,int start,int extent){arc=new java.awt.geom.Arc2D.Float(x,y,w,h,start,extent,java.awt.geom.Arc2D.PIE);}
+        java.awt.Shape shape(){return arc;}
+    }
+}
