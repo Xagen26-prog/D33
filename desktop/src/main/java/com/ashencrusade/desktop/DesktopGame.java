@@ -12,6 +12,7 @@ import com.ashencrusade.core.TileMapCollision;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
@@ -1200,7 +1201,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (audio != null) {
             String soundStatus = audio.status();
             if (soundStatus.length() > 92) soundStatus = soundStatus.substring(0, 89) + "...";
-            centered(g, soundStatus, height / 2 + 142, 12,
+            centered(g, soundStatus, height / 2 + 210, 12,
                     audio.isAvailable() ? new Color(130, 220, 150) : new Color(255, 150, 125));
         }
     }
