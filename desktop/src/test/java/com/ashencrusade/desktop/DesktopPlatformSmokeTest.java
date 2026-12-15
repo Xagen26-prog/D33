@@ -33,6 +33,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesBossSpawnStatParity();
         verifiesAndroidExperienceCurve();
         verifiesAndroidRangerVolleyTargeting();
+        verifiesAndroidMeleeKnockback();
         verifiesSpecializationAndTalentModifiers();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
@@ -162,6 +163,30 @@ public final class DesktopPlatformSmokeTest {
         restored.reset();
         restored.save(store);
         store.flush();
+    }
+
+    private static void verifiesAndroidMeleeKnockback() {
+        GameEntities.Enemy hollow = new GameEntities.Enemy();
+        hollow.type = EnemyBrain.MELEE;
+        hollow.x = 100f;
+        hollow.y = 0f;
+        DesktopGame.applyKnockback(hollow, 0f, 0f, 140f);
+        require(Math.abs(hollow.kx - 140f) < 0.0001f && Math.abs(hollow.ky) < 0.0001f,
+                "Normal enemy knockback did not match Android");
+
+        GameEntities.Enemy brute = new GameEntities.Enemy();
+        brute.type = EnemyBrain.BRUTE;
+        brute.x = 100f;
+        DesktopGame.applyKnockback(brute, 0f, 0f, 140f);
+        require(Math.abs(brute.kx - 70f) < 0.0001f,
+                "Brute knockback resistance did not match Android");
+
+        GameEntities.Enemy boss = new GameEntities.Enemy();
+        boss.type = EnemyBrain.BOSS;
+        boss.x = 100f;
+        DesktopGame.applyKnockback(boss, 0f, 0f, 420f);
+        require(Math.abs(boss.kx - 63f) < 0.0001f,
+                "Boss knockback resistance did not match Android");
     }
 
     private static void verifiesSharedGameMath() {
