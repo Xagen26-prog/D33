@@ -3,6 +3,8 @@ package com.ashencrusade.desktop;
 import java.awt.Canvas;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
@@ -10,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Pollable keyboard and mouse state for the desktop game loop. */
-public final class DesktopInput implements KeyListener, MouseListener, MouseMotionListener {
+public final class DesktopInput implements KeyListener, MouseListener, MouseMotionListener, FocusListener {
     private final ConcurrentHashMap<Integer, Boolean> keys = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Integer, Boolean> buttons = new ConcurrentHashMap<>();
     private final AtomicInteger mouseX = new AtomicInteger();
@@ -20,6 +22,7 @@ public final class DesktopInput implements KeyListener, MouseListener, MouseMoti
         canvas.addKeyListener(this);
         canvas.addMouseListener(this);
         canvas.addMouseMotionListener(this);
+        canvas.addFocusListener(this);
         canvas.setFocusable(true);
     }
 
@@ -31,6 +34,14 @@ public final class DesktopInput implements KeyListener, MouseListener, MouseMoti
     @Override public void keyPressed(KeyEvent e) { keys.put(e.getKeyCode(), true); }
     @Override public void keyReleased(KeyEvent e) { keys.put(e.getKeyCode(), false); }
     @Override public void keyTyped(KeyEvent e) { }
+    @Override public void focusGained(FocusEvent e) { }
+    @Override public void focusLost(FocusEvent e) { clear(); }
+
+    /** Clears held controls when the window loses focus, preventing stuck movement/attacks. */
+    public void clear() {
+        keys.clear();
+        buttons.clear();
+    }
     @Override public void mousePressed(MouseEvent e) { buttons.put(e.getButton(), true); updateMouse(e); }
     @Override public void mouseReleased(MouseEvent e) { buttons.put(e.getButton(), false); updateMouse(e); }
     @Override public void mouseEntered(MouseEvent e) { updateMouse(e); }
