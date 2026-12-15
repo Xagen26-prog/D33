@@ -1512,6 +1512,16 @@ final class Renderer {
                 fill.setColor(g.stairsActive ? 0xFF60A0FF : 0xFFFF4040);
                 c.drawRect(x0 + sx * ms - ms, y0 + sy * ms - ms, x0 + sx * ms + 2 * ms, y0 + sy * ms + 2 * ms, fill);
             }
+            // Only show enemies inside explored tiles; the map never reveals hidden rooms.
+            for (int i = 0; i < g.enemies.size(); i++) {
+                Enemy enemy = g.enemies.get(i);
+                if (enemy.dead) continue;
+                int ex = (int) (enemy.x / GameView.TS), ey = (int) (enemy.y / GameView.TS);
+                if (ex < 0 || ey < 0 || ex >= n || ey >= n || !g.seen[ey * n + ex]) continue;
+                fill.setColor(enemy.elite || enemy.type >= 4 ? 0xFFFFB34D : 0xFFFF5B55);
+                c.drawCircle(x0 + (ex + 0.5f) * ms, y0 + (ey + 0.5f) * ms,
+                        (enemy.elite ? 2.2f : 1.6f) * d, fill);
+            }
         } else {
             fill.setColor(0xFF60A0FF);
             c.drawCircle(x0 + g.portalX / GameView.TS * ms, y0 + g.portalY / GameView.TS * ms, 2.5f * d, fill);
