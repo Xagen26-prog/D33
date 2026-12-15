@@ -212,10 +212,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         carveRoom(17, 17, 30, 30);
         carveRoom(4, 32, 15, 43);
         carveRoom(32, 32, 43, 43);
-        carveCorridor(23, 15, 24, 18);
-        carveCorridor(23, 29, 24, 32);
-        carveCorridor(15, 23, 18, 24);
-        carveCorridor(29, 23, 32, 24);
+        // NW and NE chambers join the central hall through bent passages.
+        carveCorridor(9, 15, 9, 23); carveCorridor(9, 23, 17, 23);
+        carveCorridor(38, 15, 38, 23); carveCorridor(30, 23, 38, 23);
+        // Southern chambers use the same two-tile passage width.
+        carveCorridor(9, 30, 9, 32); carveCorridor(9, 30, 17, 30);
+        carveCorridor(38, 30, 38, 32); carveCorridor(30, 30, 38, 30);
         // Broken pillars and rubble create cover without sealing any route.
         addPillar(8, 8); addPillar(11, 12);
         addPillar(36, 8); addPillar(40, 12);
