@@ -16,7 +16,7 @@
 В городе подойдите к NPC или порталу. Кнопка TOWN в подземелье возвращает в город.
 
 ## Сборка
-GitHub Actions: workflow собирает debug APK, файл лежит в Artifacts как AshenCrusade-debug-apk.
+GitHub Actions собирает debug APK и оптимизированный release APK. Артефакты доступны в Actions: `AshenCrusade-debug-apk` и `AshenCrusade-release-unsigned`. Release APK пока не подписан ключом распространения.
 
 ## Дополнительные игровые системы (ветка gameplay-expansion)
 
