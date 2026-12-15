@@ -77,9 +77,12 @@ public final class DesktopCharacterSystems {
         talentPoints = Math.max(0, Math.min(999, talentPoints + Math.max(0, amount)));
     }
 
-    public boolean upgradeTalent(int id) {
+    public boolean upgradeTalent(int id, int level) {
         check(id, TALENT_COUNT);
-        if (talentPoints <= 0 || talentRanks[id] >= 3) return false;
+        int spent = 0;
+        for (int rank : talentRanks) spent += rank;
+        int required = (id % 4) * 2;
+        if (talentRanks[id] >= 3 || Math.max(0, level - 1 - spent) <= 0 || spent < required) return false;
         talentRanks[id]++;
         talentPoints--;
         return true;
