@@ -11,6 +11,8 @@ import java.util.Random;
 
 /** Procedural desktop ambience with mixer fallback and explicit device diagnostics. */
 public final class DesktopAudio implements AutoCloseable {
+    public static final int SWING=0, HIT=1, HURT=2, COIN=3, ITEM=4, LEVEL=5, CLEAVE=6,
+            DASH=7, POTION=8, BOSS=9, DEATH=10, STAIRS=11, CLICK=12, SHOOT=13, SOUND_COUNT=14;
     private volatile boolean running, muted, town;
     private volatile String status = "Звук ещё не запущен";
     private volatile int sampleRate = 22050;
@@ -20,6 +22,7 @@ public final class DesktopAudio implements AutoCloseable {
     private volatile float toneFrequency = 440f, toneVolume;
     private volatile int toneSamplesRemaining;
     private volatile double tonePhase;
+    private volatile int toneWaveform;
 
     public synchronized boolean start() {
         if (running && line != null && line.isOpen()) return true;
@@ -44,7 +47,7 @@ public final class DesktopAudio implements AutoCloseable {
                     audioThread = new Thread(this::streamAmbience, "ashen-desktop-audio");
                     audioThread.setDaemon(true);
                     audioThread.start();
-                    tone(523.25f, 220, 0.55f);
+                    play(LEVEL);
                     return true;
                 } catch (Exception unavailable) {
                     if (candidate != null) try { candidate.close(); } catch (Exception ignored) { }
@@ -90,7 +93,11 @@ public final class DesktopAudio implements AutoCloseable {
                     if (toneLeft > 0) {
                         tonePhase += 2.0 * Math.PI * toneFrequency / rate;
                         double envelope = Math.min(1.0, toneLeft / Math.max(1.0, rate * 0.035));
-                        effect = Math.sin(tonePhase) * toneVolume * envelope * 0.42;
+                        double wave = Math.sin(tonePhase);
+                        if (toneWaveform == 1) wave = (2.0 / Math.PI) * Math.asin(wave);
+                        else if (toneWaveform == 2) wave = wave >= 0 ? 1.0 : -1.0;
+                        else if (toneWaveform == 3) wave = wave * 0.72 + Math.sin(tonePhase * 2.0) * 0.28;
+                        effect = wave * toneVolume * envelope * 0.42;
                         toneSamplesRemaining = toneLeft - 1;
                     }
                     double mixed = (drone + texture) * pulse * 0.34 + effect;
@@ -123,7 +130,60 @@ public final class DesktopAudio implements AutoCloseable {
         toneFrequency = Math.max(45f, Math.min(2400f, frequencyHz));
         toneVolume = Math.max(0f, Math.min(1f, volume));
         tonePhase = 0.0;
+        toneWaveform = 0;
         toneSamplesRemaining = Math.max(1, sampleRate * durationMs / 1000);
+    }
+
+    /** Android-equivalent named procedural sound effects. */
+    public void play(int effect) {
+        if (effect < 0 || effect >= SOUND_COUNT) return;
+        tone(effectFrequency(effect), effectDuration(effect), effectVolume(effect), effectWaveform(effect));
+    }
+
+    private void tone(float frequencyHz, int durationMs, float volume, int waveform) {
+        if (muted || !isAvailable() || durationMs <= 0) return;
+        toneFrequency = Math.max(45f, Math.min(2400f, frequencyHz));
+        toneVolume = Math.max(0f, Math.min(1f, volume));
+        tonePhase = 0.0;
+        toneWaveform = waveform;
+        toneSamplesRemaining = Math.max(1, sampleRate * durationMs / 1000);
+    }
+
+    static float effectFrequency(int effect) {
+        switch (effect) {
+            case SWING: return 185f; case HIT: return 125f; case HURT: return 82f;
+            case COIN: return 990f; case ITEM: return 740f; case LEVEL: return 523f;
+            case CLEAVE: return 155f; case DASH: return 310f; case POTION: return 440f;
+            case BOSS: return 58f; case DEATH: return 72f; case STAIRS: return 330f;
+            case CLICK: return 880f; case SHOOT: return 620f; default: return 440f;
+        }
+    }
+
+    static int effectDuration(int effect) {
+        switch (effect) {
+            case SWING: return 90; case HIT: return 65; case HURT: return 150; case COIN: return 110;
+            case ITEM: return 145; case LEVEL: return 260; case CLEAVE: return 180; case DASH: return 95;
+            case POTION: return 180; case BOSS: return 420; case DEATH: return 480; case STAIRS: return 240;
+            case CLICK: return 35; case SHOOT: return 75; default: return 100;
+        }
+    }
+
+    static float effectVolume(int effect) {
+        switch (effect) {
+            case HURT: case BOSS: case DEATH: return 0.42f;
+            case LEVEL: case ITEM: case STAIRS: return 0.32f;
+            case CLICK: return 0.16f;
+            default: return 0.26f;
+        }
+    }
+
+    static int effectWaveform(int effect) {
+        switch (effect) {
+            case HIT: case HURT: case BOSS: case DEATH: return 2;
+            case COIN: case ITEM: case LEVEL: case CLICK: return 3;
+            case SWING: case CLEAVE: case DASH: case SHOOT: return 1;
+            default: return 0;
+        }
     }
 
     private static void configureOutput(SourceDataLine output) {

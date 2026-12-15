@@ -38,6 +38,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final DesktopSaveStore saves;
     private final Random random = new Random();
     private final byte[] map = new byte[MAP_W * MAP_H];
+    private final boolean[] seen = new boolean[MAP_W * MAP_H];
     private final List<GameEntities.Enemy> enemies = new ArrayList<>();
     private final DesktopParticleSystem particles = new DesktopParticleSystem();
     private final DesktopFloatingTextSystem floatingTexts = new DesktopFloatingTextSystem();
@@ -76,7 +77,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private float dashTime, dashDx, dashDy, dashSpeed, dashDamageMultiplier;
     private int dashCount;
     private float invulnerable, hitFlash, hurtFlash, shakeTimer, waveBanner = 2.5f, elapsed;
-    private boolean previousMouse, previousRightMouse, previousQ, previousE, previousP, previousRSkill, previousEnter, previousEscape, previousC, previousInventory, previousTalent;
+    private boolean previousMouse, previousRightMouse, previousQ, previousE, previousP, previousRSkill, previousEnter, previousEscape, previousC, previousInventory, previousTalent, previousMute;
     private float aimX = 1f, aimY, heroFacingX = 1f, heroFacingY, attackAnimTimer;
     private boolean heroWalking;
     private String banner = "ПЕПЕЛЬНЫЕ КАТАКОМБЫ";
@@ -94,7 +95,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     public boolean isPlaying() { return state == 1; }
     float experienceThreshold() { return nextXp; }
-    void setAudio(DesktopAudio audio) { this.audio = audio; if (audio != null) audio.setTown(inTown); }
+    void setAudio(DesktopAudio audio) {
+        this.audio = audio;
+        if (audio != null) { audio.setTown(inTown); audio.setMuted(saves.getBoolean("desktop-audio-muted", false)); }
+    }
     void closeAudio() { if (audio != null) audio.close(); }
 
     @Override public void update(float dt) {
@@ -120,6 +124,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean interact = input.isKeyDown(java.awt.event.KeyEvent.VK_F);
         boolean specializationKey = input.isKeyDown(java.awt.event.KeyEvent.VK_S);
         boolean heroKey = input.isKeyDown(java.awt.event.KeyEvent.VK_H);
+        boolean muteKey = input.isKeyDown(java.awt.event.KeyEvent.VK_F10);
+        if (muteKey && !previousMute && audio != null) {
+            audio.setMuted(!audio.isMuted());
+            saves.putBoolean("desktop-audio-muted", audio.isMuted()); saves.flush();
+            if (!audio.isMuted()) audio.play(DesktopAudio.CLICK);
+        }
+        previousMute = muteKey;
         boolean portalLeft = input.isKeyDown(java.awt.event.KeyEvent.VK_LEFT) || input.isKeyDown(java.awt.event.KeyEvent.VK_A);
         boolean portalRight = input.isKeyDown(java.awt.event.KeyEvent.VK_RIGHT) || input.isKeyDown(java.awt.event.KeyEvent.VK_D);
 
@@ -219,7 +230,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             companion.reset();
         }
         recalculateGearStats();
-        if (audio != null) audio.tone(523.25f, 220, 0.55f);
+        if (audio != null) audio.play(DesktopAudio.LEVEL);
         attackCooldown = skillCooldown = dashCooldown = healCooldown = dashTime = 0f;
         playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
         playerShots.clear(); enemyShots.clear(); enemies.clear();
@@ -233,6 +244,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private void generateMap() {
         DesktopBiomeMapGenerator.generate(map, MAP_W, MAP_H, progression.biomeId(floor));
+        java.util.Arrays.fill(seen, false);
     }
 
     private void carveRoom(int left, int top, int right, int bottom) {
@@ -283,6 +295,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             spawnEnemy(type, false);
         }
         if (floor % 5 == 0) {
+            if (audio != null) audio.play(DesktopAudio.BOSS);
             spawnEnemy(EnemyBrain.BOSS, true);
             banner = "БОСС: СТРАЖ ПЕПЛА";
         } else {
@@ -367,7 +380,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     direction[1] * CLASS_SPEED[character.heroClass()] * moveBonus * dt);
         }
 
+        if (!inTown) markSeen();
         if (!inTown && interact && nearDungeonPortal()) {
+            if (audio != null) audio.play(DesktopAudio.STAIRS);
             generateTown();
             banner = "ВОЗВРАЩЕНИЕ В EMBERFALL";
             waveBanner = 2.0f;
@@ -392,7 +407,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         heroFacingX = aimX; heroFacingY = aimY;
         if (fire && attackCooldown <= 0f) {
             attackAnimTimer = 0.22f;
-            if (audio != null) audio.tone(character.heroClass() == DesktopCharacterSystems.HERO_MAGE ? 680f : 245f, 65, 0.24f);
+            if (audio != null) audio.play(character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR
+                    ? DesktopAudio.SWING : DesktopAudio.SHOOT);
             DesktopLootSystem.Stats attackStats = currentStats();
             if (character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR) {
                 float baseDamage = playerBaseDamage(attackStats);
@@ -431,12 +447,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             DesktopLootSystem.Stats healStats = currentStats();
             float heal = maxHp * 0.45f;
             hp = Math.min(maxHp, hp + heal);
+            if (audio != null) audio.play(DesktopAudio.POTION);
             healCooldown = 10f * Math.max(0.4f, 1f - healStats.cooldownReduction / 100f);
             banner = "ВОССТАНОВЛЕНИЕ: +" + (int) heal;
             waveBanner = 1.2f;
         }
         if (potion && potions > 0 && hp < maxHp) {
             potions--;
+            if (audio != null) audio.play(DesktopAudio.POTION);
             hp = Math.min(maxHp, hp + maxHp * 0.38f);
         }
 
@@ -445,6 +463,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         updateShots(dt);
         updateLoot(dt);
         if (hp <= 0f) {
+            if (audio != null) audio.play(DesktopAudio.DEATH);
             hp = 0f;
             state = 2;
             saves.putInt("desktop-best-floor", Math.max(floor, saves.getInt("desktop-best-floor", 1)));
@@ -454,12 +473,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) { alive = true; break; }
         if (!alive) {
             floor++;
+            if (audio != null) audio.play(DesktopAudio.STAIRS);
             gold += progression.onFloorReached(floor, level);
             gold += progression.takePendingAchievementGold();
             generateMap();
             spawnWave();
             playerX = MAP_W * TILE * 0.5f;
             playerY = MAP_H * TILE * 0.5f;
+            markSeen();
             hp = Math.min(maxHp, hp + maxHp * 0.18f);
             banner = progression.biomeName(floor) + " — ЭТАЖ " + floor;
             saveCampaign();
@@ -470,7 +491,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void useClassSkillOne() {
         DesktopLootSystem.Stats stats = currentStats();
         resource -= 30f;
-        if (audio != null) audio.tone(390f, 135, 0.36f);
+        if (audio != null) audio.play(character.heroClass() == DesktopCharacterSystems.HERO_RANGER
+                ? DesktopAudio.SHOOT : DesktopAudio.CLEAVE);
         skillCooldown = 3f * Math.max(0.4f, 1f - stats.cooldownReduction / 100f);
         if (character.heroClass() == DesktopCharacterSystems.HERO_RANGER) {
             float[] aim = DesktopCombatTargeting.nearestEnemyDirection(playerX, playerY, 560f,
@@ -507,6 +529,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void activateClassDash() {
+        if (audio != null) audio.play(DesktopAudio.DASH);
         DesktopLootSystem.Stats stats = currentStats();
         float[] aim = aimDirection();
         dashDx = aim[0]; dashDy = aim[1];
@@ -725,12 +748,17 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private void updateLoot(float dt) {
         DesktopLootSystem.Stats pickupStats = currentStats();
-        gold += loot.update(dt, playerX, playerY, 1f + pickupStats.goldFind / 100f);
+        int pickedGold = loot.update(dt, playerX, playerY, 1f + pickupStats.goldFind / 100f);
+        gold += pickedGold;
         gold += loot.takePendingGold();
+        if (pickedGold > 0 && audio != null) audio.play(DesktopAudio.COIN);
         int healing = loot.takeHealingCount();
         if (healing > 0) hp = Math.min(maxHp, hp + maxHp * .20f * healing);
         String message = loot.takeMessage();
-        if (!message.isEmpty()) { banner = message; waveBanner = 1.8f; }
+        if (!message.isEmpty()) {
+            banner = message; waveBanner = 1.8f;
+            if (audio != null) audio.play(DesktopAudio.ITEM);
+        }
     }
 
     private boolean down(int a, int b) { return input.isKeyDown(a) || input.isKeyDown(b); }
@@ -962,6 +990,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         float criticalMultiplier = random.nextFloat() < Math.max(0f, Math.min(0.75f, (5f + combatStats.crit) / 100f)) ? 2f : 1f;
         float dealt = GameCombat.outgoingDamage(damage, 1f, 0.9f + random.nextFloat() * 0.2f, criticalMultiplier);
         enemy.hp -= dealt;
+        if (audio != null) audio.play(DesktopAudio.HIT);
         floatingTexts.add(enemy.x, enemy.y - enemy.r - 8f, String.valueOf(Math.round(dealt)),
                 criticalMultiplier > 1f ? 0xFFFFD36A : 0xFFF3E7D2,
                 criticalMultiplier > 1f ? 19f : 15f);
@@ -972,6 +1001,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             resource = Math.min(maxResource, resource + 7f * (1f + combatStats.resourceGain / 100f));
         }
         if (enemy.hp <= 0f) {
+            if (audio != null && enemy.type == EnemyBrain.BOSS) audio.play(DesktopAudio.BOSS);
             enemy.dead = true;
             particles.burst(enemy.x, enemy.y, 0xFFD4C8AD, 16, 205f, 4f, random);
             if (enemy.type == EnemyBrain.BOSS || enemy.elite)
@@ -992,6 +1022,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             xp += enemy.xp * (1f + currentStats().xpGain / 100f);
             while (xp >= nextXp) {
                 xp -= nextXp; level++; nextXp = nextExperienceThreshold(nextXp);
+                if (audio != null) audio.play(DesktopAudio.LEVEL);
                 recalculateGearStats(); hp = maxHp;
                 progression.onLevelReached(level);
                 gold += progression.takePendingAchievementGold();
@@ -1013,7 +1044,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void hurtPlayer(float damage) {
         if (invulnerable > 0f || state != 1) return;
         float received = GameCombat.damageAfterArmor(damage, 12f + level * 1.5f + currentStats().armor);
-        if (audio != null) audio.tone(105f, 110, 0.38f);
+        if (audio != null) audio.play(DesktopAudio.HURT);
         hp -= received;
         floatingTexts.add(playerX, playerY - 38f, "-" + Math.round(received), 0xFFFF6262, 17f);
         invulnerable = 0.55f;
@@ -1153,17 +1184,26 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             m.setColor(new Color(178, 153, 111, 190));
             m.drawRoundRect(x0 - 8, y0 - 8, mapSize + 16, mapSize + 34, 12, 12);
             for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) {
-                byte type = map[y * MAP_W + x];
+                int tileIndex = y * MAP_W + x;
+                if (!inTown && !seen[tileIndex]) continue;
+                byte type = map[tileIndex];
                 if (type == WALL) m.setColor(inTown ? new Color(65, 75, 82) : new Color(52, 48, 61));
                 else if (type == ROCK) m.setColor(new Color(110, 91, 73));
                 else m.setColor(inTown ? new Color(116, 105, 83) : new Color(105, 100, 91));
                 m.fillRect(x0 + x * tile, y0 + y * tile, tile, tile);
             }
             if (!inTown) {
-                m.setColor(new Color(95, 190, 255));
-                m.fillOval(x0 + Math.round(DUNGEON_PORTAL_X / TILE * tile) - 3,
-                        y0 + Math.round(DUNGEON_PORTAL_Y / TILE * tile) - 3, 7, 7);
+                int portalTileX = Math.max(0, Math.min(MAP_W - 1, (int) (DUNGEON_PORTAL_X / TILE)));
+                int portalTileY = Math.max(0, Math.min(MAP_H - 1, (int) (DUNGEON_PORTAL_Y / TILE)));
+                if (seen[portalTileY * MAP_W + portalTileX]) {
+                    m.setColor(new Color(95, 190, 255));
+                    m.fillOval(x0 + Math.round(DUNGEON_PORTAL_X / TILE * tile) - 3,
+                            y0 + Math.round(DUNGEON_PORTAL_Y / TILE * tile) - 3, 7, 7);
+                }
                 for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) {
+                    int enemyTileX = Math.max(0, Math.min(MAP_W - 1, (int) (enemy.x / TILE)));
+                    int enemyTileY = Math.max(0, Math.min(MAP_H - 1, (int) (enemy.y / TILE)));
+                    if (!seen[enemyTileY * MAP_W + enemyTileX]) continue;
                     m.setColor(new Color(224, 75, 65));
                     m.fillOval(x0 + Math.round(enemy.x / TILE * tile) - 1,
                             y0 + Math.round(enemy.y / TILE * tile) - 1, 3, 3);
@@ -1192,7 +1232,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.drawString("Этаж " + floor + "   Уровень " + level + "   Опыт " + xp + "/" + nextXp, 28, 84);
         g.drawString("Убийства: " + kills + "   Зелья: " + potions + "   Золото: " + gold, 28, 116);
         g.drawString("Ресурс: " + (int) resource + "/" + (int) maxResource, 28, 188);
-        g.drawString("Зажми ПКМ и веди мышь — движение | WASD — вручную | ЛКМ — атака", 28, 212);
+        g.drawString("Зажми ПКМ и веди мышь — движение | WASD — вручную | ЛКМ — атака | F10 — звук", 28, 212);
         if (inTown) {
             g.drawString("EMBERFALL — WASD движение | F — поговорить / открыть портал", 28, 140);
             g.drawString("H — класс | S — специализация | T — таланты | I — инвентарь | C — достижения", 28, 164);
@@ -1412,6 +1452,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     /** Builds Emberfall as a safe hub with four service NPCs and a dungeon portal. */
     private void generateTown() {
         DesktopTownSystem.generate(map, MAP_W, MAP_H);
+        java.util.Arrays.fill(seen, true);
         inTown = true;
         movePath.clear(); movePathIndex = 0;
         townNpcPanel = -1;
@@ -1442,9 +1483,22 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         inTown = false; characterPanel = 0; townNpcPanel = -1;
         movePath.clear(); movePathIndex = 0;
         playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
-        generateMap(); spawnWave();
+        generateMap(); markSeen(); spawnWave();
         banner = "ПОДЗЕМЕЛЬЕ — ЭТАЖ " + floor; waveBanner = 2.2f;
         saveCampaign();
+    }
+
+    static void revealMap(boolean[] explored, int width, int height, int centerX, int centerY) {
+        if (explored == null || width <= 0 || height <= 0 || explored.length < width * height) return;
+        for (int y = centerY - 6; y <= centerY + 6; y++) for (int x = centerX - 6; x <= centerX + 6; x++) {
+            if (x < 0 || y < 0 || x >= width || y >= height) continue;
+            int dx = x - centerX, dy = y - centerY;
+            if (dx * dx + dy * dy <= 38) explored[y * width + x] = true;
+        }
+    }
+
+    private void markSeen() {
+        revealMap(seen, MAP_W, MAP_H, (int) (playerX / TILE), (int) (playerY / TILE));
     }
 
     private void updateTown(boolean interact) {
