@@ -486,9 +486,45 @@ final class Renderer {
         int biome = g.biomeId();
         int color = biome == 1 ? 0x997FCB78 : (biome == 2 ? 0x99D8F2FF
                 : (biome == 3 ? 0x99FF9860 : 0x998F7AC0));
+
+        // Broad, slow-moving haze layers mirror the desktop atmosphere without
+        // allocating bitmaps or touching the world/collision layers.
+        int hazeRgb = biome == 1 ? 0x005CAA5F : biome == 2 ? 0x0070B7E0
+                : biome == 3 ? 0x00CD6741 : 0x0084709D;
+        for (int i = 0; i < 4; i++) {
+            float radius = Math.max(90f * d, W * (0.20f + (i % 2) * 0.06f));
+            float x = (float) ((i * 0.29f + time * (biome == 2 ? 0.012f : 0.018f)) % 1.25f) * W;
+            float y = H * (0.48f + (i % 3) * 0.17f)
+                    + (float) Math.sin(time * 0.22f + i * 2.1f) * 16f * d;
+            int centerAlpha = biome == 2 ? 22 : 17;
+            fill.setShader(new RadialGradient(x, y, radius,
+                    new int[]{(centerAlpha << 24) | hazeRgb, (8 << 24) | hazeRgb, hazeRgb},
+                    new float[]{0f, 0.62f, 1f}, Shader.TileMode.CLAMP));
+            c.drawOval(x - radius, y - radius * 0.42f, x + radius, y + radius * 0.42f, fill);
+        }
+        fill.setShader(null);
+
+        // Snow and ash drift at a different speed; forest and catacomb motes
+        // remain soft points of light.
+        if (biome == 2 || biome == 3) {
+            for (int i = 0; i < 18; i++) {
+                int h = hash(i * 97 + biome * 13, i * 31 + 5);
+                float seed = (h % 10000) / 10000f;
+                float x = (seed * W + time * (biome == 2 ? 34f : 17f) * d) % Math.max(1, W);
+                float y = (i * 47f + time * (biome == 2 ? 52f : 18f) * d) % Math.max(1, H);
+                stroke.setColor(biome == 2 ? 0xA6D8F2FF : 0x88FF9860);
+                if (biome == 2) {
+                    stroke.setStrokeWidth(1.2f * d);
+                    c.drawLine(x, y, x - 2f * d, y + (9f + i % 5) * d, stroke);
+                } else {
+                    fill.setColor(0x66FF9860);
+                    c.drawCircle(x, y, (1f + (i % 2) * 0.5f) * d, fill);
+                }
+            }
+        }
         for (int i = 0; i < 34; i++) {
             int h = hash(i * 37 + biome * 101, i * 19 + 7);
-            float x = (h % Math.max(1, W));
+            float x = h % Math.max(1, W);
             float speed = 8f + (h % 17);
             float y = (hash(i + 91, biome + 13) % Math.max(1, H)
                     + time * speed * (biome == 2 ? 0.55f : 1f)) % Math.max(1, H);
