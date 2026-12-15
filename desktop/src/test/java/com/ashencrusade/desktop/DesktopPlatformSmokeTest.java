@@ -28,6 +28,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesHeldMouseTargetDoesNotFollowCamera();
         verifiesWindowUsesTheGameInput();
         verifiesPersistentPreferences();
+        verifiesPortableSaveCodec();
         verifiesDesktopCampaignProgression();
         verifiesSharedBiomeFloorProgression();
         verifiesAndroidParityPortalFloorSelection();
@@ -1355,4 +1356,34 @@ public final class DesktopPlatformSmokeTest {
     private static void require(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
     }
+
+    private static void verifiesPortableSaveCodec() {
+        java.util.Map<String, String> original = new java.util.LinkedHashMap<String, String>();
+        original.put("hero", "2");
+        original.put("floor", "17");
+        original.put("item.0", "weapon|legendary|name with spaces");
+        original.put("quest", "лес\nи лёд");
+        String encoded = com.ashencrusade.core.PortableSaveCodec.encode(original);
+        java.util.Map<String, String> decoded = com.ashencrusade.core.PortableSaveCodec.decode(encoded);
+        require(original.equals(decoded), "Portable save values did not round-trip");
+        require(encoded.equals(com.ashencrusade.core.PortableSaveCodec.encode(decoded)),
+                "Portable save encoding is not deterministic");
+
+        boolean checksumRejected = false;
+        try {
+            com.ashencrusade.core.PortableSaveCodec.decode(encoded.replace("17", "18"));
+        } catch (IllegalArgumentException expected) {
+            checksumRejected = true;
+        }
+        require(checksumRejected, "Portable save accepted data with a broken checksum");
+
+        boolean unsupportedRejected = false;
+        try {
+            com.ashencrusade.core.PortableSaveCodec.decode("ASHEN-CRUSADE-SAVE\\t99\\nCRC32\\t00000000");
+        } catch (IllegalArgumentException expected) {
+            unsupportedRejected = true;
+        }
+        require(unsupportedRejected, "Portable save accepted an unsupported version");
+    }
+
 }
