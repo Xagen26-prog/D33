@@ -48,6 +48,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedTileCollision();
         verifiesAndroidStyleActorRendering();
         verifiesWindowsVfxAndLighting();
+        verifiesDesktopCombatParticles();
         verifiesDesktopGameLaunchAndRender();
         System.out.println("Desktop platform smoke checks passed.");
     }
@@ -666,6 +667,24 @@ public final class DesktopPlatformSmokeTest {
         } finally {
             graphics.dispose();
         }
+    }
+
+    private static void verifiesDesktopCombatParticles() {
+        DesktopParticleSystem particles = new DesktopParticleSystem();
+        java.util.Random random = new java.util.Random(7L);
+        particles.burst(80f, 60f, 0xFFFFAA44, 24, 150f, 4f, random);
+        require(particles.size() == 24, "Combat particle burst did not create its particles");
+        BufferedImage image = new BufferedImage(160, 120, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = image.createGraphics();
+        particles.draw(graphics, 0f, 0f);
+        graphics.dispose();
+        int painted = 0;
+        for (int y = 0; y < image.getHeight(); y++)
+            for (int x = 0; x < image.getWidth(); x++)
+                if ((image.getRGB(x, y) >>> 24) != 0) painted++;
+        require(painted > 24, "Combat particles were not visibly rendered");
+        particles.update(1f);
+        require(particles.size() == 0, "Expired combat particles were not removed");
     }
 
     private static void require(boolean condition, String message) {
