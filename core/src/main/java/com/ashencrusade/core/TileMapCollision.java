@@ -10,11 +10,7 @@ public final class TileMapCollision {
     public static boolean isSolidAt(byte[] tiles, int width, int height,
                                     float tileSize, float x, float y) {
         validate(tiles, width, height, tileSize);
-        int tileX = (int) Math.floor(x / tileSize);
-        int tileY = (int) Math.floor(y / tileSize);
-        if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) return true;
-        byte tile = tiles[tileY * width + tileX];
-        return tile == 0 || tile == 3;
+        return isSolidAtValidated(tiles, width, height, tileSize, x, y);
     }
 
     /**
@@ -33,11 +29,20 @@ public final class TileMapCollision {
         int samples = (int) (length / sampleSpacing);
         for (int i = 1; i < samples; i++) {
             float t = i / (float) samples;
-            if (isSolidAt(tiles, width, height, tileSize, x1 + dx * t, y1 + dy * t)) {
+            if (isSolidAtValidated(tiles, width, height, tileSize, x1 + dx * t, y1 + dy * t)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean isSolidAtValidated(byte[] tiles, int width, int height,
+                                               float tileSize, float x, float y) {
+        int tileX = (int) Math.floor(x / tileSize);
+        int tileY = (int) Math.floor(y / tileSize);
+        if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) return true;
+        byte tile = tiles[tileY * width + tileX];
+        return tile == 0 || tile == 3;
     }
 
     private static void validate(byte[] tiles, int width, int height, float tileSize) {
