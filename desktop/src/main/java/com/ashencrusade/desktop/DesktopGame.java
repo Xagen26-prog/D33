@@ -250,6 +250,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private int inputWidth() { return width; }
     private int inputHeight() { return height; }
 
+    static float initialCampaignResource() { return 0f; }
+
     private void startGame(boolean resume, int selectedHero) {
         if (resume) {
             floor = Math.max(1, saves.getInt("desktop-campaign-floor", 1));
@@ -269,7 +271,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             companion.load(saves);
         } else {
             floor = 1; level = 1; xp = 0; nextXp = INITIAL_XP_THRESHOLD; kills = 0; potions = 3; gold = 0;
-            maxHp = 120; hp = maxHp; resource = maxResource;
+            maxHp = 120; hp = maxHp; resource = initialCampaignResource();
             progression.reset();
             character.reset();
             character.chooseHero(Math.max(0, Math.min(DesktopCharacterSystems.HERO_COUNT - 1, selectedHero)));
