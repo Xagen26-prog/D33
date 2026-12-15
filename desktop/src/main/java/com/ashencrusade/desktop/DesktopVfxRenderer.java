@@ -61,7 +61,7 @@ final class DesktopVfxRenderer {
                 glow(g, nx, ny - 30, 48, new Color(255, 183, 92, 48), new Color(255, 183, 92, 0));
             }
         } else {
-            drawDungeonTorches(g, cx, cy, time);
+            drawDungeonTorches(g, cx, cy, time, floor);
             // Subtle drifting ember haze gives the dungeon a living atmosphere.
             for (int i = 0; i < 7; i++) {
                 float wx = (float)(7 + i * 5 + Math.sin(time * .17 + i * 2.1) * 1.8) * 48f;
@@ -73,27 +73,33 @@ final class DesktopVfxRenderer {
         }
     }
 
-    private static void drawDungeonTorches(Graphics2D g, float cx, float cy, float time) {
+    private static void drawDungeonTorches(Graphics2D g, float cx, float cy, float time, int floor) {
+        int biome = floor <= 5 ? 0 : floor <= 10 ? 1 : floor <= 15 ? 2 : 3;
+        Color flame = biome == 1 ? new Color(108, 210, 103) : biome == 2
+                ? new Color(112, 205, 255) : biome == 3 ? new Color(255, 104, 45) : new Color(255, 125, 45);
+        Color core = biome == 1 ? new Color(207, 255, 164) : biome == 2
+                ? new Color(218, 249, 255) : biome == 3 ? new Color(255, 194, 110) : new Color(255, 218, 125);
         for (int i = 0; i < DUNGEON_TORCHES.length; i++) {
             float x = DUNGEON_TORCHES[i][0] - cx, y = DUNGEON_TORCHES[i][1] - cy;
             if (x < -90 || x > 820 || y < -90 || y > 660) continue;
             float flicker = 1f + .15f * (float)Math.sin(time * 16f + i * 1.7f)
                     + .07f * (float)Math.sin(time * 27f + i * 2.4f);
             glow(g, x, y - 10, 64f * flicker,
-                    new Color(255, 125, 45, 130), new Color(255, 80, 20, 0));
+                    new Color(flame.getRed(), flame.getGreen(), flame.getBlue(), 130),
+                    new Color(flame.getRed(), flame.getGreen(), flame.getBlue(), 0));
             g.setColor(new Color(37, 31, 31));
             g.fillRoundRect(Math.round(x - 7), Math.round(y - 3), 14, 25, 4, 4);
             g.setColor(new Color(105, 71, 48));
             g.fillRoundRect(Math.round(x - 4), Math.round(y - 8), 8, 14, 3, 3);
-            g.setColor(new Color(255, 100, 28, 225));
+            g.setColor(new Color(flame.getRed(), flame.getGreen(), flame.getBlue(), 225));
             g.fill(new Ellipse2D.Float(x - 6, y - 21 - flicker * 2, 12, 22 * flicker));
-            g.setColor(new Color(255, 218, 125, 245));
+            g.setColor(new Color(core.getRed(), core.getGreen(), core.getBlue(), 245));
             g.fill(new Ellipse2D.Float(x - 2.6f, y - 17 - flicker, 5.2f, 14 * flicker));
             for (int k = 0; k < 3; k++) {
                 float phase = time * (1.7f + k * .25f) + i * 2.2f + k;
                 float sx = x + (float)Math.sin(phase * 2.1f) * (4 + k * 2);
                 float sy = y - 23 - (phase * 13f % 25f);
-                g.setColor(new Color(255, 180 + k * 20, 80, 120 + k * 35));
+                g.setColor(new Color(core.getRed(), core.getGreen(), core.getBlue(), 120 + k * 35));
                 g.fill(new Ellipse2D.Float(sx, sy, 2.5f, 2.5f));
             }
         }
@@ -282,11 +288,24 @@ final class DesktopVfxRenderer {
             float y = (seedY * h - time * speed * .42f) % Math.max(1, h);
             if (y < 0) y += h;
             float alpha = .12f + .18f * (float)Math.sin(time * 1.8f + i * 1.7f);
-            Color c = town ? new Color(255, 222, 150, Math.max(0, Math.min(255, (int)(alpha * 255))))
-                    : new Color(255, 133, 73, Math.max(0, Math.min(255, (int)(alpha * 255))));
+            int biome = floor <= 5 ? 0 : floor <= 10 ? 1 : floor <= 15 ? 2 : 3;
+            int a = Math.max(0, Math.min(255, (int)(alpha * 255)));
+            Color c;
+            if (town) c = new Color(255, 222, 150, a);
+            else if (biome == 1) c = new Color(139, 231, 125, a);
+            else if (biome == 2) c = new Color(190, 231, 255, a);
+            else if (biome == 3) c = new Color(255, 126, 67, a);
+            else c = new Color(255, 169, 104, a);
             g.setColor(c);
-            float r = 1f + (i % 3) * .55f;
-            g.fill(new Ellipse2D.Float(x, y, r * 2, r * 2));
+            float r = biome == 2 && !town ? 1.6f + (i % 3) * .65f : 1f + (i % 3) * .55f;
+            if (!town && biome == 2) {
+                g.drawLine(Math.round(x), Math.round(y), Math.round(x - 1), Math.round(y + 4 + i % 4));
+            } else {
+                g.fill(new Ellipse2D.Float(x, y, r * 2, r * 2));
+            }
+            if (!town && biome == 1 && i % 7 == 0) {
+                glow(g, x, y, 13f, new Color(115, 230, 115, a), new Color(115, 230, 115, 0));
+            }
         }
     }
 
