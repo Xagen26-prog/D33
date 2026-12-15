@@ -16,3 +16,15 @@ tasks.withType(JavaCompile).configureEach {
 jar {
     archiveBaseName = 'ashen-crusade-desktop-platform'
 }
+
+tasks.register('platformSmokeTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs dependency-free checks for desktop input and save adapters.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ashencrusade.desktop.DesktopPlatformSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn platformSmokeTest
+}
