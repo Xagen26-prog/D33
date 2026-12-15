@@ -30,6 +30,8 @@ public final class DesktopPlatformSmokeTest {
         verifiesDesktopCampaignProgression();
         verifiesAndroidParityPortalFloorSelection();
         verifiesAndroidParityStairGating();
+        verifiesAndroidDeathPenalty();
+        verifiesAndroidHudButtons();
         verifiesAndroidRoomEnemyDistribution();
         verifiesAndroidRoomLootDrops();
         verifiesAndroidCompanionPlacement();
@@ -193,6 +195,20 @@ public final class DesktopPlatformSmokeTest {
         companion.place(500f, 600f);
         require(Math.abs(companion.x()-470f)<0.001f && Math.abs(companion.y()-600f)<0.001f,
                 "Companion must be repositioned near the player on each generated floor");
+    }
+
+    private static void verifiesAndroidDeathPenalty() {
+        require(DesktopGame.goldAfterDeath(100)==90,"Death must remove exactly ten percent of gold");
+        require(DesktopGame.goldAfterDeath(9)==8,"Death penalty must use integer truncation like Android");
+        require(DesktopGame.goldAfterDeath(-5)==0,"Death penalty must never produce negative gold");
+    }
+
+    private static void verifiesAndroidHudButtons() {
+        int left=DesktopGame.hudButtonLeft(1280);
+        require(DesktopGame.hudButtonIndex(1280,left+20,24)==0,"Inventory HUD button hit test failed");
+        require(DesktopGame.hudButtonIndex(1280,left+64+20,24)==1,"Talent HUD button hit test failed");
+        require(DesktopGame.hudButtonIndex(1280,left+4*64+20,24)==4,"Town portal HUD button hit test failed");
+        require(DesktopGame.hudButtonIndex(1280,left+20,60)==-1,"HUD buttons must ignore clicks outside their row");
     }
 
     private static void verifiesAndroidParityMapExploration() {

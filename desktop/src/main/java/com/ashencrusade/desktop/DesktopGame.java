@@ -16,6 +16,7 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Arc2D;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -57,7 +58,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private int width = 1280, height = 720;
     private int state; // 0 title, 1 playing, 2 game over, 3 paused
     private int floor = 1, level = 1, kills, potions = 3, gold;
-    private float xp, nextXp = INITIAL_XP_THRESHOLD;
+    private float xp, nextXp = INITIAL_XP_THRESHOLD, deathTimer;
     static final float INITIAL_XP_THRESHOLD = 60f;
     private final DesktopProgression progression = new DesktopProgression();
     private final DesktopCharacterSystems character = new DesktopCharacterSystems();
@@ -110,6 +111,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (audio != null) audio.setTown(inTown);
         particles.update(dt);
         floatingTexts.update(dt);
+        if (state == 2) deathTimer += dt;
         width = Math.max(1, inputWidth());
         height = Math.max(1, inputHeight());
 
@@ -130,22 +132,22 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean heroKey = input.isKeyDown(java.awt.event.KeyEvent.VK_H);
         boolean muteKey = input.isKeyDown(java.awt.event.KeyEvent.VK_F10);
         boolean townPortalKey = input.isKeyDown(java.awt.event.KeyEvent.VK_G);
-        if (muteKey && !previousMute && audio != null) {
-            audio.setMuted(!audio.isMuted());
-            saves.putBoolean("desktop-audio-muted", audio.isMuted()); saves.flush();
-            if (!audio.isMuted()) audio.play(DesktopAudio.CLICK);
-        }
+        if (muteKey && !previousMute) toggleAudio();
         previousMute = muteKey;
         boolean portalLeft = input.isKeyDown(java.awt.event.KeyEvent.VK_LEFT) || input.isKeyDown(java.awt.event.KeyEvent.VK_A);
         boolean portalRight = input.isKeyDown(java.awt.event.KeyEvent.VK_RIGHT) || input.isKeyDown(java.awt.event.KeyEvent.VK_D);
 
+        boolean hudAction = state == 1 && characterPanel == 0 && mouse && !previousMouse
+                && handleHudClick(input.mouseX(), input.mouseY());
         if (state == 0) {
             if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
         } else if (state == 2) {
-            if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
+            if (deathTimer >= 1.2f && ((enter && !previousEnter) || (mouse && !previousMouse))) returnToTownAfterDeath();
         } else if (escape && !previousEscape) {
             if (characterPanel != 0) { characterPanel = 0; townNpcPanel = -1; }
             else state = state == 1 ? 3 : (state == 3 ? 1 : state);
+        } else if (state == 3) {
+            if (mouse && !previousMouse) handlePauseClick(input.mouseX(), input.mouseY());
         } else if (state == 1) {
             if (inventoryKey && !previousInventory) {
                 if (characterPanel == 1) { characterPanel = 0; townNpcPanel = -1; selectedBagSlot = -1; }
@@ -167,7 +169,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     lastMoveMouseX = Integer.MIN_VALUE; lastMoveMouseY = Integer.MIN_VALUE;
                     movePath.clear(); movePathIndex = 0;
                 }
-                updatePlaying(dt, mouse, q && !previousQ, e && !previousE,
+                updatePlaying(dt, mouse && !hudAction, q && !previousQ, e && !previousE,
                     rSkill && !previousRSkill, p && !previousP, interact && !previousInteract,
                     townPortalKey && !previousTownPortal);
             } else if (characterPanel == 4) {
@@ -526,7 +528,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         updateLoot(dt);
         if (hp <= 0f) {
             if (audio != null) audio.play(DesktopAudio.DEATH);
-            hp = 0f;
+            hp = 0f; deathTimer = 0f;
             state = 2;
             saves.putInt("desktop-best-floor", Math.max(floor, saves.getInt("desktop-best-floor", 1)));
             saveCampaign();
@@ -1123,18 +1125,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setColor(new Color(10, 12, 17)); g.fillRect(0, 0, width, height);
         if (state == 0) { drawTitle(g, "ASHEN CRUSADE", "Нажми ENTER или кликни, чтобы начать"); return; }
-        if (state == 2) { drawTitle(g, "ПУТЬ ОКОНЧЕН", "Этаж: " + floor + "   Убийств: " + kills + "   Нажми ENTER"); return; }
+        if (state == 2) { drawDeathScreen(g); return; }
         drawWorld(g);
         DesktopHitFeedback.drawHurtFlash(g, width, height, hurtFlash);
         drawHud(g);
         if (characterPanel == 3) drawCompanionPanel(g);
         else if (characterPanel == 4) drawStoryPanel(g);
         else if (characterPanel != 0) drawCharacterPanel(g);
-        if (state == 3) {
-            g.setColor(new Color(0, 0, 0, 170)); g.fillRect(0, 0, width, height);
-            centered(g, "ПАУЗА", height / 2, 34, Color.WHITE);
-            centered(g, "Нажми ESC для продолжения", height / 2 + 42, 16, Color.LIGHT_GRAY);
-        }
+        if (state == 3) drawPauseMenu(g);
     }
 
     private void drawTitle(Graphics2D g, String title, String subtitle) {
@@ -1326,6 +1324,107 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         } finally { m.dispose(); }
     }
 
+    static int goldAfterDeath(int gold) { return Math.max(0, (int) (Math.max(0,gold) * 0.9f)); }
+
+    static int hudButtonLeft(int width) { return (width - (5 * 58 + 4 * 6)) / 2; }
+    static int hudButtonIndex(int width,float mx,float my) {
+        int left=hudButtonLeft(width);
+        if(my<16 || my>48) return -1;
+        for(int i=0;i<5;i++) if(mx>=left+i*64 && mx<=left+i*64+58) return i;
+        return -1;
+    }
+
+    private void toggleAudio() {
+        if(audio!=null) {
+            audio.setMuted(!audio.isMuted());
+            saves.putBoolean("desktop-audio-muted",audio.isMuted());saves.flush();
+            if(!audio.isMuted())audio.play(DesktopAudio.CLICK);
+        } else {
+            boolean muted=saves.getBoolean("desktop-audio-muted",false);
+            saves.putBoolean("desktop-audio-muted",!muted);saves.flush();
+        }
+    }
+
+    private void startTownPortal() {
+        if(inTown){banner="ТЫ УЖЕ В ГОРОДЕ";waveBanner=1.2f;return;}
+        if(townChannel<=0f){townChannel=townPortalChannelSeconds();banner="ОТКРЫВАЕТСЯ ПОРТАЛ В ГОРОД";waveBanner=1.5f;
+            if(audio!=null)audio.play(DesktopAudio.POTION);}
+    }
+
+    private boolean handleHudClick(float mx,float my) {
+        int index=hudButtonIndex(width,mx,my);
+        if(index<0)return false;
+        switch(index){
+            case 0: characterPanel=1;townNpcPanel=-1;selectedBagSlot=-1;break;
+            case 1: characterPanel=2;break;
+            case 2: characterPanel=7;break;
+            case 3: toggleAudio();break;
+            case 4: startTownPortal();break;
+            default:return false;
+        }
+        return true;
+    }
+
+    private void handlePauseClick(float mx,float my) {
+        int left=width/2-126, top=height/2-10;
+        if(hitRect(mx,my,left,top,252,34)){state=1;return;}
+        if(hitRect(mx,my,left,top+44,252,34)){toggleAudio();return;}
+        if(hitRect(mx,my,left,top+88,252,34)){
+            if(!inTown){generateTown();state=1;banner="ВОЗВРАЩЕНИЕ В EMBERFALL";saveCampaign();}
+            else state=1;
+            return;
+        }
+        if(hitRect(mx,my,left,top+132,252,34)){state=0;characterPanel=0;}
+    }
+
+    private void returnToTownAfterDeath() {
+        gold=goldAfterDeath(gold);
+        hp=maxHp;resource=0f;townChannel=0f;
+        generateTown();state=1;characterPanel=0;deathTimer=0f;
+        banner="ВОЗВРАЩЕНИЕ В ГОРОД — ПОТЕРЯНО 10% ЗОЛОТА";waveBanner=2.2f;
+        saveCampaign();
+    }
+
+    private void drawDeathScreen(Graphics2D g) {
+        g.setColor(new Color(22,8,12));g.fillRect(0,0,width,height);
+        g.setColor(new Color(115,28,30,95));g.fillOval(width/2-240,height/2-180,480,360);
+        centered(g,"ТЫ ПАЛ",height/2-82,42,new Color(210,75,68));
+        centered(g,"Этаж "+floor+"   Уровень "+level+"   Убийств "+kills+"   Золото "+gold,
+                height/2-34,16,new Color(225,220,215));
+        if(deathTimer>1.2f){
+            drawActionButton(g,"В ГОРОД  —  ПОТЕРЯ 10% ЗОЛОТА",width/2-170,height/2+24,340,42);
+            centered(g,"ENTER или клик — вернуться в Emberfall",height/2+92,14,Color.LIGHT_GRAY);
+        }
+    }
+
+    private void drawPauseMenu(Graphics2D g) {
+        g.setColor(new Color(0,0,0,185));g.fillRect(0,0,width,height);
+        centered(g,"ПАУЗА",height/2-56,34,Color.WHITE);
+        int left=width/2-126,top=height/2-10;
+        drawActionButton(g,"ПРОДОЛЖИТЬ",left,top,252,34);
+        drawActionButton(g,audio!=null&&audio.isMuted()?"ВКЛЮЧИТЬ ЗВУК":"ВЫКЛЮЧИТЬ ЗВУК",left,top+44,252,34);
+        drawActionButton(g,"ВЕРНУТЬСЯ В ГОРОД",left,top+88,252,34);
+        drawActionButton(g,"В ГЛАВНОЕ МЕНЮ",left,top+132,252,34);
+    }
+
+    private void drawHudButton(Graphics2D g,String label,int x,int y,int w,int h,boolean active) {
+        g.setColor(active?new Color(64,48,32,235):new Color(18,22,31,220));g.fillRoundRect(x,y,w,h,8,8);
+        g.setColor(active?new Color(235,190,115):new Color(120,130,148));g.drawRoundRect(x,y,w,h,8,8);
+        g.setFont(new Font("Dialog",Font.BOLD,11));g.setColor(Color.WHITE);
+        g.drawString(label,x+(w-g.getFontMetrics().stringWidth(label))/2,y+19);
+    }
+
+    private void drawOrb(Graphics2D g,int cx,int cy,int radius,float value,Color color,String label) {
+        int x=cx-radius,y=cy-radius,diameter=radius*2;
+        g.setColor(new Color(8,10,16,220));g.fillOval(x,y,diameter,diameter);
+        float ratio=Math.max(0f,Math.min(1f,value));
+        g.setColor(new Color(color.getRed(),color.getGreen(),color.getBlue(),210));
+        g.fill(new Arc2D.Float(x+3,y+3,diameter-6,diameter-6,90,-360f*ratio,Arc2D.PIE));
+        g.setStroke(new BasicStroke(2f));g.setColor(color);g.drawOval(x,y,diameter,diameter);
+        g.setFont(new Font("Dialog",Font.BOLD,11));g.setColor(Color.WHITE);
+        int tw=g.getFontMetrics().stringWidth(label);g.drawString(label,cx-tw/2,cy+4);
+    }
+
     private void drawHud(Graphics2D g) {
         g.setColor(new Color(12, 14, 20, 220)); g.fillRoundRect(16, 16, 300, 82, 12, 12);
         g.setColor(new Color(65, 24, 28)); g.fillRoundRect(28, 29, 270, 18, 8, 8);
@@ -1349,9 +1448,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             g.drawString("Q Навык 1 [" + (int) skillCooldown + "с]   E Навык 2 [" + (int) dashCooldown
                     + "с]   R Лечение [" + (int) healCooldown + "с]   P Зелье   G — портал в город   C — достижения", 28, height - 24);
             if (townChannel > 0f) {
-                int barW=190;g.setColor(new Color(15,20,30,210));g.fillRoundRect(width/2-barW/2,height-52,barW,14,7,7);
-                g.setColor(new Color(95,165,255));g.fillRoundRect(width/2-barW/2,height-52,(int)(barW*(1f-townChannel/townPortalChannelSeconds())),14,7,7);
-                centered(g,"ОТКРЫТИЕ ПОРТАЛА",height-58,12,new Color(175,210,255));
+                int barW=190;g.setColor(new Color(15,20,30,210));g.fillRoundRect(width/2-barW/2,height-132,barW,14,7,7);
+                g.setColor(new Color(95,165,255));g.fillRoundRect(width/2-barW/2,height-132,(int)(barW*(1f-townChannel/townPortalChannelSeconds())),14,7,7);
+                centered(g,"ОТКРЫТИЕ ПОРТАЛА",height-138,12,new Color(175,210,255));
             }
         }
         if (audio != null) {
@@ -1367,6 +1466,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (diagnostic.length() > 92) diagnostic = diagnostic.substring(0, 89) + "...";
             g.drawString(diagnostic, 28, height - 42);
         }
+        int buttonLeft=hudButtonLeft(width);
+        String[] hudLabels={"BAG","TAL","ACH","SND","TOWN"};
+        for(int i=0;i<hudLabels.length;i++) drawHudButton(g,hudLabels[i],buttonLeft+i*64,16,58,32,
+                i==0&&characterPanel==1 || i==1&&characterPanel==2 || i==2&&characterPanel==7);
+        drawOrb(g,width/2-72,height-72,29,hp/maxHp,new Color(235,82,82),"HP "+(int)hp);
+        drawOrb(g,width/2+72,height-72,29,resource/maxResource,new Color(85,150,240),"RS "+(int)resource);
+        g.setColor(new Color(12,14,22,220));g.fillRect(0,height-7,width,7);
+        g.setColor(new Color(145,95,215));g.fillRect(0,height-6,(int)(width*Math.max(0f,Math.min(1f,xp/(float)nextXp))),5);
         drawMiniMap(g);
         if (waveBanner > 0f) {
             g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(new Color(245, 200, 125));
