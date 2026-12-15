@@ -1,12 +1,14 @@
 package com.ashencrusade;
 
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -41,6 +43,10 @@ final class Renderer {
     final RectF rect2 = new RectF();
     final RectF rectI = new RectF();
 
+    Bitmap heroAtlas;
+    final Paint spritePaint = new Paint();
+    final Rect spriteSrc = new Rect();
+    final RectF spriteDst = new RectF();
     Bitmap darkBmp;
     Canvas darkCv;
     final float[] torch = new float[256];
@@ -53,6 +59,12 @@ final class Renderer {
     Renderer(GameView g, float d) {
         this.g = g;
         this.d = d;
+        spritePaint.setFilterBitmap(false);
+        try {
+            heroAtlas = BitmapFactory.decodeStream(g.getContext().getAssets().open("sprites/hero_knight.png"));
+        } catch (Exception ignored) {
+            heroAtlas = null;
+        }
         textP.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeCap(Paint.Cap.ROUND);
@@ -780,6 +792,23 @@ final class Renderer {
 
     void drawHero(Canvas c, float x, float y, int cl, float fx, float fy, float swing, float bob, boolean walking, boolean dash) {
         float ang = (float) Math.atan2(fy, fx);
+        if (cl == 0 && heroAtlas != null) {
+            shadow(c, x, y + 14, 24);
+            int direction = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0);
+            int frame = walking ? (((int) (time * 8f)) & 3) : 0;
+            spriteSrc.set(frame * 32, direction * 32, frame * 32 + 32, direction * 32 + 32);
+            spriteDst.set(x - 24, y - 40 + bob, x + 24, y + 8 + bob);
+            c.drawBitmap(heroAtlas, spriteSrc, spriteDst, spritePaint);
+            float weaponAngle = swing >= 0 ? ang + (-1.1f + 2.2f * swing) : ang + 0.55f;
+            float bx = x + (float) Math.cos(weaponAngle) * 17f;
+            float by = y - 6 + bob + (float) Math.sin(weaponAngle) * 17f;
+            float ex = x + (float) Math.cos(weaponAngle) * 47f;
+            float ey = y - 6 + bob + (float) Math.sin(weaponAngle) * 47f;
+            stroke.setColor(0xFF49301E); stroke.setStrokeWidth(5f); c.drawLine(bx, by, ex, ey, stroke);
+            stroke.setColor(0xFFD8B878); stroke.setStrokeWidth(2.5f); c.drawLine(bx, by, ex, ey, stroke);
+            if (dash) { fill.setColor(0x55B0C4FF); c.drawCircle(x - fx * 20, y - fy * 20, 16, fill); }
+            return;
+        }
         shadow(c, x, y + 14, 24);
         float step = walking ? (float) Math.sin(time * 14) : 0f;
         // legs and boots

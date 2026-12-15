@@ -9,6 +9,8 @@ import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 
 /**
  * Animated Java2D actor renderer matching the hand-drawn Android Renderer style.
@@ -16,7 +18,16 @@ import java.awt.geom.Rectangle2D;
  */
 final class DesktopActorRenderer {
     private static final Color OUTLINE = new Color(28, 22, 27);
+    private static final BufferedImage HERO_ATLAS = loadHeroAtlas();
     private DesktopActorRenderer() { }
+
+    private static BufferedImage loadHeroAtlas() {
+        try (java.io.InputStream in = DesktopActorRenderer.class.getResourceAsStream("/sprites/hero_knight.png")) {
+            return in == null ? null : ImageIO.read(in);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
 
     static void drawHero(Graphics2D g, float x, float y, int heroClass,
                          float fx, float fy, float time, boolean walking,
@@ -24,6 +35,19 @@ final class DesktopActorRenderer {
         float bob = (float)Math.sin(time * 14f) * (walking ? 2f : .6f);
         float step = walking ? (float)Math.sin(time * 14f) : 0f;
         float angle = (float)Math.atan2(fy, fx);
+        if (heroClass == 0 && HERO_ATLAS != null) {
+            shadow(g, x, y + 14, 24);
+            int direction = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0);
+            int frame = walking ? (((int)(time * 8f)) & 3) : 0;
+            g.drawImage(HERO_ATLAS, Math.round(x - 24), Math.round(y - 40 + bob),
+                    Math.round(x + 24), Math.round(y + 8 + bob),
+                    frame * 32, direction * 32, frame * 32 + 32, direction * 32 + 32, null);
+            drawWeapon(g, x, y - 6 + bob, heroClass, angle, attack, time);
+            if (hurt) { g.setColor(new Color(255,0,0,80)); g.fill(new Ellipse2D.Float(x-18,y-22+bob,36,36)); }
+            if (dashing) { g.setColor(new Color(176,196,255,90)); g.fill(new Ellipse2D.Float(x-23,y-20,32,32)); }
+            if (invulnerable) { g.setColor(new Color(112,184,255,170)); g.setStroke(new BasicStroke(2)); g.draw(new Ellipse2D.Float(x-25,y-29,50,50)); }
+            return;
+        }
         Color cloak = heroClass == 0 ? new Color(138,28,28) : heroClass == 1
                 ? new Color(42,58,138) : new Color(47,90,42);
         Color body = heroClass == 0 ? new Color(143,155,179) : heroClass == 1

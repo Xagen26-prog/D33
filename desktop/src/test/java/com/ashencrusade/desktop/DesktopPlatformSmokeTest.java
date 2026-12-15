@@ -15,6 +15,7 @@ import java.awt.Graphics2D;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import javax.imageio.ImageIO;
 import java.util.UUID;
 import java.util.prefs.Preferences;
 
@@ -64,6 +65,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedProjectileMotion();
         verifiesSharedTileCollision();
         verifiesAndroidStyleActorRendering();
+        verifiesHeroSpriteAtlas();
         verifiesWindowsVfxAndLighting();
         verifiesDungeonTorchesAnimate();
         verifiesBiomePalettesDiffer();
@@ -759,6 +761,19 @@ public final class DesktopPlatformSmokeTest {
                 "Beastbond companion or experience modifiers failed");
     }
 
+
+    private static void verifiesHeroSpriteAtlas() throws Exception {
+        try (java.io.InputStream in = DesktopActorRenderer.class.getResourceAsStream("/sprites/hero_knight.png")) {
+            if (in == null) throw new AssertionError("Shared hero sprite atlas is missing from desktop resources");
+            BufferedImage atlas = ImageIO.read(in);
+            if (atlas == null || atlas.getWidth() != 128 || atlas.getHeight() != 128) {
+                throw new AssertionError("Hero sprite atlas must be a 4x4 sheet of 32px frames");
+            }
+            if ((atlas.getRGB(0, 0) >>> 24) != 0) {
+                throw new AssertionError("Hero sprite atlas background must remain transparent");
+            }
+        }
+    }
 
     private static void verifiesAndroidStyleActorRendering() {
         BufferedImage frame = new BufferedImage(640, 480, BufferedImage.TYPE_INT_ARGB);
