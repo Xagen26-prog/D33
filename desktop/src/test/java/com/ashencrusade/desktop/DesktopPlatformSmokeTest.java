@@ -66,6 +66,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesDungeonTorchesAnimate();
         verifiesBiomePalettesDiffer();
         verifiesDistinctBiomeDungeonLayouts();
+        verifiesRandomizedDungeonSeeds();
         verifiesSharedGeneratorScalesForAndroid();
         verifiesDungeonArchitectureRelief();
         verifiesDungeonPortalIsVisible();
@@ -1068,6 +1069,30 @@ public final class DesktopPlatformSmokeTest {
             int differences = 0;
             for (int i = 0; i < maps[a].length; i++) if (maps[a][i] != maps[b][i]) differences++;
             require(differences > 80, "Biome layouts " + a + " and " + b + " are too similar");
+        }
+    }
+
+    private static void verifiesRandomizedDungeonSeeds() {
+        int width = 48, height = 48;
+        byte[] first = new byte[width * height], second = new byte[width * height];
+        long seedA = 123456789L, seedB = 987654321L;
+        BiomeMapGenerator.generate(first, width, height, 0, seedA);
+        BiomeMapGenerator.generate(second, width, height, 0, seedB);
+        int differences = 0;
+        for (int i = 0; i < first.length; i++) if (first[i] != second[i]) differences++;
+        require(differences > 100, "Different floor seeds must create visibly different dungeon maps");
+
+        byte[] repeat = new byte[width * height];
+        BiomeMapGenerator.generate(repeat, width, height, 0, seedA);
+        require(java.util.Arrays.equals(first, repeat),
+                "The same floor seed must reproduce an identical layout across platforms");
+
+        int[][] rooms = BiomeMapGenerator.rooms(width, height, 0, seedA);
+        require(rooms.length == 5, "Seeded dungeon must expose all five rooms");
+        for (int[] room : rooms) {
+            int cx = room[0] + room[2] / 2, cy = room[1] + room[3] / 2;
+            require(first[cy * width + cx] != 0,
+                    "Seeded room coordinates must match walkable areas in the generated map");
         }
     }
 
