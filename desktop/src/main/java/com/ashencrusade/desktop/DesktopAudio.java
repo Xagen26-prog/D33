@@ -14,6 +14,7 @@ public final class DesktopAudio implements AutoCloseable {
     public static final int SWING=0, HIT=1, HURT=2, COIN=3, ITEM=4, LEVEL=5, CLEAVE=6,
             DASH=7, POTION=8, BOSS=9, DEATH=10, STAIRS=11, CLICK=12, SHOOT=13, SOUND_COUNT=14;
     private volatile boolean running, muted, town;
+    private volatile int dungeonBiome;
     private volatile String status = "Звук ещё не запущен";
     private volatile int sampleRate = 22050;
     private SourceDataLine line;
@@ -76,18 +77,23 @@ public final class DesktopAudio implements AutoCloseable {
                 SourceDataLine output = line;
                 if (output == null || !output.isOpen()) break;
                 boolean safeHub = town;
+                int biome = dungeonBiome;
                 int rate = sampleRate;
+                float frequencyA = safeHub ? 73.4f : ambienceFrequency(biome, 0);
+                float frequencyB = safeHub ? 110.0f : ambienceFrequency(biome, 1);
+                float frequencyC = safeHub ? 146.8f : ambienceFrequency(biome, 2);
                 for (int i = 0; i < frames; i++) {
-                    phaseA += 2.0 * Math.PI * (safeHub ? 73.4 : 46.2) / rate;
-                    phaseB += 2.0 * Math.PI * (safeHub ? 110.0 : 61.7) / rate;
-                    phaseC += 2.0 * Math.PI * (safeHub ? 146.8 : 92.5) / rate;
+                    phaseA += 2.0 * Math.PI * frequencyA / rate;
+                    phaseB += 2.0 * Math.PI * frequencyB / rate;
+                    phaseC += 2.0 * Math.PI * frequencyC / rate;
                     float raw = noise.nextFloat() * 2f - 1f;
-                    filteredNoise += (raw - filteredNoise) * (safeHub ? 0.018f : 0.006f);
-                    double drone = Math.sin(phaseA) * 0.34 + Math.sin(phaseB) * 0.18
-                            + Math.sin(phaseC) * 0.08;
-                    double texture = filteredNoise * (safeHub ? 0.10 : 0.19);
-                    double pulse = safeHub ? 0.78 + 0.05 * Math.sin(phaseA * 0.25)
-                            : 0.72 + 0.12 * Math.sin(phaseA * 0.13);
+                    float noiseFilter = safeHub ? 0.018f : biome == 1 ? 0.012f : biome == 2 ? 0.0035f : 0.007f;
+                    filteredNoise += (raw - filteredNoise) * noiseFilter;
+                    double drone = Math.sin(phaseA) * 0.30 + Math.sin(phaseB) * 0.22
+                            + Math.sin(phaseC) * 0.12;
+                    double texture = filteredNoise * (safeHub ? 0.10 : biome == 1 ? 0.12 : 0.08);
+                    double pulse = safeHub ? 0.80 + 0.06 * Math.sin(phaseA * 0.25)
+                            : 0.76 + 0.10 * Math.sin(phaseA * (biome == 2 ? 0.08 : 0.13));
                     double effect = 0.0;
                     int toneLeft = toneSamplesRemaining;
                     if (toneLeft > 0) {
@@ -100,7 +106,7 @@ public final class DesktopAudio implements AutoCloseable {
                         effect = wave * toneVolume * envelope * 0.42;
                         toneSamplesRemaining = toneLeft - 1;
                     }
-                    double mixed = (drone + texture) * pulse * 0.34 + effect;
+                    double mixed = (drone + texture) * pulse * (safeHub ? 0.38 : 0.46) + effect;
                     short sample = (short) Math.max(Short.MIN_VALUE,
                             Math.min(Short.MAX_VALUE, (int) ((muted ? 0 : mixed) * 32767)));
                     pcm[i * 2] = (byte) (sample & 0xff);
@@ -119,6 +125,18 @@ public final class DesktopAudio implements AutoCloseable {
     }
 
     public void setTown(boolean value) { town = value; }
+    public void setBiome(int biome) { dungeonBiome = Math.max(0, Math.min(3, biome)); }
+
+    static float ambienceFrequency(int biome, int voice) {
+        int safeBiome = Math.max(0, Math.min(3, biome));
+        float[][] profiles = {
+                {110.0f, 164.8f, 220.0f},
+                {130.8f, 196.0f, 261.6f},
+                {146.8f, 220.0f, 293.7f},
+                {98.0f, 146.8f, 196.0f}
+        };
+        return profiles[safeBiome][Math.max(0, Math.min(2, voice))];
+    }
     public boolean isAvailable() { return running && line != null && line.isOpen(); }
     public String status() { return status; }
     public void setMuted(boolean value) { muted = value; }
