@@ -23,6 +23,26 @@ public final class GameMath {
         return dx * dx + dy * dy;
     }
 
+    /**
+     * Normalizes a 2D input vector in-place when it exceeds maxLength.
+     * Returns the resulting length, capped at maxLength. The output array is
+     * supplied by the caller so a game loop can reuse it without allocations.
+     */
+    public static float normalizeVector(float x, float y, float maxLength, float[] out) {
+        if (maxLength <= 0f) throw new IllegalArgumentException("maxLength must be positive");
+        if (out == null || out.length < 2) throw new IllegalArgumentException("out must contain two elements");
+        float lengthSquared = x * x + y * y;
+        if (lengthSquared > maxLength * maxLength) {
+            float scale = maxLength / (float) Math.sqrt(lengthSquared);
+            out[0] = x * scale;
+            out[1] = y * scale;
+            return maxLength;
+        }
+        out[0] = x;
+        out[1] = y;
+        return (float) Math.sqrt(lengthSquared);
+    }
+
     public static float approach(float value, float target, float maxDelta) {
         if (maxDelta < 0f) throw new IllegalArgumentException("maxDelta must be non-negative");
         if (value < target) return Math.min(value + maxDelta, target);
