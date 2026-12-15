@@ -51,6 +51,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesDungeonTorchesAnimate();
         verifiesBiomePalettesDiffer();
         verifiesDungeonArchitectureRelief();
+        verifiesDungeonPortalIsVisible();
         verifiesDesktopCombatParticles();
         verifiesWindowsDamageFeedback();
         verifiesWindowsFloatingCombatText();
@@ -657,6 +658,17 @@ public final class DesktopPlatformSmokeTest {
                 if ((frame.getRGB(x, y) >>> 24) != 0) painted++;
         require(painted > 5000,
                 "Windows VFX renderer did not paint enough lighting, glows, motes and projectile effects");
+    }
+
+    private static void verifiesDungeonPortalIsVisible() {
+        BufferedImage image = new BufferedImage(120, 120, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        try { DesktopGame.drawDungeonPortal(g, 26.5f * 48f - 60f, 24.5f * 48f - 60f, 1.25f); }
+        finally { g.dispose(); }
+        int visible = 0;
+        for (int y = 0; y < 120; y++) for (int x = 0; x < 120; x++)
+            if ((image.getRGB(x, y) >>> 24) != 0) visible++;
+        require(visible > 250, "Dungeon exit portal did not render a visible animated frame");
     }
 
     private static void verifiesDungeonArchitectureRelief() {
