@@ -16,6 +16,7 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 
 import com.ashencrusade.core.GameMath;
+import com.ashencrusade.core.GameCombat;
 import com.ashencrusade.core.GameEntities;
 
 import java.util.ArrayList;
@@ -1347,9 +1348,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     void hitEnemy(Enemy e, float mult, float kb, boolean genRes) {
-        float dmg = dmgTotal * mult * (0.9f + rnd.nextFloat() * 0.2f);
         boolean crit = rnd.nextFloat() < (5 + critBonus) / 100f;
-        if (crit) dmg *= 2f;
+        float dmg = GameCombat.outgoingDamage(dmgTotal, mult,
+                0.9f + rnd.nextFloat() * 0.2f, crit ? 2f : 1f);
         e.hp -= dmg;
         e.hitFlash = 0.1f;
         e.aggro = true;
@@ -1572,7 +1573,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     void hurt(float dmg) {
         if (dashT > 0 || invT > 0 || state != STATE_PLAY) return;
-        dmg *= 60f / (60f + armor);
+        dmg = GameCombat.damageAfterArmor(dmg, armor);
         hp -= dmg;
         hurtFlash = 0.25f;
         townChannel = 0;
