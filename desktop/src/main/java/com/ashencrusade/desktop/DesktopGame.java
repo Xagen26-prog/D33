@@ -277,13 +277,34 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         float[] aim = aimDirection();
         aimX = aim[0]; aimY = aim[1];
         if (fire && attackCooldown <= 0f) {
-            GameEntities.PlayerProjectile shot = new GameEntities.PlayerProjectile();
-            shot.x = playerX + aimX * 18f; shot.y = playerY + aimY * 18f;
-            shot.vx = aimX * 560f; shot.vy = aimY * 560f;
-            shot.mult = 1f; shot.life = 1.25f;
-            playerShots.add(shot);
             DesktopLootSystem.Stats attackStats = currentStats();
-            attackCooldown = 0.32f / Math.max(0.25f, attackStats.attackSpeed);
+            if (character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR) {
+                float baseDamage = (20f + level * 3f + attackStats.damage)
+                        * (1f + attackStats.damagePercent / 100f);
+                for (GameEntities.Enemy enemy : enemies) {
+                    if (enemy.dead) continue;
+                    float dxToEnemy = enemy.x - playerX, dyToEnemy = enemy.y - playerY;
+                    float distance = (float) Math.sqrt(dxToEnemy * dxToEnemy + dyToEnemy * dyToEnemy) + 0.001f;
+                    if (distance < 118f + enemy.r) {
+                        float facingDot = (dxToEnemy * aimX + dyToEnemy * aimY) / distance;
+                        if (distance < enemy.r + 34f || facingDot > 0.3f) {
+                            damageEnemy(enemy, baseDamage, true);
+                        }
+                    }
+                }
+                attackCooldown = 0.42f / Math.max(0.25f, attackStats.attackSpeed);
+                banner = "УДАР ВОИНА";
+                waveBanner = 0.35f;
+            } else {
+                GameEntities.PlayerProjectile shot = new GameEntities.PlayerProjectile();
+                shot.x = playerX + aimX * 18f; shot.y = playerY + aimY * 18f;
+                boolean mage = character.heroClass() == DesktopCharacterSystems.HERO_MAGE;
+                shot.vx = aimX * (mage ? 560f : 700f);
+                shot.vy = aimY * (mage ? 560f : 700f);
+                shot.mult = 1f; shot.life = 1.25f; shot.kind = mage ? 0 : 1;
+                playerShots.add(shot);
+                attackCooldown = (mage ? 0.5f : 0.38f) / Math.max(0.25f, attackStats.attackSpeed);
+            }
         }
         if (skill && skillCooldown <= 0f && resource >= 30f) useClassSkillOne();
 
