@@ -1167,6 +1167,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             g.drawString(audio.isAvailable() ? (audio.isMuted() ? "ЗВУК: ВЫКЛ" : "ЗВУК: ВКЛ") : "ЗВУК: НЕДОСТУПЕН",
                     width - 190, height - 14);
         }
+        if (audio != null && !audio.isAvailable()) {
+            g.setFont(new Font("Dialog", Font.PLAIN, 10));
+            g.setColor(new Color(255, 174, 151));
+            String diagnostic = audio.status();
+            if (diagnostic.length() > 92) diagnostic = diagnostic.substring(0, 89) + "...";
+            g.drawString(diagnostic, 28, height - 42);
+        }
         drawMiniMap(g);
         if (waveBanner > 0f) {
             g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(new Color(245, 200, 125));
