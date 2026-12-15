@@ -29,6 +29,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private static final float[] CLASS_HP = {130f, 90f, 100f};
     private static final float[] CLASS_DAMAGE = {10f, 12f, 9f};
     private static final float[] CLASS_SPEED = {200f, 192f, 215f};
+    static final float BOSS_BASE_HP = 750f, BOSS_RADIUS = 40f;
     private static final byte FLOOR = 1, WALL = 0, ROCK = 3;
 
     private final DesktopInput input;
@@ -241,10 +242,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 || GameMath.distanceSquared(x, y, playerX, playerY) < 420f * 420f));
         GameEntities.Enemy enemy = new GameEntities.Enemy();
         enemy.type = type; enemy.x = x; enemy.y = y;
-        float scale = 1f + (floor - 1) * 0.18f;
-        enemy.r = boss ? 31f : (type == EnemyBrain.BRUTE ? 26f
+        enemy.r = boss ? BOSS_RADIUS : (type == EnemyBrain.BRUTE ? 26f
                 : (type == EnemyBrain.ARCHER ? 14f : 16f));
-        enemy.maxHp = enemy.hp = (boss ? 900f : (type == EnemyBrain.BRUTE ? 150f
+        enemy.maxHp = enemy.hp = (boss ? BOSS_BASE_HP : (type == EnemyBrain.BRUTE ? 150f
                 : (type == EnemyBrain.ARCHER ? 28f : 40f))) * (1f + (floor - 1) * 0.25f);
         enemy.speed = boss ? 85f : (type == EnemyBrain.BRUTE ? 68f
                 : (type == EnemyBrain.ARCHER ? 95f : 105f));

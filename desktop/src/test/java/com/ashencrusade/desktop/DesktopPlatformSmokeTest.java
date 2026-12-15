@@ -30,6 +30,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesLegendarySetBonuses();
         verifiesAndroidLootDropParity();
         verifiesBruteEnemyParity();
+        verifiesBossSpawnStatParity();
         verifiesSpecializationAndTalentModifiers();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
@@ -387,6 +388,13 @@ public final class DesktopPlatformSmokeTest {
                 40f, 26f, 14f, 0f, 400f, true);
         require(decision.meleeAttack && !decision.rangedAttack,
                 "Brute must use the Android melee attack behavior");
+    }
+
+    private static void verifiesBossSpawnStatParity() {
+        require(Math.abs(DesktopGame.BOSS_BASE_HP - 750f) < 0.001f,
+                "Windows boss base HP must match Android's 750");
+        require(Math.abs(DesktopGame.BOSS_RADIUS - 40f) < 0.001f,
+                "Windows boss collision radius must match Android's 40");
     }
 
     private static void verifiesAndroidLootDropParity() {
