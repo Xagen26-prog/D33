@@ -7,6 +7,7 @@ import com.ashencrusade.core.BossBrain;
 import com.ashencrusade.core.ProjectileMotion;
 import com.ashencrusade.core.GameEntities;
 import com.ashencrusade.core.TileMapCollision;
+import com.ashencrusade.core.BiomeMapGenerator;
 
 import java.awt.Canvas;
 import java.awt.image.BufferedImage;
@@ -50,6 +51,8 @@ public final class DesktopPlatformSmokeTest {
         verifiesWindowsVfxAndLighting();
         verifiesDungeonTorchesAnimate();
         verifiesBiomePalettesDiffer();
+        verifiesDistinctBiomeDungeonLayouts();
+        verifiesSharedGeneratorScalesForAndroid();
         verifiesDungeonArchitectureRelief();
         verifiesDungeonPortalIsVisible();
         verifiesBiomeFloorPropsDiffer();
@@ -899,6 +902,36 @@ public final class DesktopPlatformSmokeTest {
             int differences = 0;
             for (int i = 0; i < maps[a].length; i++) if (maps[a][i] != maps[b][i]) differences++;
             require(differences > 80, "Biome layouts " + a + " and " + b + " are too similar");
+        }
+    }
+
+    private static void verifiesSharedGeneratorScalesForAndroid() {
+        int width = 60, height = 60;
+        for (int biome = 0; biome < 4; biome++) {
+            byte[] map = new byte[width * height];
+            BiomeMapGenerator.generate(map, width, height, biome);
+            require(map[30 * width + 30] != 0,
+                    "Scaled biome " + biome + " blocked the Android spawn hub");
+            int[][] rooms = BiomeMapGenerator.rooms(width, height, biome);
+            require(rooms.length == 5, "Scaled biome " + biome + " did not expose five chambers");
+            boolean[] visited = new boolean[map.length];
+            int[] queue = new int[map.length];
+            int head = 0, tail = 0;
+            int start = 30 * width + 30;
+            visited[start] = true;
+            queue[tail++] = start;
+            while (head < tail) {
+                int at = queue[head++], x = at % width, y = at / width;
+                int[] next = {x > 0 ? at - 1 : -1, x + 1 < width ? at + 1 : -1,
+                        y > 0 ? at - width : -1, y + 1 < height ? at + width : -1};
+                for (int n : next) if (n >= 0 && !visited[n] && map[n] != 0) {
+                    visited[n] = true;
+                    queue[tail++] = n;
+                }
+            }
+            int walkable = 0;
+            for (byte tile : map) if (tile != 0) walkable++;
+            require(tail == walkable, "Scaled Android biome " + biome + " has disconnected floor tiles");
         }
     }
 

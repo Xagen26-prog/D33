@@ -22,6 +22,7 @@ import com.ashencrusade.core.BossBrain;
 import com.ashencrusade.core.ProjectileMotion;
 import com.ashencrusade.core.GameEntities;
 import com.ashencrusade.core.TileMapCollision;
+import com.ashencrusade.core.BiomeMapGenerator;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -510,45 +511,10 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         tiles = new byte[N * N];
         seen = new boolean[N * N];
         rooms.clear();
-        int tries = 0;
-        do {
-            rooms.clear();
-            for (int a = 0; a < 90 && rooms.size() < 10; a++) {
-                int w = 6 + rnd.nextInt(6), h = 6 + rnd.nextInt(5);
-                int x = 3 + rnd.nextInt(N - w - 6), y = 3 + rnd.nextInt(N - h - 6);
-                boolean ok = true;
-                for (int i = 0; i < rooms.size(); i++) {
-                    int[] r = rooms.get(i);
-                    if (x < r[0] + r[2] + 3 && x + w + 3 > r[0] && y < r[1] + r[3] + 3 && y + h + 3 > r[1]) {
-                        ok = false;
-                        break;
-                    }
-                }
-                if (ok) rooms.add(new int[]{x, y, w, h});
-            }
-            tries++;
-        } while (rooms.size() < 5 && tries < 25);
-        Collections.sort(rooms, byX);
+        BiomeMapGenerator.generate(tiles, N, N, biomeId());
+        int[][] generatedRooms = BiomeMapGenerator.rooms(N, N, biomeId());
+        for (int[] room : generatedRooms) rooms.add(room);
 
-        for (int i = 0; i < rooms.size(); i++) {
-            int[] r = rooms.get(i);
-            for (int ty = r[1]; ty < r[1] + r[3]; ty++)
-                for (int tx = r[0]; tx < r[0] + r[2]; tx++) tiles[ty * N + tx] = 1;
-        }
-        for (int i = 1; i < rooms.size(); i++) {
-            int[] a = rooms.get(i - 1), b = rooms.get(i);
-            int x1 = a[0] + a[2] / 2, y1 = a[1] + a[3] / 2, x2 = b[0] + b[2] / 2, y2 = b[1] + b[3] / 2;
-            int x = x1, y = y1;
-            while (x != x2) {
-                carve(x, y);
-                x += x2 > x ? 1 : -1;
-            }
-            while (y != y2) {
-                carve(x, y);
-                y += y2 > y ? 1 : -1;
-            }
-            carve(x, y);
-        }
 
         int[] first = rooms.get(0);
         px = (first[0] + first[2] / 2f) * TS;
