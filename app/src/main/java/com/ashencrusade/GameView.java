@@ -506,6 +506,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             hp = 0;
             recalc();
             hp = maxHp;
+            updateAchievement(0, kills);
+            updateAchievement(3, bestFloor);
+            updateAchievement(4, level);
+            updateAchievement(7, questCompletions);
+            updateSetAchievement();
             return true;
         } catch (Exception e) {
             return false;
