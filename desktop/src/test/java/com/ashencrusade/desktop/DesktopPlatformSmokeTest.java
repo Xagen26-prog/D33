@@ -28,6 +28,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesDesktopCampaignProgression();
         verifiesDesktopTownSystem();
         verifiesLegendarySetBonuses();
+        verifiesAndroidLootDropParity();
         verifiesSpecializationAndTalentModifiers();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
@@ -370,6 +371,33 @@ public final class DesktopPlatformSmokeTest {
             }
             store.flush();
         }
+    }
+
+    private static void verifiesAndroidLootDropParity() {
+        DesktopLootSystem loot = new DesktopLootSystem();
+        loot.enemyDefeated(100f, 100f, true, false, false, 5, 0);
+        require(loot.drops().size() == 17,
+                "Android boss loot must contain 12 coin drops, 3 healing orbs and 2 items");
+        int coins = 0, healing = 0, items = 0, legendary = 0, rareOrBetter = 0;
+        for (DesktopLootSystem.Drop drop : loot.drops()) {
+            if (drop.kind == 0) {
+                coins++;
+                require(drop.amount >= 6f && drop.amount <= 14f,
+                        "Boss coin amount did not scale with dungeon floor");
+            } else if (drop.kind == 1) {
+                healing++;
+            } else if (drop.kind == 2) {
+                items++;
+                if (drop.item.rarity == 3) legendary++;
+                if (drop.item.rarity >= 2) rareOrBetter++;
+            }
+        }
+        require(coins == 12 && healing == 3 && items == 2,
+                "Android boss loot categories did not match");
+        require(legendary >= 1 && rareOrBetter == 2,
+                "Boss did not guarantee one legendary and one rare-or-better item");
+        require(loot.takeLegendaryDropCount() == legendary,
+                "Legendary drop tracking did not count generated loot");
     }
 
     private static String encodedSetItem(int slot, int setId) {

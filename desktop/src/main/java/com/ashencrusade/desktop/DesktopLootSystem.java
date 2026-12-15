@@ -53,19 +53,32 @@ public final class DesktopLootSystem {
 
     public void reset() { drops.clear(); for(int i=0;i<SLOT_COUNT;i++) equipment[i]=null; for(int i=0;i<BAG_SIZE;i++) bag[i]=null; lastMessage=""; pendingLegendaryDrops=0; }
 
-    public void enemyDefeated(float x, float y, boolean boss, boolean elite, int floor, int heroClass) {
-        int coins = boss ? 8 : (elite ? 6 : 1 + random.nextInt(3));
-        for (int i=0;i<coins;i++) addDrop(0,x,y, boss ? 18+random.nextInt(18) : (elite ? 8+random.nextInt(9) : 3+random.nextInt(5)),null);
-        if (elite && random.nextFloat()<.35f) addDrop(2,x,y,0,makeItem(1,1,floor,heroClass));
+    /** Mirrors Android GameView.killEnemy drop counts, values and chances. */
+    public void enemyDefeated(float x, float y, boolean boss, boolean elite,
+                              boolean archer, int floor, int heroClass) {
+        float floorScale = 1f + (Math.max(1, floor) - 1) * 0.25f;
+        int coinDrops = boss ? 12 : (random.nextFloat() < 0.7f ? 1 : 0);
+        for (int i = 0; i < coinDrops; i++) {
+            addDrop(0, x, y, (3 + random.nextInt(5)) * floorScale, null);
+        }
+        if (elite) {
+            addDrop(0, x, y, (18 + random.nextInt(18)) * floorScale, null);
+            if (random.nextFloat() < 0.35f) {
+                addDrop(2, x, y, 0, makeItem(1, 1, floor, heroClass));
+            }
+        }
+
+        int healingOrbs = boss ? 3 : (random.nextFloat() < 0.14f ? 1 : 0);
+        for (int i = 0; i < healingOrbs; i++) addDrop(1, x, y, 0, null);
+
         if (boss) {
-            addDrop(1,x,y,0,null);
-            addDrop(1,x,y,0,null);
-            addDrop(2,x,y,0,makeItem(3,1,floor,heroClass));
-            addDrop(2,x,y,0,makeItem(2,1,floor,heroClass));
+            addDrop(2, x, y, 0, makeItem(3, 1, floor, heroClass));
+            addDrop(2, x, y, 0, makeItem(2, 1, floor, heroClass));
         } else {
-            addDrop(1,x,y,0,null);
-            float chance = .08f + Math.min(.12f, floor*.003f) + (elite?.15f:0f);
-            if(random.nextFloat()<chance) addDrop(2,x,y,0,makeItem(0,0,floor,heroClass));
+            float itemChance = archer ? 0.12f : 0.10f;
+            if (random.nextFloat() < itemChance) {
+                addDrop(2, x, y, 0, makeItem(0, 0, floor, heroClass));
+            }
         }
     }
 
