@@ -316,10 +316,18 @@ final class Renderer {
                         tex = Gfx.floor[h & 7];
                     }
                     c.drawBitmap(tex, null, rect, bmpP);
+                    if (!g.inTown) {
+                        fill.setColor(biomeTint(g.biomeId(), 0x42));
+                        c.drawRect(rect, fill);
+                    }
                 } else {
                     boolean below = ty + 1 < n && g.tiles[(ty + 1) * n + tx] != 0;
                     Bitmap tex = below ? Gfx.wallFace[h & 3] : Gfx.wallTop[h % 3];
                     c.drawBitmap(tex, null, rect, bmpP);
+                    if (!g.inTown) {
+                        fill.setColor(biomeTint(g.biomeId(), below ? 0x58 : 0x48));
+                        c.drawRect(rect, fill);
+                    }
                     if (below && h % 29 == 0 && torchN < torch.length - 2) {
                         torch[torchN++] = l + ts / 2;
                         torch[torchN++] = t + ts - 20;
@@ -345,6 +353,18 @@ final class Renderer {
         }
         stroke.setColor(0xFF05030A);
         stroke.setStrokeWidth(10);
+    }
+
+    /** Android biome palette matching the desktop renderer. */
+    int biomeTint(int biome, int alpha) {
+        int rgb;
+        switch (biome) {
+            case 1: rgb = 0x00548E5B; break; // Black forest
+            case 2: rgb = 0x005B9DD3; break; // Frozen crypts
+            case 3: rgb = 0x00AE5B3A; break; // Ashen wastes
+            default: rgb = 0x008A74A4; break; // Forgotten catacombs
+        }
+        return (alpha << 24) | rgb;
     }
 
     void drawStairs(Canvas c) {
@@ -1284,9 +1304,11 @@ final class Renderer {
 
         // top right
         float rx = W - 14 * d;
-        textR(c, g.inTown ? "Emberfall" : "Floor " + g.floor, rx, 24 * d, 18 * d, 0xFFFFFFFF);
-        textR(c, "Gold " + g.gold, rx, 44 * d, 14 * d, 0xFFE8B923);
-        textR(c, "Kills " + g.kills, rx, 62 * d, 12 * d, 0xFFCCCCCC);
+        textR(c, g.inTown ? "Emberfall" : "Этаж " + g.floor, rx, 24 * d, 18 * d, 0xFFFFFFFF);
+        if (!g.inTown) textR(c, g.biomeName(), rx, 42 * d, 11 * d,
+                new int[]{0xFFBDA9D8, 0xFF8FCB91, 0xFF9DD9FF, 0xFFFFA078}[g.biomeId()]);
+        textR(c, "Gold " + g.gold, rx, 60 * d, 14 * d, 0xFFE8B923);
+        textR(c, "Kills " + g.kills, rx, 78 * d, 12 * d, 0xFFCCCCCC);
         int[] ics = {Gfx.I_BAG, Gfx.I_STAR, Gfx.I_PORTAL, g.snd.isMuted() ? Gfx.I_MUTE : Gfx.I_SOUND, Gfx.I_STAR};
         String[] labs = {"BAG", "TALENTS", "TOWN", g.snd.isMuted() ? "OFF" : "SOUND", "ACH"};
         for (int i = 0; i < 5; i++) {
