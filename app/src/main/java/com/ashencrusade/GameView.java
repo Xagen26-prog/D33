@@ -16,6 +16,7 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 
 import com.ashencrusade.core.GameMath;
+import com.ashencrusade.core.GameEntities;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -71,52 +72,23 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     static final float[] SLOT_BASE = {6f, 4f, 8f, 3f, 2.5f, 15f};
     static final float[] SLOT_SCALE = {0.14f, 0.14f, 0.14f, 0.14f, 0.05f, 0.14f};
 
-    // ---------- classes ----------
-    static class Item {
-        int slot, rarity, nAff, plus, sockets, uniqueEffect = -1, setId = -1;
-        int[] gem = new int[2];
-        float val;
-        int[] affT = new int[3];
-        float[] affV = new float[3];
-        String name;
-    }
+    // ---------- shared platform-neutral entity models ----------
+    static class Item extends GameEntities.Item { }
 
-    static class Enemy {
-        int type;
-        float x, y, hp, maxHp, speed, dmg, r, atkCd, hitFlash, kx, ky, fx = 1, fy = 0;
-        float t1, t2, xp;
-        int dashId = -1;
-        int eliteAffix, bossPhase = 1;
-        float bossWarn;
-        boolean dead, aggro, elite;
-    }
+    static class Enemy extends GameEntities.Enemy { }
 
-    static class Proj {
-        float x, y, vx, vy, dmg, life;
-    }
+    static class Proj extends GameEntities.Projectile { }
 
-    static class PProj {
-        float x, y, vx, vy, mult, life;
-        int kind;      // 0 bolt, 1 arrow
-        boolean comp;
-    }
+    static class PProj extends GameEntities.PlayerProjectile { }
 
-    static class Loot {
-        int kind;          // 0 gold, 1 health orb, 2 item
-        float x, y, amount, bob;
+    static class Loot extends GameEntities.Loot {
+        // Keep the Android renderer-facing subtype for existing inventory APIs.
         Item item;
     }
 
-    static class FText {
-        String s;
-        float x, y, t, size;
-        int color;
-    }
+    static class FText extends GameEntities.FloatingText { }
 
-    static class Part {
-        float x, y, vx, vy, life, max, size;
-        int color;
-    }
+    static class Part extends GameEntities.Particle { }
 
     // ---------- core ----------
     final Context ctx;
