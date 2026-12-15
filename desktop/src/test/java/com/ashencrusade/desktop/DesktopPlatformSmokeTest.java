@@ -53,6 +53,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesDungeonArchitectureRelief();
         verifiesDungeonPortalIsVisible();
         verifiesBiomeFloorPropsDiffer();
+        verifiesBiomeWeatherAnimates();
         verifiesDesktopCombatParticles();
         verifiesWindowsDamageFeedback();
         verifiesWindowsFloatingCombatText();
@@ -659,6 +660,25 @@ public final class DesktopPlatformSmokeTest {
                 if ((frame.getRGB(x, y) >>> 24) != 0) painted++;
         require(painted > 5000,
                 "Windows VFX renderer did not paint enough lighting, glows, motes and projectile effects");
+    }
+
+    private static void verifiesBiomeWeatherAnimates() {
+        BufferedImage forest = new BufferedImage(360, 220, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage forestLater = new BufferedImage(360, 220, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage ice = new BufferedImage(360, 220, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D a = forest.createGraphics(), b = forestLater.createGraphics(), c = ice.createGraphics();
+        try {
+            DesktopVfxRenderer.drawBiomeWeather(a, 360, 220, 1.0f, 7);
+            DesktopVfxRenderer.drawBiomeWeather(b, 360, 220, 5.0f, 7);
+            DesktopVfxRenderer.drawBiomeWeather(c, 360, 220, 1.0f, 12);
+        } finally { a.dispose(); b.dispose(); c.dispose(); }
+        boolean animated = false, biomeChanged = false;
+        for (int y = 0; y < 220; y++) for (int x = 0; x < 360; x++) {
+            if (forest.getRGB(x, y) != forestLater.getRGB(x, y)) animated = true;
+            if (forest.getRGB(x, y) != ice.getRGB(x, y)) biomeChanged = true;
+        }
+        require(animated, "Biome fog and particles should move over time");
+        require(biomeChanged, "Forest and ice weather should use different atmospheres");
     }
 
     private static void verifiesBiomeFloorPropsDiffer() {
