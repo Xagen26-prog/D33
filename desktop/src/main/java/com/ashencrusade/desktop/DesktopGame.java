@@ -382,6 +382,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
         if (!inTown) markSeen();
         if (!inTown && interact && nearDungeonPortal()) {
+            if (audio != null) audio.play(DesktopAudio.STAIRS);
             generateTown();
             banner = "ВОЗВРАЩЕНИЕ В EMBERFALL";
             waveBanner = 2.0f;
@@ -1020,6 +1021,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             xp += enemy.xp * (1f + currentStats().xpGain / 100f);
             while (xp >= nextXp) {
                 xp -= nextXp; level++; nextXp = nextExperienceThreshold(nextXp);
+                if (audio != null) audio.play(DesktopAudio.LEVEL);
                 recalculateGearStats(); hp = maxHp;
                 progression.onLevelReached(level);
                 gold += progression.takePendingAchievementGold();
