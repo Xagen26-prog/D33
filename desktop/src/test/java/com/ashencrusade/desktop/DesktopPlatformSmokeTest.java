@@ -26,6 +26,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesWindowUsesTheGameInput();
         verifiesPersistentPreferences();
         verifiesDesktopCampaignProgression();
+        verifiesDesktopTownSystem();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
         verifiesSharedDirectionMath();
@@ -268,6 +269,32 @@ public final class DesktopPlatformSmokeTest {
                 "Clear line of sight was rejected");
     }
 
+
+
+    private static void verifiesDesktopTownSystem() {
+        int width = 48, height = 48;
+        float tile = 48f;
+        byte[] map = new byte[width * height];
+        DesktopTownSystem.generate(map, width, height);
+        require(map[24 * width + 24] == 1, "Town portal square must remain walkable");
+        require(map[0] == 0 && map[24 * width] == 0, "Town border must remain solid");
+        require(DesktopTownSystem.nearbyNpc(
+                        DesktopTownSystem.npcX(DesktopTownSystem.SMITH, width, tile),
+                        DesktopTownSystem.npcY(DesktopTownSystem.SMITH, height, tile), tile)
+                        == DesktopTownSystem.SMITH,
+                "Smith proximity was not detected");
+        require(DesktopTownSystem.nearbyNpc(
+                        DesktopTownSystem.npcX(DesktopTownSystem.SAGE, width, tile),
+                        DesktopTownSystem.npcY(DesktopTownSystem.SAGE, height, tile), tile)
+                        == DesktopTownSystem.SAGE,
+                "Sage proximity was not detected");
+        require(DesktopTownSystem.nearPortal(
+                        DesktopTownSystem.portalX(width, tile),
+                        DesktopTownSystem.portalY(height, tile), tile),
+                "Town portal proximity was not detected");
+        require(!DesktopTownSystem.nearPortal(0f, 0f, tile),
+                "Portal proximity incorrectly matched a distant position");
+    }
 
     private static void verifiesDesktopGameLaunchAndRender() {
         Canvas canvas = new Canvas();
