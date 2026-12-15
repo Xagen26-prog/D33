@@ -142,7 +142,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (characterPanel != 0) { characterPanel = 0; townNpcPanel = -1; }
             else state = state == 1 ? 3 : (state == 3 ? 1 : state);
         } else if (state == 1) {
-            if (inventoryKey && !previousInventory) characterPanel = characterPanel == 1 ? 0 : 1;
+            if (inventoryKey && !previousInventory) {
+                if (characterPanel == 1) { characterPanel = 0; townNpcPanel = -1; selectedBagSlot = -1; }
+                else { characterPanel = 1; }
+            }
             if (talentKey && !previousTalent) characterPanel = characterPanel == 2 ? 0 : 2;
             if (companionKey && !previousK) characterPanel = characterPanel == 3 ? 0 : 3;
             if (specializationKey && !previousSpecialization && inTown)
@@ -1351,6 +1354,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void performUnequipSelectedItem() {
+        if(selectedBagSlot>=0){banner="ВЫБЕРИ СЛОТ ЭКИПИРОВКИ, А НЕ ПРЕДМЕТ РЮКЗАКА";return;}
         if(loot.unequipEquipment(selectedGearSlot)){recalculateGearStats();banner="ПРЕДМЕТ СНЯТ";saveCampaign();}
         else banner="НЕ УДАЛОСЬ СНЯТЬ: РЮКЗАК ПУСТОЙ ИЛИ СЛОТ ПУСТ";
         waveBanner=1.4f;

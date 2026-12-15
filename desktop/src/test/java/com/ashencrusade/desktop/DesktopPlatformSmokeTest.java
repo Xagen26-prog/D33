@@ -69,6 +69,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesWindowsFloatingCombatText();
         verifiesDesktopDungeonPathfinding();
         verifiesDesktopGameLaunchAndRender();
+        verifiesDesktopInventoryPanelRenders();
         System.out.println("Desktop platform smoke checks passed.");
     }
 
@@ -937,6 +938,27 @@ public final class DesktopPlatformSmokeTest {
         } finally {
             graphics.dispose();
         }
+    }
+
+    private static void verifiesDesktopInventoryPanelRenders() {
+        Canvas canvas = new Canvas();
+        DesktopInput input = new DesktopInput();
+        input.attach(canvas);
+        DesktopGame game = new DesktopGame(input, new DesktopSaveStore());
+        input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
+        game.update(1f / 60f);
+        input.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
+        input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_I, 'I'));
+        game.update(1f / 60f);
+        BufferedImage frame = new BufferedImage(960, 540, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = frame.createGraphics();
+        try { game.render(graphics, frame.getWidth(), frame.getHeight()); }
+        finally { graphics.dispose(); }
+        input.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_I, 'I'));
     }
 
     private static void verifiesDesktopCombatParticles() {
