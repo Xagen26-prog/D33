@@ -60,7 +60,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final DesktopCompanionSystem companion = new DesktopCompanionSystem();
     private int previousCompanionKey, previousSpecializationChoice, previousHeroChoice;
     private boolean previousK;
-    private int previousEquipKey, selectedGearSlot, bagPage, previousBagPageKey;
+    private int previousEquipKey, selectedGearSlot, bagPage, previousBagPageKey, selectedBagSlot = -1;
+    private boolean previousDeleteItem, previousUnequipItem, previousEquipSelected;
+    private int selectedPortalFloor = 1;
+    private boolean previousPortalLeft, previousPortalRight, previousPortalConfirm;
     private boolean previousU, previousR, previousJ, previousM, previousZ, previousX, previousV, previousB;
     private int characterPanel;
     private boolean inTown;
@@ -117,6 +120,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean interact = input.isKeyDown(java.awt.event.KeyEvent.VK_F);
         boolean specializationKey = input.isKeyDown(java.awt.event.KeyEvent.VK_S);
         boolean heroKey = input.isKeyDown(java.awt.event.KeyEvent.VK_H);
+        boolean portalLeft = input.isKeyDown(java.awt.event.KeyEvent.VK_LEFT) || input.isKeyDown(java.awt.event.KeyEvent.VK_A);
+        boolean portalRight = input.isKeyDown(java.awt.event.KeyEvent.VK_RIGHT) || input.isKeyDown(java.awt.event.KeyEvent.VK_D);
 
         if (state == 0) {
             if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
@@ -147,9 +152,16 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     rSkill && !previousRSkill, p && !previousP, interact && !previousInteract);
             } else if (characterPanel == 4) {
                 if (interact && !previousInteract) storyPage = (storyPage + 1) % 4;
-            } else if (characterPanel == 5) updateSpecializationHotkeys();
-            else if (characterPanel == 6) updateHeroHotkeys();
-            else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
+            } else if (characterPanel == 5) {
+                updateSpecializationHotkeys();
+                if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
+            } else if (characterPanel == 6) {
+                updateHeroHotkeys();
+                if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
+            } else if (characterPanel == 8) {
+                updatePortalSelection(portalLeft, portalRight, enter);
+                if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
+            } else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
             if (claim && !previousC) characterPanel = characterPanel == 7 ? 0 : 7;
             if (characterPanel == 1) { updateEquipmentHotkeys(); updateSmithJewelerHotkeys(); }
             if (characterPanel == 3) updateCompanionPanelHotkeys();
@@ -170,6 +182,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousInteract = interact;
         previousSpecialization = specializationKey;
         previousHero = heroKey;
+        previousPortalLeft = portalLeft;
+        previousPortalRight = portalRight;
+        previousPortalConfirm = enter;
     }
 
     // DesktopGameLoop deliberately keeps the callback small; actual dimensions are
@@ -210,6 +225,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         playerShots.clear(); enemyShots.clear(); enemies.clear();
         generateTown();
         state = 1;
+        characterPanel = resume ? 0 : 6;
         banner = "EMBERFALL — ГОРОД-УБЕЖИЩЕ";
         waveBanner = 2.5f;
         saveCampaign();
@@ -553,6 +569,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 banner = "КЛАСС: " + DesktopCharacterSystems.HERO_NAMES[selected];
                 waveBanner = 1.8f;
                 saveCampaign();
+                characterPanel = 0;
             }
         }
         previousHeroChoice = key;
@@ -620,6 +637,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 : (input.isKeyDown(java.awt.event.KeyEvent.VK_PAGE_DOWN) ? 1 : 0);
         if (pageKey != 0 && pageKey != previousBagPageKey) {
             bagPage = (bagPage + (pageKey < 0 ? 3 : 1)) % 4;
+            selectedBagSlot = -1;
             banner = "СТРАНИЦА РЮКЗАКА: " + (bagPage + 1) + "/4";
             waveBanner = 1f;
         }
@@ -627,9 +645,28 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         int key = 0;
         for (int i = 0; i < 6; i++) if (input.isKeyDown(java.awt.event.KeyEvent.VK_1 + i)) { key = i + 1; break; }
         if (key != 0 && key != previousEquipKey) {
-            if (loot.equipBagItem(bagPage * 6 + key - 1)) { recalculateGearStats(); saveCampaign(); }
+            selectedBagSlot = bagPage * 6 + key - 1;
+            if (loot.equipBagItem(selectedBagSlot)) { recalculateGearStats(); saveCampaign(); }
         }
         previousEquipKey = key;
+        boolean delete = input.isKeyDown(java.awt.event.KeyEvent.VK_DELETE);
+        boolean unequip = input.isKeyDown(java.awt.event.KeyEvent.VK_BACK_SPACE);
+        boolean equipSelected = input.isKeyDown(java.awt.event.KeyEvent.VK_ENTER);
+        if (delete && !previousDeleteItem && selectedBagSlot >= 0) {
+            int value = loot.sellBagItem(selectedBagSlot);
+            if (value >= 0) { gold += value; selectedBagSlot = -1; banner = "ПРЕДМЕТ ПРОДАН: +" + value + " ЗОЛОТА"; saveCampaign(); }
+            else banner = "СНАЧАЛА ВЫБЕРИ ПРЕДМЕТ В РЮКЗАКЕ";
+            waveBanner = 1.4f;
+        }
+        if (unequip && !previousUnequipItem) {
+            if (loot.unequipEquipment(selectedGearSlot)) { recalculateGearStats(); banner = "ПРЕДМЕТ СНЯТ"; saveCampaign(); }
+            else banner = "НЕ УДАЛОСЬ СНЯТЬ: РЮКЗАК ПУСТОЙ ИЛИ СЛОТ ПУСТ";
+            waveBanner = 1.4f;
+        }
+        if (equipSelected && !previousEquipSelected && selectedBagSlot >= 0) {
+            if (loot.equipBagItem(selectedBagSlot)) { recalculateGearStats(); saveCampaign(); }
+        }
+        previousDeleteItem = delete; previousUnequipItem = unequip; previousEquipSelected = equipSelected;
     }
 
     private void updateSmithJewelerHotkeys() {
@@ -1222,9 +1259,51 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void handleCharacterPanelClick(float mx, float my) {
-        if (characterPanel != 2) return;
         int panelW = Math.min(560, width - 48), panelH = Math.min(420, height - 100);
         int x = (width - panelW) / 2, y = (height - panelH) / 2;
+        if (characterPanel == 8) {
+            if (mx < x + panelW / 2f) selectedPortalFloor = clampPortalFloor(selectedPortalFloor - 1, floor, saves.getInt("desktop-best-floor", 1));
+            else selectedPortalFloor = clampPortalFloor(selectedPortalFloor + 1, floor, saves.getInt("desktop-best-floor", 1));
+            return;
+        }
+        if (characterPanel == 6) {
+            for (int i = 0; i < DesktopCharacterSystems.HERO_COUNT; i++) {
+                int top = y + 100 + i * 70;
+                if (my >= top && my <= top + 54 && character.chooseHero(i)) {
+                    recalculateGearStats(); characterPanel = 0;
+                    banner = "КЛАСС: " + DesktopCharacterSystems.HERO_NAMES[i]; saveCampaign(); return;
+                }
+            }
+            return;
+        }
+        if (characterPanel == 5) {
+            for (int i = 0; i < DesktopCharacterSystems.SPEC_COUNT; i++) {
+                int top = y + 104 + i * 70;
+                if (my >= top && my <= top + 58 && inTown && character.chooseSpecialization(i)) {
+                    recalculateGearStats(); saveCampaign(); banner = "СПЕЦИАЛИЗАЦИЯ: " + DesktopCharacterSystems.SPECIALIZATIONS[character.heroClass()][i]; return;
+                }
+            }
+            return;
+        }
+        if (characterPanel == 1) {
+            for (int i = 0; i < DesktopCharacterSystems.EQUIPMENT_SLOTS; i++) {
+                int top = y + 124 + i * 25;
+                if (mx >= x + 20 && mx <= x + panelW / 2 && my >= top - 18 && my <= top + 8) { selectedGearSlot = i; return; }
+            }
+            for (int i = 0; i < 6; i++) {
+                int col = i % 2, row = i / 2;
+                int left = x + 24 + col * 250, top = y + 306 + row * 22;
+                if (mx >= left && mx <= left + 240 && my >= top - 17 && my <= top + 5) { selectedBagSlot = bagPage * 6 + i; return; }
+            }
+            return;
+        }
+        if (characterPanel != 2) return;
+        if (mx >= x + panelW - 164 && mx <= x + panelW - 24 && my >= y + 48 && my <= y + 80) {
+            int cost = character.resetTalents(level, gold);
+            if (cost > 0) { gold -= cost; recalculateGearStats(); saveCampaign(); banner = "ТАЛАНТЫ СБРОШЕНЫ"; }
+            else banner = cost == 0 ? "НЕТ ИЗУЧЕННЫХ ТАЛАНТОВ" : "НЕДОСТАТОЧНО ЗОЛОТА ДЛЯ СБРОСА";
+            waveBanner = 1.6f; return;
+        }
         for (int i = 0; i < DesktopCharacterSystems.TALENT_COUNT; i++) {
             int col = i / 4, row = i % 4;
             int left = x + 20 + col * (panelW / 3);
@@ -1252,7 +1331,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         String panelTitle = characterPanel == 1
                 ? (townNpcPanel == 0 ? "ОРСК — КУЗНЕЦ" : (townNpcPanel == 1 ? "ВЕЙЛА — ЮВЕЛИР" : "ИНВЕНТАРЬ И СНАРЯЖЕНИЕ"))
                 : (characterPanel == 5 ? "СПЕЦИАЛИЗАЦИЯ" : (characterPanel == 6 ? "ВЫБОР КЛАССА"
-                : (characterPanel == 7 ? "ДОСТИЖЕНИЯ" : "ДРЕВО ТАЛАНТОВ")));
+                : (characterPanel == 7 ? "ДОСТИЖЕНИЯ" : (characterPanel == 8 ? "ПОРТАЛ — ВЫБОР ЭТАЖА" : "ДРЕВО ТАЛАНТОВ"))));
         g.drawString(panelTitle, x + 24, y + 38);
         g.setFont(new Font("Dialog", Font.PLAIN, 15)); g.setColor(new Color(210, 215, 225));
         if (characterPanel == 1) {
@@ -1263,7 +1342,11 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 DesktopLootSystem.Item worn = loot.equipped(i);
                 g.drawString((i + 1) + ". " + (worn == null ? "Пусто" : worn.name + " +" + worn.plus + " [" + worn.rarityName() + "]") + (selectedGearSlot == i ? "  <" : ""), x + 34, y + 140 + i * 25);
             }
-            g.drawString("Рюкзак — страница " + (bagPage + 1) + "/4 (PgUp/PgDn), 1–6: надеть:", x + 24, y + 296);
+            g.drawString("Рюкзак — страница " + (bagPage + 1) + "/4 (PgUp/PgDn), 1–6: надеть:", x + 24, y + 278);
+            DesktopLootSystem.Item selected = selectedBagSlot >= 0 ? loot.bagItem(selectedBagSlot) : null;
+            String selectedText = selected == null ? "Выбери предмет мышью или клавишами 1–6" : "Выбран: " + selected.name + " [" + selected.rarityName() + "]";
+            if (selectedText.length() > 68) selectedText = selectedText.substring(0, 65) + "...";
+            g.drawString(selectedText, x + 24, y + 300);
             for (int i = 0; i < 6; i++) {
                 DesktopLootSystem.Item item = loot.bagItem(bagPage * 6 + i);
                 String itemText = item == null ? "Пусто" : item.name + " [" + item.rarityName() + "]";
@@ -1271,7 +1354,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 g.drawString((i + 1) + ". " + itemText, x + 34 + (i % 2) * 250, y + 322 + (i / 2) * 22);
             }
             g.drawString("F1–F6 выбрать слот | U улучшить | R перековать | J выбрать уровень камня", x + 24, y + panelH - 42);
-            g.drawString("Z/X/V/B вставить камень | M снять | I закрыть", x + 24, y + panelH - 24);
+            g.drawString("Z/X/V/B вставить камень | M снять | I закрыть", x + 24, y + panelH - 42);
+            g.drawString("ENTER надеть | DELETE продать | BACKSPACE снять выбранный слот", x + 24, y + panelH - 22);
         } else if (characterPanel == 6) {
             String[] classes = {"ВОИН — ближний бой, ярость за попадания", "МАГ — энергия постепенно восстанавливается", "ЛОВЧИЙ — скорость и спутники"};
             g.drawString("Выберите класс персонажа:", x + 24, y + 72);
@@ -1290,6 +1374,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 g.drawString(descriptions[i], x + 52, y + 151 + i * 70);
             }
             g.drawString("1–3 — выбрать | S — закрыть (смена доступна в Emberfall)", x + 24, y + panelH - 28);
+        } else if (characterPanel == 8) {
+            int highest = Math.max(floor, saves.getInt("desktop-best-floor", 1));
+            g.drawString("Выбери любой открытый этаж подземелья.", x + 24, y + 84);
+            g.setFont(new Font("Dialog", Font.BOLD, 38));
+            centered(g, "ЭТАЖ " + selectedPortalFloor, y + 172, 38, new Color(225, 180, 105));
+            g.setFont(new Font("Dialog", Font.PLAIN, 16));
+            centered(g, "Доступно: 1 — " + highest, y + 210, 16, new Color(210, 215, 225));
+            centered(g, "← / → или A / D — выбрать   ENTER — войти   ESC — назад", y + panelH - 34, 14, Color.WHITE);
         } else if (characterPanel == 7) {
             g.drawString("Награды выдаются автоматически при выполнении условий.", x + 24, y + 72);
             for (int i = 0; i < DesktopProgression.ACHIEVEMENT_COUNT; i++) {
@@ -1301,6 +1393,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             }
         } else {
             g.drawString("Очки талантов: " + character.talentPoints() + "   (1 очко за уровень)", x + 24, y + 72);
+            g.setColor(new Color(115, 145, 185)); g.drawRoundRect(x + panelW - 164, y + 48, 140, 32, 8, 8);
+            g.setColor(new Color(210, 215, 225)); g.drawString("Сброс: " + (50 * level) + " зол.", x + panelW - 156, y + 69);
             for (int i = 0; i < DesktopCharacterSystems.TALENT_COUNT; i++) {
                 int col = i / 4, row = i % 4;
                 String line = DesktopCharacterSystems.TALENT_BRANCHES[col] + ": "
@@ -1331,6 +1425,28 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         saveCampaign();
     }
 
+    static int clampPortalFloor(int selected, int currentFloor, int bestFloor) {
+        int highest = Math.max(1, Math.max(currentFloor, bestFloor));
+        return Math.max(1, Math.min(highest, selected));
+    }
+
+    private void updatePortalSelection(boolean left, boolean right, boolean confirm) {
+        int highest = Math.max(floor, saves.getInt("desktop-best-floor", 1));
+        if (left && !previousPortalLeft) selectedPortalFloor = clampPortalFloor(selectedPortalFloor - 1, floor, highest);
+        if (right && !previousPortalRight) selectedPortalFloor = clampPortalFloor(selectedPortalFloor + 1, floor, highest);
+        if (confirm && !previousPortalConfirm) enterSelectedFloor();
+    }
+
+    private void enterSelectedFloor() {
+        floor = clampPortalFloor(selectedPortalFloor, floor, saves.getInt("desktop-best-floor", 1));
+        inTown = false; characterPanel = 0; townNpcPanel = -1;
+        movePath.clear(); movePathIndex = 0;
+        playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
+        generateMap(); spawnWave();
+        banner = "ПОДЗЕМЕЛЬЕ — ЭТАЖ " + floor; waveBanner = 2.2f;
+        saveCampaign();
+    }
+
     private void updateTown(boolean interact) {
         if (!interact) return;
         int npc = DesktopTownSystem.nearbyNpc(playerX, playerY, TILE);
@@ -1356,17 +1472,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             return;
         }
         if (DesktopTownSystem.nearPortal(playerX, playerY, TILE)) {
-            inTown = false;
-            movePath.clear(); movePathIndex = 0;
-            characterPanel = 0;
-            townNpcPanel = -1;
-            playerX = MAP_W * TILE * 0.5f;
-            playerY = MAP_H * TILE * 0.5f;
-            generateMap();
-            spawnWave();
-            banner = "ПОДЗЕМЕЛЬЕ — ЭТАЖ " + floor;
-            waveBanner = 2.2f;
-            saveCampaign();
+            selectedPortalFloor = clampPortalFloor(floor, floor, saves.getInt("desktop-best-floor", 1));
+            characterPanel = 8; banner = "ВЫБОР ЭТАЖА"; waveBanner = 1.2f;
         }
     }
 
