@@ -3,6 +3,7 @@ package com.ashencrusade.desktop;
 import com.ashencrusade.core.GameMath;
 import com.ashencrusade.core.GameCombat;
 import com.ashencrusade.core.EnemyBrain;
+import com.ashencrusade.core.BossBrain;
 import com.ashencrusade.core.GameEntities;
 
 import java.awt.Canvas;
@@ -23,6 +24,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedGameplayEntities();
         verifiesSharedCombatFormulas();
         verifiesSharedEnemyBrain();
+        verifiesSharedBossBrain();
         System.out.println("Desktop platform smoke checks passed.");
     }
 
@@ -123,6 +125,17 @@ public final class DesktopPlatformSmokeTest {
                 EnemyBrain.BOSS, true, 30f, 40f, 17f, 0f, 520f, true);
         require(boss.meleeAttack && boss.nextAttackCooldown == 0.9f,
                 "Boss melee cooldown decision failed");
+    }
+
+    private static void verifiesSharedBossBrain() {
+        require(BossBrain.phaseForHealth(70f, 100f) == 1, "Boss phase one threshold failed");
+        require(BossBrain.phaseForHealth(50f, 100f) == 2, "Boss phase two threshold failed");
+        require(BossBrain.phaseForHealth(20f, 100f) == 3, "Boss phase three threshold failed");
+        require(BossBrain.volleyCount(1) == 14 && BossBrain.volleyCount(2) == 20
+                        && BossBrain.volleyCount(3) == 26,
+                "Boss volley count tuning failed");
+        require(BossBrain.summonCount(3) == 4 && BossBrain.summonInterval(3) == 6.5f,
+                "Boss final phase summon tuning failed");
     }
 
     private static void require(boolean condition, String message) {
