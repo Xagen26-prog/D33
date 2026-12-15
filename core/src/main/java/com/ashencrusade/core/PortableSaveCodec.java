@@ -1,7 +1,6 @@
 package com.ashencrusade.core;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.LinkedHashMap;
@@ -35,11 +34,10 @@ public final class PortableSaveCodec {
             }
         }
         StringBuilder body = new StringBuilder(HEADER).append('\n');
-        Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
         for (Map.Entry<String, String> entry : sorted.entrySet()) {
-            body.append(encoder.encodeToString(entry.getKey().getBytes(StandardCharsets.UTF_8)))
+            body.append(toHex(entry.getKey()))
                     .append('\t')
-                    .append(encoder.encodeToString(entry.getValue().getBytes(StandardCharsets.UTF_8)))
+                    .append(toHex(entry.getValue()))
                     .append('\n');
         }
         byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
@@ -78,14 +76,13 @@ public final class PortableSaveCodec {
         if (bodyLines.length < 2 || bodyLines.length - 1 > MAX_ENTRIES) {
             throw new IllegalArgumentException("Invalid save entry count");
         }
-        Base64.Decoder decoder = Base64.getUrlDecoder();
         Map<String, String> result = new LinkedHashMap<String, String>();
         for (int i = 1; i < bodyLines.length; i++) {
             String[] pair = bodyLines[i].split("\\t", -1);
             if (pair.length != 2) throw new IllegalArgumentException("Malformed save entry");
             try {
-                String key = new String(decoder.decode(pair[0]), StandardCharsets.UTF_8);
-                String value = new String(decoder.decode(pair[1]), StandardCharsets.UTF_8);
+                String key = fromHex(pair[0]);
+                String value = fromHex(pair[1]);
                 if (key.isEmpty() || key.length() > MAX_KEY_LENGTH
                         || value.length() > MAX_VALUE_LENGTH || result.containsKey(key)) {
                     throw new IllegalArgumentException("Invalid or duplicate save key");
@@ -98,4 +95,28 @@ public final class PortableSaveCodec {
         if (result.isEmpty()) throw new IllegalArgumentException("Empty save");
         return result;
     }
+
+    private static String toHex(String value) {
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        char[] digits = "0123456789abcdef".toCharArray();
+        StringBuilder out = new StringBuilder(bytes.length * 2);
+        for (byte item : bytes) {
+            int valueByte = item & 0xff;
+            out.append(digits[valueByte >>> 4]).append(digits[valueByte & 0x0f]);
+        }
+        return out.toString();
+    }
+
+    private static String fromHex(String value) {
+        if ((value.length() & 1) != 0) throw new IllegalArgumentException("Invalid hex value");
+        byte[] bytes = new byte[value.length() / 2];
+        for (int i = 0; i < bytes.length; i++) {
+            int high = Character.digit(value.charAt(i * 2), 16);
+            int low = Character.digit(value.charAt(i * 2 + 1), 16);
+            if (high < 0 || low < 0) throw new IllegalArgumentException("Invalid hex value");
+            bytes[i] = (byte) ((high << 4) | low);
+        }
+        return new String(bytes, StandardCharsets.UTF_8);
+    }
+
 }
