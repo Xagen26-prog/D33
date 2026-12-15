@@ -1371,7 +1371,10 @@ public final class DesktopPlatformSmokeTest {
 
         boolean checksumRejected = false;
         try {
-            com.ashencrusade.core.PortableSaveCodec.decode(encoded.replace("17", "18"));
+            int firstEntry = encoded.indexOf('\\n') + 1;
+            char replacement = encoded.charAt(firstEntry) == '0' ? '1' : '0';
+            String corrupted = encoded.substring(0, firstEntry) + replacement + encoded.substring(firstEntry + 1);
+            com.ashencrusade.core.PortableSaveCodec.decode(corrupted);
         } catch (IllegalArgumentException expected) {
             checksumRejected = true;
         }
