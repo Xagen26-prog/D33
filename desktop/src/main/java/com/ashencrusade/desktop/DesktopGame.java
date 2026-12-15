@@ -169,6 +169,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             companion.reset();
         }
         recalculateGearStats();
+        attackCooldown = skillCooldown = dashCooldown = healCooldown = dashTime = 0f;
         playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
         playerShots.clear(); enemyShots.clear(); enemies.clear();
         generateTown();
