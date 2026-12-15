@@ -1,0 +1,236 @@
+package com.ashencrusade.desktop;
+
+import com.ashencrusade.core.EnemyBrain;
+import com.ashencrusade.core.GameEntities;
+
+import java.awt.AlphaComposite;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RadialGradientPaint;
+import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
+import java.awt.image.BufferedImage;
+import java.util.List;
+
+/** Java2D world VFX: soft additive glows, projectile trails, ambient motes and radial lighting. */
+final class DesktopVfxRenderer {
+    private static BufferedImage lightBuffer;
+    private DesktopVfxRenderer() { }
+
+    static void drawWorld(Graphics2D g, int width, int height, float cameraX, float cameraY,
+                          float time, boolean inTown, int floor, float playerX, float playerY,
+                          List<GameEntities.Enemy> enemies,
+                          List<GameEntities.PlayerProjectile> playerShots,
+                          List<GameEntities.Projectile> enemyShots,
+                          List<DesktopLootSystem.Drop> drops) {
+        Graphics2D fx = (Graphics2D) g.create();
+        try {
+            fx.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            drawEnvironment(fx, width, height, cameraX, cameraY, time, inTown, floor);
+            drawLootGlows(fx, cameraX, cameraY, time, drops);
+            drawEnemyGlows(fx, cameraX, cameraY, time, enemies);
+            drawProjectiles(fx, cameraX, cameraY, time, playerShots, enemyShots);
+            drawPlayerAura(fx, playerX - cameraX, playerY - cameraY, time);
+            drawLighting(g, width, height, cameraX, cameraY, time, inTown, floor,
+                    playerX, playerY, enemies, playerShots, enemyShots, drops);
+            drawMotes(fx, width, height, time, inTown, floor);
+        } finally {
+            fx.dispose();
+        }
+    }
+
+    private static void drawEnvironment(Graphics2D g, int w, int h, float cx, float cy,
+                                        float time, boolean town, int floor) {
+        if (town) {
+            float px = DesktopTownSystem.portalX(48, 48f) - cx;
+            float py = DesktopTownSystem.portalY(48, 48f) - cy;
+            glow(g, px, py, 82f + (float)Math.sin(time * 3f) * 7f,
+                    new Color(65, 155, 255, 115), new Color(65, 155, 255, 0));
+            for (int i = 0; i < DesktopTownSystem.NPC_COUNT; i++) {
+                float nx = DesktopTownSystem.npcX(i, 48, 48f) - cx;
+                float ny = DesktopTownSystem.npcY(i, 48, 48f) - cy;
+                glow(g, nx, ny - 30, 48, new Color(255, 183, 92, 48), new Color(255, 183, 92, 0));
+            }
+        } else {
+            // Subtle drifting ember haze gives the dungeon a living atmosphere.
+            for (int i = 0; i < 7; i++) {
+                float wx = (float)(7 + i * 5 + Math.sin(time * .17 + i * 2.1) * 1.8) * 48f;
+                float wy = (float)(9 + (i * 13 + floor * 3) % 29) * 48f;
+                float sx = wx - cx, sy = wy - cy;
+                if (sx > -100 && sx < w + 100 && sy > -100 && sy < h + 100)
+                    glow(g, sx, sy, 38, new Color(255, 112, 48, 28), new Color(255, 112, 48, 0));
+            }
+        }
+    }
+
+    private static void drawLootGlows(Graphics2D g, float cx, float cy, float time,
+                                      List<DesktopLootSystem.Drop> drops) {
+        for (DesktopLootSystem.Drop d : drops) {
+            float x = d.x - cx, y = d.y - cy + (float)Math.sin(time * 3f + d.x) * 2f;
+            Color color = d.kind == 0 ? new Color(255, 205, 72, 120)
+                    : d.kind == 1 ? new Color(92, 235, 145, 130)
+                    : rarityColor(d.item == null ? 0 : d.item.rarity, 130);
+            glow(g, x, y, d.kind == 2 ? 34 : 24, color, new Color(color.getRed(), color.getGreen(), color.getBlue(), 0));
+            g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 210));
+            g.fill(new Ellipse2D.Float(x - 4, y - 4, 8, 8));
+        }
+    }
+
+    private static Color rarityColor(int rarity, int alpha) {
+        if (rarity >= 3) return new Color(255, 116, 55, alpha);
+        if (rarity == 2) return new Color(255, 210, 72, alpha);
+        if (rarity == 1) return new Color(94, 160, 255, alpha);
+        return new Color(205, 210, 220, alpha);
+    }
+
+    private static void drawEnemyGlows(Graphics2D g, float cx, float cy, float time,
+                                       List<GameEntities.Enemy> enemies) {
+        for (GameEntities.Enemy e : enemies) {
+            if (e.dead) continue;
+            float x = e.x - cx, y = e.y - cy - e.r * .5f;
+            if (e.type == EnemyBrain.BOSS) {
+                Color boss = e.bossPhase >= 3 ? new Color(255, 70, 55, 125)
+                        : e.bossPhase == 2 ? new Color(255, 150, 65, 105)
+                        : new Color(170, 95, 255, 100);
+                glow(g, x, y, e.r * (2.1f + .08f * (float)Math.sin(time * 5f)), boss,
+                        new Color(boss.getRed(), boss.getGreen(), boss.getBlue(), 0));
+                if (e.bossWarn > 0f) {
+                    g.setColor(new Color(255, 70, 55, 105));
+                    g.setStroke(new java.awt.BasicStroke(2.5f));
+                    float radius = e.r + 18f + (0.75f - e.bossWarn) * 24f;
+                    g.draw(new Ellipse2D.Float(x - radius, y - radius, radius * 2, radius * 2));
+                }
+            } else if (e.elite) {
+                Color elite = e.eliteAffix == 0 ? new Color(100, 160, 255, 90)
+                        : e.eliteAffix == 1 ? new Color(255, 205, 70, 95)
+                        : new Color(185, 115, 255, 95);
+                glow(g, x, y, e.r * 1.8f, elite,
+                        new Color(elite.getRed(), elite.getGreen(), elite.getBlue(), 0));
+            } else if (e.aggro) {
+                Color alert = new Color(235, 65, 55, 35);
+                glow(g, x, y, e.r * 1.4f, alert, new Color(235, 65, 55, 0));
+            }
+        }
+    }
+
+    private static void drawProjectiles(Graphics2D g, float cx, float cy, float time,
+                                        List<GameEntities.PlayerProjectile> friendly,
+                                        List<GameEntities.Projectile> hostile) {
+        for (GameEntities.PlayerProjectile p : friendly) {
+            float x = p.x - cx, y = p.y - cy;
+            float speed = (float)Math.hypot(p.vx, p.vy);
+            float ux = speed > .001f ? p.vx / speed : 1f;
+            float uy = speed > .001f ? p.vy / speed : 0f;
+            Color c = p.kind == 0 ? new Color(70, 170, 255) : new Color(255, 210, 95);
+            g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 90));
+            g.setStroke(new java.awt.BasicStroke(p.kind == 0 ? 9f : 5f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+            g.drawLine(Math.round(x - ux * 26), Math.round(y - uy * 26), Math.round(x), Math.round(y));
+            glow(g, x, y, p.kind == 0 ? 26 : 20,
+                    new Color(c.getRed(), c.getGreen(), c.getBlue(), 125),
+                    new Color(c.getRed(), c.getGreen(), c.getBlue(), 0));
+            g.setColor(c); g.fill(new Ellipse2D.Float(x - 4.5f, y - 4.5f, 9, 9));
+            g.setColor(new Color(245, 250, 255, 220));
+            g.fill(new Ellipse2D.Float(x - 1.8f, y - 1.8f, 3.6f, 3.6f));
+        }
+        for (GameEntities.Projectile p : hostile) {
+            float x = p.x - cx, y = p.y - cy;
+            float speed = (float)Math.hypot(p.vx, p.vy);
+            float ux = speed > .001f ? p.vx / speed : -1f;
+            float uy = speed > .001f ? p.vy / speed : 0f;
+            g.setColor(new Color(255, 91, 48, 95));
+            g.setStroke(new java.awt.BasicStroke(8f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+            g.drawLine(Math.round(x - ux * 22), Math.round(y - uy * 22), Math.round(x), Math.round(y));
+            glow(g, x, y, 27, new Color(255, 82, 35, 145), new Color(255, 82, 35, 0));
+            g.setColor(new Color(255, 125, 55)); g.fill(new Ellipse2D.Float(x - 5, y - 5, 10, 10));
+            g.setColor(new Color(255, 230, 160)); g.fill(new Ellipse2D.Float(x - 2, y - 2, 4, 4));
+        }
+    }
+
+    private static void drawPlayerAura(Graphics2D g, float x, float y, float time) {
+        float pulse = 1f + .08f * (float)Math.sin(time * 4f);
+        glow(g, x, y, 42f * pulse, new Color(85, 145, 255, 32), new Color(85, 145, 255, 0));
+    }
+
+    private static void drawLighting(Graphics2D target, int w, int h, float cx, float cy,
+                                     float time, boolean town, int floor, float px, float py,
+                                     List<GameEntities.Enemy> enemies,
+                                     List<GameEntities.PlayerProjectile> friendly,
+                                     List<GameEntities.Projectile> hostile,
+                                     List<DesktopLootSystem.Drop> drops) {
+        if (lightBuffer == null || lightBuffer.getWidth() != w || lightBuffer.getHeight() != h)
+            lightBuffer = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D mask = lightBuffer.createGraphics();
+        try {
+            mask.setComposite(AlphaComposite.Src);
+            mask.setColor(town ? new Color(9, 14, 25, 112) : new Color(5, 4, 12, 174));
+            mask.fillRect(0, 0, w, h);
+            mask.setComposite(AlphaComposite.DstOut);
+            mask.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            float flicker = 1f + .035f * (float)Math.sin(time * 11f);
+            cutLight(mask, px - cx, py - cy, (town ? 285f : 235f) * flicker);
+            if (town) {
+                cutLight(mask, DesktopTownSystem.portalX(48, 48f) - cx,
+                        DesktopTownSystem.portalY(48, 48f) - cy, 205f);
+                for (int i = 0; i < DesktopTownSystem.NPC_COUNT; i++)
+                    cutLight(mask, DesktopTownSystem.npcX(i, 48, 48f) - cx,
+                            DesktopTownSystem.npcY(i, 48, 48f) - cy, 105f);
+            } else {
+                for (int i = 0; i < 6; i++) {
+                    float tx = (8 + i * 5) * 48f;
+                    float ty = (9 + ((i * 11 + floor * 3) % 28)) * 48f;
+                    cutLight(mask, tx - cx, ty - cy, 72f);
+                }
+            }
+            for (GameEntities.Enemy e : enemies) if (!e.dead && e.type == EnemyBrain.BOSS)
+                cutLight(mask, e.x - cx, e.y - cy, 150f);
+            for (GameEntities.PlayerProjectile p : friendly) cutLight(mask, p.x - cx, p.y - cy, 58f);
+            for (GameEntities.Projectile p : hostile) cutLight(mask, p.x - cx, p.y - cy, 58f);
+            for (DesktopLootSystem.Drop d : drops)
+                if (d.kind == 2 && d.item != null && d.item.rarity >= 2)
+                    cutLight(mask, d.x - cx, d.y - cy, 65f);
+        } finally {
+            mask.dispose();
+        }
+        target.drawImage(lightBuffer, 0, 0, null);
+    }
+
+    private static void cutLight(Graphics2D g, float x, float y, float radius) {
+        if (radius <= 0f) return;
+        g.setPaint(new RadialGradientPaint(x, y, radius,
+                new float[]{0f, .58f, 1f},
+                new Color[]{new Color(0, 0, 0, 238), new Color(0, 0, 0, 125),
+                        new Color(0, 0, 0, 0)}));
+        g.fill(new Ellipse2D.Float(x - radius, y - radius, radius * 2, radius * 2));
+    }
+
+    private static void drawMotes(Graphics2D g, int w, int h, float time, boolean town, int floor) {
+        for (int i = 0; i < 42; i++) {
+            float seedX = ((hash(i * 73 + floor * 17) & 0x7fffffff) % 10000) / 10000f;
+            float seedY = ((hash(i * 131 + 9) & 0x7fffffff) % 10000) / 10000f;
+            float speed = 5f + (i % 7) * 1.7f;
+            float x = (seedX * w + time * speed * (town ? .32f : .52f)) % Math.max(1, w);
+            float y = (seedY * h - time * speed * .42f) % Math.max(1, h);
+            if (y < 0) y += h;
+            float alpha = .12f + .18f * (float)Math.sin(time * 1.8f + i * 1.7f);
+            Color c = town ? new Color(255, 222, 150, Math.max(0, Math.min(255, (int)(alpha * 255))))
+                    : new Color(255, 133, 73, Math.max(0, Math.min(255, (int)(alpha * 255))));
+            g.setColor(c);
+            float r = 1f + (i % 3) * .55f;
+            g.fill(new Ellipse2D.Float(x, y, r * 2, r * 2));
+        }
+    }
+
+    private static int hash(int x) {
+        x ^= x >>> 16; x *= 0x7feb352d; x ^= x >>> 15; x *= 0x846ca68b; x ^= x >>> 16;
+        return x;
+    }
+
+    private static void glow(Graphics2D g, float x, float y, float radius, Color center, Color edge) {
+        if (radius <= 0f) return;
+        g.setPaint(new RadialGradientPaint(x, y, radius,
+                new float[]{0f, .45f, 1f},
+                new Color[]{center, new Color(center.getRed(), center.getGreen(), center.getBlue(),
+                        Math.max(0, center.getAlpha() / 3)), edge}));
+        g.fill(new Ellipse2D.Float(x - radius, y - radius, radius * 2, radius * 2));
+    }
+}
