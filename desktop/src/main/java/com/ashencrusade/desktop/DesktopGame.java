@@ -269,9 +269,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             attackCooldown = 0.32f / Math.max(0.25f, attackStats.attackSpeed);
         }
         if (skill && skillCooldown <= 0f) {
+            DesktopLootSystem.Stats skillStats = currentStats();
             for (GameEntities.Enemy enemy : enemies) {
                 if (!enemy.dead && GameMath.distanceSquared(playerX, playerY, enemy.x, enemy.y) < 190f * 190f) {
-                    DesktopLootSystem.Stats skillStats = currentStats();
                     damageEnemy(enemy, (42f + level * 5f) * skillStats.skillPower);
                 }
             }
@@ -558,9 +558,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private void damageEnemy(GameEntities.Enemy enemy, float damage) {
         if (enemy.dead) return;
-        float dealt = GameCombat.outgoingDamage(damage, 1f, 0.92f + random.nextFloat() * 0.16f, 1f);
-        enemy.hp -= dealt;
         DesktopLootSystem.Stats combatStats = currentStats();
+        float criticalMultiplier = random.nextFloat() < Math.max(0f, Math.min(0.75f, combatStats.crit / 100f)) ? 1.5f : 1f;
+        float dealt = GameCombat.outgoingDamage(damage, criticalMultiplier, 0.92f + random.nextFloat() * 0.16f, 1f);
+        enemy.hp -= dealt;
         if (combatStats.lifeSteal > 0f) hp = Math.min(maxHp, hp + dealt * combatStats.lifeSteal / 100f);
         if (enemy.hp <= 0f) {
             enemy.dead = true;
