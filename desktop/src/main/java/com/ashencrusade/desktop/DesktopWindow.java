@@ -6,6 +6,7 @@ import java.awt.Canvas;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.event.WindowFocusListener;
 
 /** Window and lifecycle host for the Java2D desktop port. */
 public final class DesktopWindow implements AutoCloseable {
@@ -14,12 +15,12 @@ public final class DesktopWindow implements AutoCloseable {
     private final DesktopInput input;
     private final DesktopGameLoop loop;
 
-    public DesktopWindow(String title, DesktopGameLoop.Game game) {
+    public DesktopWindow(String title, DesktopGameLoop.Game game, DesktopInput input) {
         if (game == null) throw new IllegalArgumentException("game callback is required");
+        if (input == null) throw new IllegalArgumentException("shared game input is required");
         frame = new JFrame(title);
         canvas = new Canvas();
-        input = new DesktopInput();
-        input.attach(canvas);
+        this.input = bindInput(canvas, input);
         loop = new DesktopGameLoop(canvas, game);
 
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
@@ -29,7 +30,15 @@ public final class DesktopWindow implements AutoCloseable {
         frame.setLocationRelativeTo(null);
         frame.addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) { close(); }
+            @Override public void windowOpened(WindowEvent e) { canvas.requestFocusInWindow(); }
+            @Override public void windowActivated(WindowEvent e) { canvas.requestFocusInWindow(); }
         });
+    }
+
+    static DesktopInput bindInput(Canvas canvas, DesktopInput input) {
+        if (canvas == null || input == null) throw new IllegalArgumentException("canvas and shared input are required");
+        input.attach(canvas);
+        return input;
     }
 
     public DesktopInput input() { return input; }

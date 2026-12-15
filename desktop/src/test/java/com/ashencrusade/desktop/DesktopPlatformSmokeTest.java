@@ -23,6 +23,7 @@ public final class DesktopPlatformSmokeTest {
 
     public static void main(String[] args) throws Exception {
         verifiesInputAndFocusHandling();
+        verifiesWindowUsesTheGameInput();
         verifiesPersistentPreferences();
         verifiesDesktopCampaignProgression();
         verifiesSharedGameMath();
@@ -60,6 +61,20 @@ public final class DesktopPlatformSmokeTest {
                 System.currentTimeMillis(), 0, KeyEvent.VK_W, 'w'));
         input.mouseReleased(new MouseEvent(canvas, MouseEvent.MOUSE_RELEASED,
                 System.currentTimeMillis(), 0, 123, 234, 1, false, MouseEvent.BUTTON1));
+    }
+
+    private static void verifiesWindowUsesTheGameInput() {
+        Canvas canvas = new Canvas();
+        DesktopInput gameInput = new DesktopInput();
+        DesktopInput windowInput = DesktopWindow.bindInput(canvas, gameInput);
+        require(windowInput == gameInput, "Window created a different input object from the game");
+
+        DesktopGame game = new DesktopGame(gameInput, new DesktopSaveStore());
+        windowInput.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
+        game.update(1f / 60f);
+        require(game.isPlaying(), "Enter from the window input did not start the game");
+        windowInput.clear();
     }
 
     private static void verifiesPersistentPreferences() throws Exception {
