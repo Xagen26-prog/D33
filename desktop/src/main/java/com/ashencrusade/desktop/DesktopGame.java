@@ -42,7 +42,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final DesktopProgression progression = new DesktopProgression();
     private final DesktopCharacterSystems character = new DesktopCharacterSystems();
     private final DesktopLootSystem loot = new DesktopLootSystem();
-    private int previousEquipKey;
+    private int previousEquipKey, selectedGearSlot;
+    private boolean previousU, previousR, previousJ, previousM, previousZ, previousX, previousV, previousB;
     private int characterPanel;
     private float playerX = MAP_W * TILE * 0.5f, playerY = MAP_H * TILE * 0.5f;
     private float hp = 120f, maxHp = 120f, attackCooldown, skillCooldown, dashCooldown;
@@ -90,7 +91,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP);
             else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
             if (claim && !previousC) claimAchievements();
-            if (characterPanel == 1) updateEquipmentHotkeys();
+            if (characterPanel == 1) { updateEquipmentHotkeys(); updateSmithJewelerHotkeys(); }
         }
 
         previousMouse = mouse;
@@ -221,7 +222,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             movePlayer(aim[0] * 220f * dt * 4f, aim[1] * 220f * dt * 4f);
             dashCooldown = 3.2f;
         } else if (moveLength > 0f) {
-            movePlayer(direction[0] * 210f * dt, direction[1] * 210f * dt);
+            float moveBonus = 1f + loot.stats(character.heroClass(), level, 120f).movePercent / 100f;\n            movePlayer(direction[0] * 210f * moveBonus * dt, direction[1] * 210f * moveBonus * dt);
         }
 
         float[] aim = aimDirection();
@@ -280,6 +281,40 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (loot.equipBagItem(key - 1)) { recalculateGearStats(); saveCampaign(); }
         }
         previousEquipKey = key;
+    }
+
+    private void updateSmithJewelerHotkeys() {
+        for (int i = 0; i < 6; i++) if (input.isKeyDown(java.awt.event.KeyEvent.VK_F1 + i)) selectedGearSlot = i;
+        boolean u=input.isKeyDown(java.awt.event.KeyEvent.VK_U), r=input.isKeyDown(java.awt.event.KeyEvent.VK_R);
+        boolean j=input.isKeyDown(java.awt.event.KeyEvent.VK_J), m=input.isKeyDown(java.awt.event.KeyEvent.VK_M);
+        boolean z=input.isKeyDown(java.awt.event.KeyEvent.VK_Z), x=input.isKeyDown(java.awt.event.KeyEvent.VK_X);
+        boolean v=input.isKeyDown(java.awt.event.KeyEvent.VK_V), b=input.isKeyDown(java.awt.event.KeyEvent.VK_B);
+        if (u && !previousU) {
+            int cost=loot.upgradeEquipment(selectedGearSlot,gold);
+            if(cost>=0){gold-=cost;recalculateGearStats();banner="КУЗНЕЦ: ПРЕДМЕТ УЛУЧШЕН +"+loot.equipped(selectedGearSlot).plus;saveCampaign();}
+            else banner="КУЗНЕЦ: НЕТ ПРЕДМЕТА, ЗОЛОТА ИЛИ ДОСТИГНУТ +5";
+            waveBanner=1.6f;
+        }
+        if (r && !previousR) {
+            int cost=loot.reforgeEquipment(selectedGearSlot,gold,floor);
+            if(cost>=0){gold-=cost;recalculateGearStats();banner="КУЗНЕЦ: СВОЙСТВА ПЕРЕКОВАНЫ";saveCampaign();}
+            else banner="КУЗНЕЦ: НЕТ ПОДХОДЯЩЕГО ПРЕДМЕТА ИЛИ ЗОЛОТА";
+            waveBanner=1.6f;
+        }
+        if (j && !previousJ) { loot.cycleGemTier(); banner="ЮВЕЛИР: "+loot.selectedGemTierName(); waveBanner=1.2f; }
+        int gemType=z&&!previousZ?0:(x&&!previousX?1:(v&&!previousV?2:(b&&!previousB?3:-1)));
+        if(gemType>=0){
+            int cost=loot.socketGem(selectedGearSlot,gemType,gold);
+            if(cost>=0){gold-=cost;recalculateGearStats();banner="ЮВЕЛИР: САМОЦВЕТ УСТАНОВЛЕН";saveCampaign();}
+            else banner="ЮВЕЛИР: НЕТ СЛОТА ИЛИ ЗОЛОТА";
+            waveBanner=1.6f;
+        }
+        if(m&&!previousM){
+            if(loot.removeGem(selectedGearSlot)){recalculateGearStats();banner="ЮВЕЛИР: САМОЦВЕТ СНЯТ";saveCampaign();}
+            else banner="ЮВЕЛИР: В ЭТОМ ПРЕДМЕТЕ НЕТ САМОЦВЕТОВ";
+            waveBanner=1.5f;
+        }
+        previousU=u;previousR=r;previousJ=j;previousM=m;previousZ=z;previousX=x;previousV=v;previousB=b;
     }
 
     private void recalculateGearStats() {
@@ -390,7 +425,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             boolean hit = false;
             for (GameEntities.Enemy enemy : enemies) {
                 if (!enemy.dead && ProjectileMotion.overlaps(shot.x, shot.y, enemy.x, enemy.y, enemy.r + 5f)) {
-                    damageEnemy(enemy, 20f + level * 3f + loot.stats(character.heroClass(), level, 120f).damage);
+                    DesktopLootSystem.Stats gear = loot.stats(character.heroClass(), level, 120f);\n                    damageEnemy(enemy, (20f + level * 3f + gear.damage) * (1f + gear.damagePercent / 100f));
                     hit = true; break;
                 }
             }
@@ -604,7 +639,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             g.drawString("Экипировка (6 слотов):", x + 24, y + 112);
             for (int i = 0; i < DesktopCharacterSystems.EQUIPMENT_SLOTS; i++) {
                 DesktopLootSystem.Item worn = loot.equipped(i);
-                g.drawString((i + 1) + ". " + (worn == null ? "Пусто" : worn.name + " [" + worn.rarityName() + "]"), x + 34, y + 140 + i * 25);
+                g.drawString((i + 1) + ". " + (worn == null ? "Пусто" : worn.name + " +" + worn.plus + " [" + worn.rarityName() + "]") + (selectedGearSlot == i ? "  <" : ""), x + 34, y + 140 + i * 25);
             }
             g.drawString("Рюкзак (1–6: надеть предмет):", x + 24, y + 296);
             for (int i = 0; i < 6; i++) { DesktopLootSystem.Item item = loot.bagItem(i); g.drawString((i+1) + ". " + (item == null ? "Пусто" : item.name + " [" + item.rarityName() + "]"), x + 34 + (i%2)*250, y + 322 + (i/2)*22); }
