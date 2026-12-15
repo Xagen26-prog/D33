@@ -384,6 +384,9 @@ public final class DesktopPlatformSmokeTest {
                         && Math.abs(mageStats.skillPower - 1.25f) < 0.001f
                         && Math.abs(mageStats.crit - 5f) < 0.001f,
                 "Specialization modifiers were not applied to combat stats");
+        require(character.chooseSpecialization(1), "Stormweaver specialization selection failed");
+        require(Math.abs(loot.stats(1, 2, 120f, character.modifiers()).resourceGain - 40f) < 0.001f,
+                "Stormweaver resource regeneration modifier failed");
 
         require(character.chooseHero(2), "Ranger class selection failed");
         require(character.chooseSpecialization(2), "Beastbond specialization selection failed");
