@@ -53,7 +53,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private int storyPage;
     private boolean previousInteract, previousSpecialization;
     private float playerX = MAP_W * TILE * 0.5f, playerY = MAP_H * TILE * 0.5f;
-    private float hp = 120f, maxHp = 120f, attackCooldown, skillCooldown, dashCooldown;
+    private float hp = 120f, maxHp = 120f, resource = 100f, maxResource = 100f;
+    private float attackCooldown, skillCooldown, dashCooldown;
     private float invulnerable, hitFlash, waveBanner = 2.5f, elapsed;
     private boolean previousMouse, previousQ, previousE, previousP, previousEnter, previousEscape, previousC, previousInventory, previousTalent;
     private float aimX = 1f, aimY;
@@ -144,13 +145,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             potions = Math.max(0, saves.getInt("desktop-campaign-potions", 3));
             maxHp = 120f + (level - 1) * 12f;
             hp = Math.min(maxHp, Math.max(1f, saves.getFloat("desktop-campaign-hp", maxHp)));
+            resource = Math.max(0f, Math.min(maxResource, saves.getFloat("desktop-campaign-resource", maxResource)));
             progression.load(saves);
             character.load(saves);
             loot.load(saves);
             companion.load(saves);
         } else {
             floor = 1; level = 1; xp = 0; nextXp = 80; kills = 0; potions = 3; gold = 0;
-            maxHp = 120; hp = maxHp;
+            maxHp = 120; hp = maxHp; resource = maxResource;
             progression.reset();
             character.reset();
             loot.reset();
@@ -257,6 +259,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             return;
         }
 
+        DesktopLootSystem.Stats resourceStats = currentStats();
+        if (character.heroClass() != DesktopCharacterSystems.HERO_WARRIOR) {
+            float regen = character.heroClass() == DesktopCharacterSystems.HERO_MAGE ? 9f : 7f;
+            resource = Math.min(maxResource, resource + regen * (1f + resourceStats.resourceGain / 100f) * dt);
+        }
+
         float[] aim = aimDirection();
         aimX = aim[0]; aimY = aim[1];
         if (fire && attackCooldown <= 0f) {
@@ -268,7 +276,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             DesktopLootSystem.Stats attackStats = currentStats();
             attackCooldown = 0.32f / Math.max(0.25f, attackStats.attackSpeed);
         }
-        if (skill && skillCooldown <= 0f) {
+        if (skill && skillCooldown <= 0f && resource >= 30f) {
+            resource -= 30f;
             DesktopLootSystem.Stats skillStats = currentStats();
             for (GameEntities.Enemy enemy : enemies) {
                 if (!enemy.dead && GameMath.distanceSquared(playerX, playerY, enemy.x, enemy.y) < 190f * 190f) {
@@ -278,6 +287,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             skillCooldown = 6f * Math.max(0.4f, 1f - skillStats.cooldownReduction / 100f);
             banner = "ВОЛНА ЭНЕРГИИ";
             waveBanner = 0.9f;
+        }
+        if (skill && skillCooldown <= 0f && resource < 30f) {
+            banner = "НЕДОСТАТОЧНО РЕСУРСА — НУЖНО 30";
+            waveBanner = 1.1f;
         }
         if (potion && potions > 0 && hp < maxHp) {
             potions--;
@@ -536,7 +549,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     if (shot.comp) damageEnemy(enemy, (20f + level * 3f) * shot.mult);
                     else {
                         DesktopLootSystem.Stats gear = currentStats();
-                        damageEnemy(enemy, (20f + level * 3f + gear.damage) * (1f + gear.damagePercent / 100f));
+                        damageEnemy(enemy, (20f + level * 3f + gear.damage) * (1f + gear.damagePercent / 100f), true);
                     }
                     hit = true; break;
                 }
@@ -560,15 +573,25 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void damageEnemy(GameEntities.Enemy enemy, float damage) {
+        damageEnemy(enemy, damage, false);
+    }
+
+    private void damageEnemy(GameEntities.Enemy enemy, float damage, boolean generateResource) {
         if (enemy.dead) return;
         DesktopLootSystem.Stats combatStats = currentStats();
         float criticalMultiplier = random.nextFloat() < Math.max(0f, Math.min(0.75f, (5f + combatStats.crit) / 100f)) ? 2f : 1f;
         float dealt = GameCombat.outgoingDamage(damage, 1f, 0.92f + random.nextFloat() * 0.16f, criticalMultiplier);
         enemy.hp -= dealt;
         if (combatStats.lifeSteal > 0f) hp = Math.min(maxHp, hp + dealt * combatStats.lifeSteal / 100f);
+        if (generateResource && character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR) {
+            resource = Math.min(maxResource, resource + 7f * (1f + combatStats.resourceGain / 100f));
+        }
         if (enemy.hp <= 0f) {
             enemy.dead = true;
             kills++;
+            if (character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR) {
+                resource = Math.min(maxResource, resource + 4f * (1f + currentStats().resourceGain / 100f));
+            }
             loot.enemyDefeated(enemy.x, enemy.y, enemy.type == EnemyBrain.BOSS, enemy.elite, floor, character.heroClass());
             int reward = progression.onKill(enemy.type == EnemyBrain.BOSS, enemy.elite, level);
             gold += reward + (enemy.type == EnemyBrain.BOSS ? 75 : (enemy.elite ? 18 : 3 + random.nextInt(5)));
@@ -687,6 +710,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setColor(Color.WHITE); g.setFont(new Font("Dialog", Font.PLAIN, 13));
         g.drawString("Этаж " + floor + "   Уровень " + level + "   Опыт " + xp + "/" + nextXp, 28, 84);
         g.drawString("Убийства: " + kills + "   Зелья: " + potions + "   Золото: " + gold, 28, 116);
+        g.drawString("Ресурс: " + (int) resource + "/" + (int) maxResource, 28, 164);
         if (inTown) {
             g.drawString("EMBERFALL — WASD движение | F — поговорить / открыть портал", 28, 140);
             g.drawString("Орск: кузнец   Вейла: ювелир   Дросс: наёмники   Элоуэн: история", 28, height - 24);
@@ -713,6 +737,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         saves.putInt("desktop-campaign-gold", gold);
         saves.putInt("desktop-campaign-potions", potions);
         saves.putFloat("desktop-campaign-hp", hp);
+        saves.putFloat("desktop-campaign-resource", resource);
         progression.save(saves);
         character.save(saves);
         loot.save(saves);
