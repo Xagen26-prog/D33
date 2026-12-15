@@ -1371,7 +1371,7 @@ public final class DesktopPlatformSmokeTest {
 
         boolean checksumRejected = false;
         try {
-            int firstEntry = encoded.indexOf('\\n') + 1;
+            int firstEntry = encoded.indexOf('\n') + 1;
             char replacement = encoded.charAt(firstEntry) == '0' ? '1' : '0';
             String corrupted = encoded.substring(0, firstEntry) + replacement + encoded.substring(firstEntry + 1);
             com.ashencrusade.core.PortableSaveCodec.decode(corrupted);
