@@ -21,6 +21,7 @@ import com.ashencrusade.core.EnemyBrain;
 import com.ashencrusade.core.BossBrain;
 import com.ashencrusade.core.ProjectileMotion;
 import com.ashencrusade.core.GameEntities;
+import com.ashencrusade.core.TileMapCollision;
 
 import java.util.ArrayList;
 import java.util.Collections;
