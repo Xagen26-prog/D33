@@ -80,6 +80,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     public boolean isPlaying() { return state == 1; }
+    float experienceThreshold() { return nextXp; }
 
     @Override public void update(float dt) {
         elapsed += dt;
@@ -168,7 +169,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             loot.load(saves);
             companion.load(saves);
         } else {
-            floor = 1; level = 1; xp = 0; nextXp = 80; kills = 0; potions = 3; gold = 0;
+            floor = 1; level = 1; xp = 0; nextXp = INITIAL_XP_THRESHOLD; kills = 0; potions = 3; gold = 0;
             maxHp = 120; hp = maxHp; resource = maxResource;
             progression.reset();
             character.reset();
