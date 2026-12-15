@@ -1134,27 +1134,32 @@ public final class DesktopPlatformSmokeTest {
 
     private static void verifiesOrganicDungeonChambers() {
         int width = 48, height = 48;
-        int clippedCorners = 0;
-        for (long seed = 0; seed < 24; seed++) {
-            byte[] map = new byte[width * height];
-            BiomeMapGenerator.generate(map, width, height, 0, seed * 3571L + 19L);
-            int[][] rooms = BiomeMapGenerator.rooms(width, height, 0, seed * 3571L + 19L);
-            for (int[] room : rooms) {
-                int cx = room[0] + room[2] / 2, cy = room[1] + room[3] / 2;
-                require(map[cy * width + cx] != 0,
-                        "Organic chamber shape blocked its room center");
-                int[][] corners = {
-                        {room[0], room[1]},
-                        {room[0] + room[2] - 1, room[1]},
-                        {room[0], room[1] + room[3] - 1},
-                        {room[0] + room[2] - 1, room[1] + room[3] - 1}
-                };
-                for (int[] corner : corners)
-                    if (map[corner[1] * width + corner[0]] == 0) clippedCorners++;
+        for (int biome = 0; biome < 4; biome++) {
+            int clippedCorners = 0;
+            for (long seed = 0; seed < 24; seed++) {
+                long floorSeed = seed * 3571L + 19L;
+                byte[] map = new byte[width * height];
+                BiomeMapGenerator.generate(map, width, height, biome, floorSeed);
+                int[][] rooms = BiomeMapGenerator.rooms(width, height, biome, floorSeed);
+                for (int[] room : rooms) {
+                    int cx = room[0] + room[2] / 2, cy = room[1] + room[3] / 2;
+                    require(map[cy * width + cx] != 0,
+                            "Biome-specific chamber shape blocked its room center");
+                    int[][] corners = {
+                            {room[0], room[1]},
+                            {room[0] + room[2] - 1, room[1]},
+                            {room[0], room[1] + room[3] - 1},
+                            {room[0] + room[2] - 1, room[1] + room[3] - 1}
+                    };
+                    for (int[] corner : corners)
+                        if (map[corner[1] * width + corner[0]] == 0) clippedCorners++;
+                }
+                verifiesAllSeededRoomsAreConnected(map, width, height, rooms,
+                        "organic biome " + biome + " seed " + seed);
             }
+            require(clippedCorners > 0,
+                    "Biome " + biome + " should generate organically clipped chambers");
         }
-        require(clippedCorners > 0,
-                "Seeded dungeon chambers should include organically clipped corners");
     }
 
     private static void verifiesAllSeededRoomsAreConnected(byte[] map, int width, int height,
