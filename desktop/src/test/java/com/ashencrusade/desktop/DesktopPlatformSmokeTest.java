@@ -49,6 +49,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesAndroidStyleActorRendering();
         verifiesWindowsVfxAndLighting();
         verifiesDungeonTorchesAnimate();
+        verifiesBiomePalettesDiffer();
         verifiesDesktopCombatParticles();
         verifiesWindowsDamageFeedback();
         verifiesWindowsFloatingCombatText();
@@ -655,6 +656,27 @@ public final class DesktopPlatformSmokeTest {
                 if ((frame.getRGB(x, y) >>> 24) != 0) painted++;
         require(painted > 5000,
                 "Windows VFX renderer did not paint enough lighting, glows, motes and projectile effects");
+    }
+
+    private static void verifiesBiomePalettesDiffer() {
+        DesktopGraphics graphics = new DesktopGraphics();
+        BufferedImage[] frames = new BufferedImage[4];
+        byte[] map = new byte[3 * 3];
+        java.util.Arrays.fill(map, (byte) 1);
+        for (int biome = 0; biome < 4; biome++) {
+            frames[biome] = new BufferedImage(48, 48, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = frames[biome].createGraphics();
+            try {
+                graphics.drawTile(g, (byte) 1, false, 1, 1, map, 3, 3, 0, 0, 48, biome);
+            } finally { g.dispose(); }
+        }
+        int first = frames[0].getRGB(24, 24);
+        for (int biome = 1; biome < 4; biome++)
+            require(frames[biome].getRGB(24, 24) != first,
+                    "Dungeon biome " + biome + " reused the catacomb floor palette");
+        require(frames[1].getRGB(24, 24) != frames[2].getRGB(24, 24)
+                        && frames[2].getRGB(24, 24) != frames[3].getRGB(24, 24),
+                "Forest, ice and ash palettes are not visually distinct");
     }
 
     private static void verifiesDungeonTorchesAnimate() {
