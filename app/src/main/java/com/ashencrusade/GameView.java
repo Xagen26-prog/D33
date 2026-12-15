@@ -511,8 +511,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         tiles = new byte[N * N];
         seen = new boolean[N * N];
         rooms.clear();
-        BiomeMapGenerator.generate(tiles, N, N, biomeId());
-        int[][] generatedRooms = BiomeMapGenerator.rooms(N, N, biomeId());
+        long floorSeed = rnd.nextLong();
+        BiomeMapGenerator.generate(tiles, N, N, biomeId(), floorSeed);
+        int[][] generatedRooms = BiomeMapGenerator.rooms(N, N, biomeId(), floorSeed);
         for (int[] room : generatedRooms) rooms.add(room);
 
 

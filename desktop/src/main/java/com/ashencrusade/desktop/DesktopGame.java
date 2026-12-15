@@ -257,10 +257,11 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void generateMap() {
-        DesktopBiomeMapGenerator.generate(map, MAP_W, MAP_H, progression.biomeId(floor));
+        long floorSeed = random.nextLong();
+        BiomeMapGenerator.generate(map, MAP_W, MAP_H, progression.biomeId(floor), floorSeed);
         java.util.Arrays.fill(seen, false);
         townChannel = 0f;
-        dungeonRooms = BiomeMapGenerator.rooms(MAP_W, MAP_H, progression.biomeId(floor));
+        dungeonRooms = BiomeMapGenerator.rooms(MAP_W, MAP_H, progression.biomeId(floor), floorSeed);
         int[] first = dungeonRooms[0], last = dungeonRooms[dungeonRooms.length - 1];
         playerX = (first[0] + first[2] * 0.5f) * TILE;
         playerY = (first[1] + first[3] * 0.5f) * TILE;
