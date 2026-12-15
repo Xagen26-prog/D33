@@ -317,7 +317,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     if (distance < 118f + enemy.r) {
                         float facingDot = (dxToEnemy * aimX + dyToEnemy * aimY) / distance;
                         if (distance < enemy.r + 34f || facingDot > 0.3f) {
-                            damageEnemy(enemy, baseDamage, true);
+                            damageEnemy(enemy, baseDamage, true, 140f);
                         }
                     }
                 }
@@ -410,7 +410,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             for (GameEntities.Enemy enemy : enemies) {
                 if (!enemy.dead && GameMath.distanceSquared(playerX, playerY, enemy.x, enemy.y)
                         < (radius + enemy.r) * (radius + enemy.r)) {
-                    damageEnemy(enemy, baseDamage * multiplier);
+                    damageEnemy(enemy, baseDamage * multiplier, false, 420f);
                 }
             }
             banner = character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR
@@ -654,6 +654,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         List<GameEntities.Enemy> summoned = new ArrayList<>();
         for (GameEntities.Enemy enemy : enemies) {
             if (enemy.dead) continue;
+            enemy.hitFlash = Math.max(0f, enemy.hitFlash - dt);
             enemy.atkCd -= dt;
             float dx = playerX - enemy.x, dy = playerY - enemy.y;
             float distance = (float) Math.sqrt(dx * dx + dy * dy);
@@ -662,16 +663,20 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             EnemyBrain.Decision decision = EnemyBrain.decide(enemy.type, enemy.aggro, distance,
                     enemy.r, PLAYER_R, enemy.atkCd, enemy.type == EnemyBrain.BOSS ? 620f : 440f, sight);
             if (decision.wake) enemy.aggro = true;
+            float mx = 0f, my = 0f;
             if (decision.forward != 0f || decision.strafe != 0f) {
                 float[] dir = new float[2];
                 GameMath.normalizeDirection(dx, dy, dir);
-                float mx = dir[0] * decision.forward - dir[1] * decision.strafe;
-                float my = dir[1] * decision.forward + dir[0] * decision.strafe;
-                float step = enemy.speed * dt;
-                float nx = enemy.x + mx * step, ny = enemy.y + my * step;
-                if (!isBlocked(nx, enemy.y, enemy.r * 0.65f)) enemy.x = nx;
-                if (!isBlocked(enemy.x, ny, enemy.r * 0.65f)) enemy.y = ny;
+                mx = dir[0] * decision.forward - dir[1] * decision.strafe;
+                my = dir[1] * decision.forward + dir[0] * decision.strafe;
             }
+            float nx = enemy.x + (mx * enemy.speed + enemy.kx) * dt;
+            float ny = enemy.y + (my * enemy.speed + enemy.ky) * dt;
+            if (!isBlocked(nx, enemy.y, enemy.r * 0.65f)) enemy.x = nx;
+            if (!isBlocked(enemy.x, ny, enemy.r * 0.65f)) enemy.y = ny;
+            float knockbackDamping = Math.min(1f, 9f * dt);
+            enemy.kx -= enemy.kx * knockbackDamping;
+            enemy.ky -= enemy.ky * knockbackDamping;
             if (decision.meleeAttack) {
                 enemy.atkCd = decision.nextAttackCooldown;
                 hurtPlayer(enemy.dmg);
@@ -795,11 +800,18 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void damageEnemy(GameEntities.Enemy enemy, float damage) {
-        damageEnemy(enemy, damage, false);
+        damageEnemy(enemy, damage, false, 0f);
     }
 
     private void damageEnemy(GameEntities.Enemy enemy, float damage, boolean generateResource) {
+        damageEnemy(enemy, damage, generateResource, 0f);
+    }
+
+    private void damageEnemy(GameEntities.Enemy enemy, float damage, boolean generateResource, float knockback) {
         if (enemy.dead) return;
+        enemy.aggro = true;
+        enemy.hitFlash = 0.1f;
+        if (knockback > 0f) applyKnockback(enemy, playerX, playerY, knockback);
         DesktopLootSystem.Stats combatStats = currentStats();
         float criticalMultiplier = random.nextFloat() < Math.max(0f, Math.min(0.75f, (5f + combatStats.crit) / 100f)) ? 2f : 1f;
         float dealt = GameCombat.outgoingDamage(damage, 1f, 0.9f + random.nextFloat() * 0.2f, criticalMultiplier);
@@ -833,6 +845,15 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             }
             saveCampaign();
         }
+    }
+
+    static void applyKnockback(GameEntities.Enemy enemy, float sourceX, float sourceY, float amount) {
+        float[] direction = new float[2];
+        GameMath.normalizeDirection(enemy.x - sourceX, enemy.y - sourceY, direction);
+        float scale = enemy.type == EnemyBrain.BOSS ? 0.15f
+                : (enemy.type == EnemyBrain.BRUTE ? 0.5f : 1f);
+        enemy.kx += direction[0] * amount * scale;
+        enemy.ky += direction[1] * amount * scale;
     }
 
     private void hurtPlayer(float damage) {
@@ -896,9 +917,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) {
             float x = enemy.x - cameraX, y = enemy.y - cameraY;
-            g.setColor(enemy.type == EnemyBrain.BOSS ? new Color(155, 65, 45)
+            g.setColor(enemy.hitFlash > 0f ? Color.WHITE
+                    : (enemy.type == EnemyBrain.BOSS ? new Color(155, 65, 45)
                     : (enemy.elite ? new Color(190, 145, 55)
-                    : (enemy.type == EnemyBrain.ARCHER ? new Color(170, 125, 70) : new Color(135, 75, 85))));
+                    : (enemy.type == EnemyBrain.ARCHER ? new Color(170, 125, 70) : new Color(135, 75, 85)))));
             g.fill(new Ellipse2D.Float(x - enemy.r, y - enemy.r, enemy.r * 2, enemy.r * 2));
             g.setColor(Color.BLACK); g.draw(new Ellipse2D.Float(x - enemy.r, y - enemy.r, enemy.r * 2, enemy.r * 2));
             float barW = enemy.r * 2f;
