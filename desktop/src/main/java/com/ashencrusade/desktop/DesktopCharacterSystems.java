@@ -16,6 +16,7 @@ public final class DesktopCharacterSystems {
             MOD_COMPANION = 12, MOD_COUNT = 13;
     public static final int INVENTORY_SIZE = 24, EQUIPMENT_SLOTS = 6, GEM_TYPES = 4, GEM_TIER_COUNT = 3;
 
+    public static final String[] HERO_NAMES = {"Воин", "Маг", "Ловчий"};
     public static final String[][] SPECIALIZATIONS = {
             {"Берсерк", "Страж", "Полководец"},
             {"Маг углей", "Ткач бури", "Хранитель тумана"},
