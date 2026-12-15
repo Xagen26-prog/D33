@@ -320,6 +320,7 @@ final class Renderer {
                     if (!g.inTown) {
                         fill.setColor(biomeTint(g.biomeId(), 0x42));
                         c.drawRect(rect, fill);
+                        drawBiomeFloorProps(c, tx, ty, l, t, ts, g.biomeId());
                     }
                 } else {
                     boolean below = ty + 1 < n && g.tiles[(ty + 1) * n + tx] != 0;
@@ -366,6 +367,102 @@ final class Renderer {
             default: rgb = 0x008A74A4; break; // Forgotten catacombs
         }
         return (alpha << 24) | rgb;
+    }
+
+    /**
+     * Deterministic biome props are drawn on walkable floor tiles only.
+     * They are decorative and never modify collision or dungeon generation.
+     */
+    void drawBiomeFloorProps(Canvas c, int tx, int ty, float x, float y, float size, int biome) {
+        int h = hash(tx * 3 + 17, ty * 5 - 11);
+        if (h % 5 != 0) return;
+        int variant = (h >>> 7) & 3;
+        float u = size / 48f;
+        float left = x + 5f * u, top = y + 5f * u;
+        float cx = x + size * 0.5f, cy = y + size * 0.5f;
+        Paint.Style oldFill = fill.getStyle();
+        Paint.Style oldStroke = stroke.getStyle();
+        float oldWidth = stroke.getStrokeWidth();
+        fill.setStyle(Paint.Style.FILL);
+        stroke.setStyle(Paint.Style.STROKE);
+        if (biome == 1) {
+            // Black forest: creeping roots and tiny luminous fungi.
+            stroke.setStrokeWidth(2.4f * u);
+            stroke.setColor(0xB226492B);
+            float edge = (variant & 1) == 0 ? x + 2f * u : x + size - 2f * u;
+            c.drawLine(edge, y + 8f * u, cx, y + 22f * u, stroke);
+            c.drawLine(cx, y + 22f * u, x + ((variant & 1) == 0 ? 17f : 31f) * u,
+                    y + 42f * u, stroke);
+            stroke.setColor(0xB2598743);
+            c.drawLine(edge, y + 8f * u, cx, y + 22f * u, stroke);
+            if (variant == 0 || variant == 2) {
+                float bob = (float) Math.sin(time * 2.2f + tx * 0.7f + ty) * 1.4f * u;
+                fill.setColor(0xD282CD67);
+                c.drawOval(x + 29f * u, y + 29f * u + bob, x + 36f * u, y + 34f * u + bob, fill);
+                c.drawOval(x + 36f * u, y + 33f * u + bob, x + 41f * u, y + 37f * u + bob, fill);
+                fill.setColor(0xDCD5FFA6);
+                c.drawCircle(x + 32f * u, y + 31f * u + bob, 1.3f * u, fill);
+            }
+        } else if (biome == 2) {
+            // Frozen crypts: faceted crystal cluster with a moving glint.
+            float base = y + 42f * u;
+            float crystalX = cx + (variant - 1.5f) * 3f * u;
+            fill.setColor(0xB0458BB7);
+            path.reset();
+            path.moveTo(crystalX - 10f*u, base); path.lineTo(crystalX - 5f*u, base - 20f*u);
+            path.lineTo(crystalX - 3f*u, base); path.close(); c.drawPath(path, fill);
+            path.reset();
+            path.moveTo(crystalX - 3f*u, base); path.lineTo(crystalX + 3f*u, base - 28f*u);
+            path.lineTo(crystalX + 8f*u, base); path.close(); c.drawPath(path, fill);
+            path.reset();
+            path.moveTo(crystalX + 4f*u, base); path.lineTo(crystalX + 10f*u, base - 16f*u);
+            path.lineTo(crystalX + 14f*u, base); path.close(); c.drawPath(path, fill);
+            stroke.setStrokeWidth(1.2f * u);
+            stroke.setColor(0xD2C3EBFF);
+            c.drawLine(crystalX + 3f*u, base - 26f*u, crystalX + 3f*u, base - 3f*u, stroke);
+            c.drawLine(crystalX - 5f*u, base - 17f*u, crystalX - 4f*u, base - 3f*u, stroke);
+            float shimmer = 0.5f + 0.5f * (float) Math.sin(time * 2.7f + tx * 0.8f + ty * 0.55f);
+            fill.setColor(((65 + (int)(shimmer * 150)) << 24) | 0x00E8FAFF);
+            c.drawCircle(crystalX + 3f*u, base - 20f*u, 2f*u, fill);
+        } else if (biome == 3) {
+            // Ashen wastes: glowing fissures and charred splinters.
+            stroke.setStrokeWidth(2.2f * u);
+            stroke.setColor(0xBE5F2A1E);
+            c.drawLine(x + 7f*u, y + 10f*u, x + 19f*u, y + 22f*u, stroke);
+            c.drawLine(x + 19f*u, y + 22f*u, x + 13f*u, y + 37f*u, stroke);
+            c.drawLine(x + 19f*u, y + 22f*u, x + 39f*u, y + 32f*u, stroke);
+            stroke.setStrokeWidth(1f * u);
+            stroke.setColor(0xC0FF6F36);
+            c.drawLine(x + 8f*u, y + 10f*u, x + 19f*u, y + 22f*u, stroke);
+            c.drawLine(x + 19f*u, y + 22f*u, x + 14f*u, y + 34f*u, stroke);
+            float glow = 0.65f + 0.35f * (float) Math.sin(time * 3.1f + tx + ty * 0.4f);
+            fill.setColor(((Math.max(35, Math.min(150, (int)(glow * 150))) << 24)) | 0x00FFA04C);
+            c.drawCircle(x + 19f*u, y + 22f*u, 2.5f*u, fill);
+            path.reset();
+            path.moveTo(x + 30f*u, y + 8f*u); path.lineTo(x + 38f*u, y + 17f*u);
+            path.lineTo(x + 34f*u, y + 20f*u); path.close();
+            fill.setColor(0xC0342722); c.drawPath(path, fill);
+        } else {
+            // Forgotten catacombs: old rune circles and a wandering spark.
+            float pulse = 0.5f + 0.5f * (float) Math.sin(time * 2.1f + tx * 0.45f + ty * 0.6f);
+            stroke.setStrokeWidth(1.5f * u);
+            stroke.setColor(((90 + (int)(pulse * 95)) << 24) | 0x00937A5B);
+            c.drawCircle(cx, cy, 12f*u, stroke);
+            c.drawCircle(cx, cy, 7f*u, stroke);
+            c.drawLine(cx, y + 10f*u, cx, y + 38f*u, stroke);
+            c.drawLine(x + 10f*u, cy, x + 38f*u, cy, stroke);
+            double angle = time * 0.9 + tx * 0.7 + ty;
+            float sparkX = cx + (float)Math.cos(angle) * 13f*u;
+            float sparkY = cy + (float)Math.sin(angle) * 13f*u;
+            fill.setColor(((80 + (int)(pulse * 150)) << 24) | 0x00DAC69B);
+            c.drawCircle(sparkX, sparkY, 2f*u, fill);
+            stroke.setColor(0xA0CDBEA0);
+            c.drawLine(x + 5f*u, y + 40f*u, x + 16f*u, y + 35f*u, stroke);
+            c.drawLine(x + 13f*u, y + 35f*u, x + 17f*u, y + 37f*u, stroke);
+        }
+        fill.setStyle(oldFill);
+        stroke.setStyle(oldStroke);
+        stroke.setStrokeWidth(oldWidth);
     }
 
     /** Subtle screen-space particles make each dungeon biome immediately recognizable. */
