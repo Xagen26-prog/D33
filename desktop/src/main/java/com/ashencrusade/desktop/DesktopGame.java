@@ -54,9 +54,11 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private boolean previousInteract, previousSpecialization, previousHero;
     private float playerX = MAP_W * TILE * 0.5f, playerY = MAP_H * TILE * 0.5f;
     private float hp = 120f, maxHp = 120f, resource = 100f, maxResource = 100f;
-    private float attackCooldown, skillCooldown, dashCooldown;
+    private float attackCooldown, skillCooldown, dashCooldown, healCooldown;
+    private float dashTime, dashDx, dashDy, dashSpeed, dashDamageMultiplier;
+    private int dashCount;
     private float invulnerable, hitFlash, waveBanner = 2.5f, elapsed;
-    private boolean previousMouse, previousQ, previousE, previousP, previousEnter, previousEscape, previousC, previousInventory, previousTalent;
+    private boolean previousMouse, previousQ, previousE, previousP, previousRSkill, previousEnter, previousEscape, previousC, previousInventory, previousTalent;
     private float aimX = 1f, aimY;
     private String banner = "ПЕПЕЛЬНЫЕ КАТАКОМБЫ";
 
@@ -82,6 +84,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean q = input.isKeyDown(java.awt.event.KeyEvent.VK_Q);
         boolean e = input.isKeyDown(java.awt.event.KeyEvent.VK_E);
         boolean p = input.isKeyDown(java.awt.event.KeyEvent.VK_P);
+        boolean rSkill = input.isKeyDown(java.awt.event.KeyEvent.VK_R);
         boolean enter = input.isKeyDown(java.awt.event.KeyEvent.VK_ENTER);
         boolean escape = input.isKeyDown(java.awt.event.KeyEvent.VK_ESCAPE);
         boolean claim = input.isKeyDown(java.awt.event.KeyEvent.VK_C);
@@ -107,7 +110,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 characterPanel = characterPanel == 5 ? 0 : 5;
             if (heroKey && !previousHero && inTown)
                 characterPanel = characterPanel == 6 ? 0 : 6;
-            if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP, interact && !previousInteract);
+            if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE,
+                    rSkill && !previousRSkill, p && !previousP, interact && !previousInteract);
             else if (characterPanel == 4) {
                 if (interact && !previousInteract) storyPage = (storyPage + 1) % 4;
             } else if (characterPanel == 5) updateSpecializationHotkeys();
@@ -122,6 +126,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousQ = q;
         previousE = e;
         previousP = p;
+        previousRSkill = rSkill;
         previousEnter = enter;
         previousEscape = escape;
         previousC = claim;
@@ -234,10 +239,11 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         enemies.add(enemy);
     }
 
-    private void updatePlaying(float dt, boolean fire, boolean skill, boolean dash, boolean potion, boolean interact) {
+    private void updatePlaying(float dt, boolean fire, boolean skill, boolean dash, boolean healSkill, boolean potion, boolean interact) {
         attackCooldown = Math.max(0f, attackCooldown - dt);
         skillCooldown = Math.max(0f, skillCooldown - dt);
         dashCooldown = Math.max(0f, dashCooldown - dt);
+        healCooldown = Math.max(0f, healCooldown - dt);
         invulnerable = Math.max(0f, invulnerable - dt);
         hitFlash = Math.max(0f, hitFlash - dt);
         waveBanner = Math.max(0f, waveBanner - dt);
@@ -248,11 +254,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 - (down(java.awt.event.KeyEvent.VK_W, java.awt.event.KeyEvent.VK_UP) ? 1f : 0f);
         float[] direction = new float[2];
         float moveLength = GameMath.normalizeVector(dx, dy, 1f, direction);
-        if (dash && dashCooldown <= 0f) {
-            float[] aim = aimDirection();
-            movePlayer(aim[0] * 220f * dt * 4f, aim[1] * 220f * dt * 4f);
-            dashCooldown = 3.2f;
-        } else if (moveLength > 0f) {
+        if (dash && dashCooldown <= 0f) activateClassDash();
+        if (dashTime > 0f) updateClassDash(dt);
+        else if (moveLength > 0f) {
             DesktopLootSystem.Stats moveStats = currentStats();
             float moveBonus = 1f + moveStats.movePercent / 100f;
             movePlayer(direction[0] * 210f * moveBonus * dt, direction[1] * 210f * moveBonus * dt);
@@ -281,21 +285,19 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             DesktopLootSystem.Stats attackStats = currentStats();
             attackCooldown = 0.32f / Math.max(0.25f, attackStats.attackSpeed);
         }
-        if (skill && skillCooldown <= 0f && resource >= 30f) {
-            resource -= 30f;
-            DesktopLootSystem.Stats skillStats = currentStats();
-            for (GameEntities.Enemy enemy : enemies) {
-                if (!enemy.dead && GameMath.distanceSquared(playerX, playerY, enemy.x, enemy.y) < 190f * 190f) {
-                    damageEnemy(enemy, (42f + level * 5f) * skillStats.skillPower);
-                }
-            }
-            skillCooldown = 6f * Math.max(0.4f, 1f - skillStats.cooldownReduction / 100f);
-            banner = "ВОЛНА ЭНЕРГИИ";
-            waveBanner = 0.9f;
-        }
+        if (skill && skillCooldown <= 0f && resource >= 30f) useClassSkillOne();
+
         if (skill && skillCooldown <= 0f && resource < 30f) {
             banner = "НЕДОСТАТОЧНО РЕСУРСА — НУЖНО 30";
             waveBanner = 1.1f;
+        }
+        if (healSkill && healCooldown <= 0f && hp < maxHp) {
+            DesktopLootSystem.Stats healStats = currentStats();
+            float heal = maxHp * 0.45f;
+            hp = Math.min(maxHp, hp + heal);
+            healCooldown = 10f * Math.max(0.4f, 1f - healStats.cooldownReduction / 100f);
+            banner = "ВОССТАНОВЛЕНИЕ: +" + (int) heal;
+            waveBanner = 1.2f;
         }
         if (potion && potions > 0 && hp < maxHp) {
             potions--;
@@ -324,6 +326,84 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             hp = Math.min(maxHp, hp + maxHp * 0.18f);
             banner = progression.biomeName(floor) + " — ЭТАЖ " + floor;
             saveCampaign();
+        }
+    }
+
+
+    private void useClassSkillOne() {
+        DesktopLootSystem.Stats stats = currentStats();
+        resource -= 30f;
+        skillCooldown = 3f * Math.max(0.4f, 1f - stats.cooldownReduction / 100f);
+        if (character.heroClass() == DesktopCharacterSystems.HERO_RANGER) {
+            float[] aim = aimDirection();
+            double base = Math.atan2(aim[1], aim[0]);
+            for (int i = -3; i <= 3; i++) {
+                double angle = base + i * 0.17;
+                GameEntities.PlayerProjectile shot = new GameEntities.PlayerProjectile();
+                shot.x = playerX + (float) Math.cos(angle) * 18f;
+                shot.y = playerY + (float) Math.sin(angle) * 18f;
+                shot.vx = (float) Math.cos(angle) * 720f;
+                shot.vy = (float) Math.sin(angle) * 720f;
+                shot.mult = 1.25f * stats.skillPower;
+                shot.life = 1.1f;
+                shot.kind = 1;
+                playerShots.add(shot);
+            }
+            banner = "ЗАЛП СТРЕЛ";
+        } else {
+            float radius = character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR ? 175f : 195f;
+            float multiplier = (character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR ? 2.3f : 2.1f)
+                    * stats.skillPower;
+            float baseDamage = (20f + level * 3f + stats.damage) * (1f + stats.damagePercent / 100f);
+            for (GameEntities.Enemy enemy : enemies) {
+                if (!enemy.dead && GameMath.distanceSquared(playerX, playerY, enemy.x, enemy.y)
+                        < (radius + enemy.r) * (radius + enemy.r)) {
+                    damageEnemy(enemy, baseDamage * multiplier);
+                }
+            }
+            banner = character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR
+                    ? "РАССЕКАЮЩИЙ УДАР" : "ВОЛНА ЭНЕРГИИ";
+        }
+        waveBanner = 1.1f;
+    }
+
+    private void activateClassDash() {
+        DesktopLootSystem.Stats stats = currentStats();
+        float[] aim = aimDirection();
+        dashDx = aim[0]; dashDy = aim[1];
+        dashCount++;
+        if (character.heroClass() == DesktopCharacterSystems.HERO_MAGE) {
+            movePlayer(dashDx * 230f, dashDy * 230f);
+            invulnerable = Math.max(invulnerable, 0.3f);
+            dashCooldown = 4f * Math.max(0.4f, 1f - stats.cooldownReduction / 100f);
+            banner = "МИГ ТУМАНА";
+            waveBanner = 0.8f;
+        } else {
+            boolean warrior = character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR;
+            dashTime = warrior ? 0.20f : 0.25f;
+            dashSpeed = warrior ? 1300f : 950f;
+            dashDamageMultiplier = warrior ? 1.6f : 0f;
+            dashCooldown = (warrior ? 4f : 3.5f)
+                    * Math.max(0.4f, 1f - stats.cooldownReduction / 100f);
+            banner = warrior ? "РЫВОК БЕРСЕРКА" : "СКОЛЬЖЕНИЕ ЛОВЧЕГО";
+            waveBanner = 0.8f;
+        }
+    }
+
+    private void updateClassDash(float dt) {
+        dashTime = Math.max(0f, dashTime - dt);
+        movePlayer(dashDx * dashSpeed * dt, dashDy * dashSpeed * dt);
+        if (dashDamageMultiplier <= 0f) return;
+        DesktopLootSystem.Stats stats = currentStats();
+        float damage = (20f + level * 3f + stats.damage)
+                * (1f + stats.damagePercent / 100f) * dashDamageMultiplier * stats.skillPower;
+        for (GameEntities.Enemy enemy : enemies) {
+            if (enemy.dead || enemy.dashId == dashCount) continue;
+            float radius = enemy.r + PLAYER_R + 12f;
+            if (GameMath.distanceSquared(playerX, playerY, enemy.x, enemy.y) < radius * radius) {
+                enemy.dashId = dashCount;
+                damageEnemy(enemy, damage);
+            }
         }
     }
 
@@ -572,7 +652,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     if (shot.comp) damageEnemy(enemy, (20f + level * 3f) * shot.mult);
                     else {
                         DesktopLootSystem.Stats gear = currentStats();
-                        damageEnemy(enemy, (20f + level * 3f + gear.damage) * (1f + gear.damagePercent / 100f), true);
+                        damageEnemy(enemy, (20f + level * 3f + gear.damage) * (1f + gear.damagePercent / 100f) * shot.mult, true);
                     }
                     hit = true; break;
                 }
@@ -740,8 +820,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         } else {
             g.drawString(progression.biomeName(floor) + "   |   " + progression.questName()
                     + " (" + progression.questProgress() + "/" + progression.questTarget() + ")", 28, 140);
-            g.drawString("Q Волна [" + (int) skillCooldown + "с]   E Рывок [" + (int) dashCooldown
-                    + "с]   P Зелье   C — награды достижений", 28, height - 24);
+            g.drawString("Q Навык 1 [" + (int) skillCooldown + "с]   E Навык 2 [" + (int) dashCooldown
+                    + "с]   R Лечение [" + (int) healCooldown + "с]   P Зелье", 28, height - 24);
         }
         if (waveBanner > 0f) {
             g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(new Color(245, 200, 125));
