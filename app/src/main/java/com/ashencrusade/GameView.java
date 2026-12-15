@@ -84,7 +84,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         float x, y, hp, maxHp, speed, dmg, r, atkCd, hitFlash, kx, ky, fx = 1, fy = 0;
         float t1, t2, xp;
         int dashId = -1;
-        int eliteAffix;
+        int eliteAffix, bossPhase = 1;
+        float bossWarn;
         boolean dead, aggro, elite;
     }
 
@@ -1654,21 +1655,41 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void bossLogic(Enemy e, float dt) {
         e.t1 += dt;
         e.t2 += dt;
-        if (e.t1 >= 4.5f) {
-            e.t1 = 0;
-            shake = Math.max(shake, 0.25f);
+        int phase = e.hp < e.maxHp * 0.33f ? 3 : (e.hp < e.maxHp * 0.66f ? 2 : 1);
+        if (phase > e.bossPhase) {
+            e.bossPhase = phase;
+            bannerText = phase == 2 ? "СТРАЖ ПЕПЛА: ЯРОСТЬ" : "СТРАЖ ПЕПЛА: ПОСЛЕДНЯЯ ФАЗА";
+            bannerT = 2.2f;
+            shake = Math.max(shake, 0.35f);
             snd.play(SoundEngine.BOSS);
-            int cnt = e.hp < e.maxHp * 0.5f ? 20 : 14;
-            float off = rnd.nextFloat() * 6.28f;
-            for (int k = 0; k < cnt; k++) {
-                float a = off + k * 6.2832f / cnt;
-                shoot(e.x, e.y, (float) Math.cos(a), (float) Math.sin(a), 230, e.dmg * 0.5f);
-            }
+            e.speed *= phase == 2 ? 1.12f : 1.18f;
+            e.dmg *= phase == 2 ? 1.12f : 1.2f;
         }
-        if (e.t2 >= 9f) {
+        if (e.bossWarn > 0) {
+            e.bossWarn -= dt;
+            if (e.bossWarn <= 0) {
+                shake = Math.max(shake, 0.25f);
+                snd.play(SoundEngine.BOSS);
+                int cnt = e.bossPhase == 3 ? 26 : (e.bossPhase == 2 ? 20 : 14);
+                float off = rnd.nextFloat() * 6.28f;
+                for (int k = 0; k < cnt; k++) {
+                    float a = off + k * 6.2832f / cnt;
+                    shoot(e.x, e.y, (float) Math.cos(a), (float) Math.sin(a),
+                            e.bossPhase == 3 ? 270 : 230, e.dmg * (e.bossPhase == 3 ? 0.58f : 0.5f));
+                }
+            }
+        } else if (e.t1 >= (e.bossPhase == 3 ? 3.0f : 4.5f)) {
+            e.t1 = 0;
+            e.bossWarn = 0.75f;
+            bannerText = "СТРАЖ ГОТОВИТ ВОЛНУ — УКЛОНИТЕСЬ";
+            bannerT = 0.9f;
+        }
+        float summonInterval = e.bossPhase == 3 ? 6.5f : 9f;
+        if (e.t2 >= summonInterval) {
             e.t2 = 0;
             float s = 1 + (floor - 1) * 0.25f;
-            for (int k = 0; k < 3; k++) {
+            int summons = e.bossPhase == 3 ? 4 : 3;
+            for (int k = 0; k < summons; k++) {
                 Enemy m = new Enemy();
                 m.type = T_HOLLOW;
                 m.hp = m.maxHp = 40 * s;
@@ -1679,16 +1700,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 m.aggro = true;
                 float ax = e.x + (rnd.nextFloat() - 0.5f) * 140;
                 float ay = e.y + (rnd.nextFloat() - 0.5f) * 140;
-                if (solidAt(ax, ay)) {
-                    ax = e.x;
-                    ay = e.y;
-                }
-                m.x = ax;
-                m.y = ay;
-                m.atkCd = 1f;
+                if (solidAt(ax, ay)) { ax = e.x; ay = e.y; }
+                m.x = ax; m.y = ay; m.atkCd = 1f;
                 enemies.add(m);
             }
-            bannerText = "The Warden calls the dead";
+            bannerText = "СТРАЖ ПРИЗЫВАЕТ НЕЖИТЬ";
             bannerT = 1.5f;
         }
     }
