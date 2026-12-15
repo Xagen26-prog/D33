@@ -644,6 +644,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void updateEnemies(float dt) {
+        List<GameEntities.Enemy> summoned = new ArrayList<>();
         for (GameEntities.Enemy enemy : enemies) {
             if (enemy.dead) continue;
             enemy.atkCd -= dt;
@@ -678,22 +679,72 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 enemyShots.add(shot);
             }
             if (enemy.type == EnemyBrain.BOSS) {
-                enemy.bossPhase = BossBrain.phaseForHealth(enemy.hp, enemy.maxHp);
-                if (enemy.atkCd <= 0f && distance < 440f && sight) {
-                    enemy.atkCd = BossBrain.volleyInterval(enemy.bossPhase);
-                    int count = BossBrain.volleyCount(enemy.bossPhase);
-                    for (int i = 0; i < count; i++) {
-                        double angle = Math.PI * 2.0 * i / count;
-                        GameEntities.Projectile shot = new GameEntities.Projectile();
-                        shot.x = enemy.x; shot.y = enemy.y;
-                        shot.vx = (float) Math.cos(angle) * BossBrain.volleySpeed(enemy.bossPhase);
-                        shot.vy = (float) Math.sin(angle) * BossBrain.volleySpeed(enemy.bossPhase);
-                        shot.dmg = enemy.dmg * BossBrain.volleyDamageScale(enemy.bossPhase);
-                        shot.life = 2.4f;
-                        enemyShots.add(shot);
-                    }
-                }
+                updateBossEnemy(enemy, dt, summoned);
             }
+        }
+        // Add summoned enemies after iteration to avoid concurrent modification.
+        enemies.addAll(summoned);
+    }
+
+    /** Mirrors Android GameView.bossLogic: phase escalation, warned radial volleys and undead summons. */
+    private void updateBossEnemy(GameEntities.Enemy boss, float dt, List<GameEntities.Enemy> summoned) {
+        boss.t1 += dt;
+        boss.t2 += dt;
+        int phase = BossBrain.phaseForHealth(boss.hp, boss.maxHp);
+        if (phase > boss.bossPhase) {
+            boss.bossPhase = phase;
+            banner = phase == 2 ? "СТРАЖ ПЕПЛА: ЯРОСТЬ" : "СТРАЖ ПЕПЛА: ПОСЛЕДНЯЯ ФАЗА";
+            waveBanner = 2.2f;
+            boss.speed *= BossBrain.phaseSpeedMultiplier(phase);
+            boss.dmg *= BossBrain.phaseDamageMultiplier(phase);
+        }
+
+        if (boss.bossWarn > 0f) {
+            boss.bossWarn -= dt;
+            if (boss.bossWarn <= 0f) {
+                int count = BossBrain.volleyCount(boss.bossPhase);
+                float offset = random.nextFloat() * (float) (Math.PI * 2.0);
+                for (int i = 0; i < count; i++) {
+                    double angle = offset + i * Math.PI * 2.0 / count;
+                    GameEntities.Projectile shot = new GameEntities.Projectile();
+                    shot.x = boss.x; shot.y = boss.y;
+                    shot.vx = (float) Math.cos(angle) * BossBrain.volleySpeed(boss.bossPhase);
+                    shot.vy = (float) Math.sin(angle) * BossBrain.volleySpeed(boss.bossPhase);
+                    shot.dmg = boss.dmg * BossBrain.volleyDamageScale(boss.bossPhase);
+                    shot.life = 3f;
+                    enemyShots.add(shot);
+                }
+                banner = "ВОЛНА СТРАЖА!";
+                waveBanner = 0.7f;
+            }
+        } else if (boss.t1 >= BossBrain.volleyInterval(boss.bossPhase)) {
+            boss.t1 = 0f;
+            boss.bossWarn = 0.75f;
+            banner = "СТРАЖ ГОТОВИТ ВОЛНУ — УКЛОНИТЕСЬ";
+            waveBanner = 0.9f;
+        }
+
+        if (boss.t2 >= BossBrain.summonInterval(boss.bossPhase)) {
+            boss.t2 = 0f;
+            float scale = 1f + (floor - 1) * 0.25f;
+            int count = BossBrain.summonCount(boss.bossPhase);
+            for (int i = 0; i < count; i++) {
+                GameEntities.Enemy minion = new GameEntities.Enemy();
+                minion.type = EnemyBrain.MELEE;
+                minion.hp = minion.maxHp = 40f * scale;
+                minion.speed = 110f;
+                minion.dmg = 9f * scale;
+                minion.r = 16f;
+                minion.xp = 6f;
+                minion.aggro = true;
+                float x = boss.x + (random.nextFloat() - 0.5f) * 140f;
+                float y = boss.y + (random.nextFloat() - 0.5f) * 140f;
+                if (isBlocked(x, y, minion.r * 0.65f)) { x = boss.x; y = boss.y; }
+                minion.x = x; minion.y = y; minion.atkCd = 1f;
+                summoned.add(minion);
+            }
+            banner = "СТРАЖ ПРИЗЫВАЕТ НЕЖИТЬ";
+            waveBanner = 1.5f;
         }
     }
 
