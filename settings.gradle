@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "AshenCrusade"
-include ':app', ':desktop'
+include ':app', ':core', ':desktop'
