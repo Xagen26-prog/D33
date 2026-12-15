@@ -1802,7 +1802,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     static float clamp(float v, float lo, float hi) {
-        return v < lo ? lo : (v > hi ? hi : v);
+        return GameMath.clamp(v, lo, hi);
     }
 
     static float camClamp(float v, float view) {
