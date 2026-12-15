@@ -18,7 +18,7 @@ public final class DesktopLauncher {
             DesktopSaveStore saves = new DesktopSaveStore();
             DesktopGame game = new DesktopGame(input, saves);
             DesktopAudio audio = new DesktopAudio();
-            audio.start();
+            if (!audio.start()) System.err.println("Ashen Crusade audio: " + audio.status());
             game.setAudio(audio);
             DesktopWindow window = new DesktopWindow("Ashen Crusade", game, input);
             window.show();
