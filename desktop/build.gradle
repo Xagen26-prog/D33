@@ -13,6 +13,10 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 17
 }
 
+dependencies {
+    implementation project(':core')
+}
+
 jar {
     archiveBaseName = 'ashen-crusade-desktop-platform'
 }
