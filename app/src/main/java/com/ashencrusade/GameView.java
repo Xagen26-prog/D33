@@ -28,7 +28,7 @@ import java.util.Random;
 public class GameView extends SurfaceView implements SurfaceHolder.Callback, Runnable {
 
     // ---------- constants ----------
-    static final int STATE_TITLE = 0, STATE_PLAY = 1, STATE_DEAD = 2, STATE_INV = 3, STATE_CLASS = 4, STATE_MENU = 5, STATE_TALENT = 6;
+    static final int STATE_TITLE = 0, STATE_PLAY = 1, STATE_DEAD = 2, STATE_INV = 3, STATE_CLASS = 4, STATE_MENU = 5, STATE_TALENT = 6, STATE_ACHIEVEMENTS = 7;
     static final int N = 60;                 // dungeon size in tiles
     static final float TS = 64f;             // tile size
     static final float WORLD = N * TS;
@@ -140,6 +140,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     boolean stairsActive, bossFloor;
     int floor = 1, bestFloor = 1;
     int questId, questProgress, questCompletions;
+    final int[] achievementProgress = new int[8];
+    final boolean[] achievementClaimed = new boolean[8];
     int storyPage;
 
     // player
@@ -298,6 +300,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         kills = 0;
         floor = 1;
         questId = questProgress = questCompletions = 0;
+        for (int i = 0; i < achievementProgress.length; i++) { achievementProgress[i] = 0; achievementClaimed[i] = false; }
         bestFloor = 1;
         for (int i = 0; i < equip.length; i++) equip[i] = null;
         for (int i = 0; i < bag.length; i++) bag[i] = null;
@@ -464,6 +467,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             ed.putInt("questId", questId);
             ed.putInt("questProgress", questProgress);
             ed.putInt("questCompletions", questCompletions);
+            for (int i = 0; i < achievementProgress.length; i++) { ed.putInt("achProgress" + i, achievementProgress[i]); ed.putBoolean("achClaimed" + i, achievementClaimed[i]); }
             ed.putInt("spec", spec);
             ed.putInt("ct", compType);
             ed.putInt("cr", compRank);
@@ -491,6 +495,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             questId = clampI(prefs.getInt("questId", 0), 0, 2);
             questProgress = Math.max(0, prefs.getInt("questProgress", 0));
             questCompletions = Math.max(0, prefs.getInt("questCompletions", 0));
+            for (int i = 0; i < achievementProgress.length; i++) { achievementProgress[i] = Math.max(0, prefs.getInt("achProgress" + i, 0)); achievementClaimed[i] = prefs.getBoolean("achClaimed" + i, false); }
             spec = clampI(prefs.getInt("spec", 0), 0, 2);
             compType = clampI(prefs.getInt("ct", -1), -1, 2);
             compRank = clampI(prefs.getInt("cr", 0), 0, 5);
@@ -819,11 +824,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             menuTap(x, y);
             return;
         }
-        if (state == STATE_TALENT) {
-            talentTap(x, y);
+        if (state == STATE_TALENT) { talentTap(x, y); return; }
+        if (state == STATE_ACHIEVEMENTS) {
+            if (hit(x, y, mpL() + mpW() - 48 * d, mpT() + 6 * d, 42 * d, 32 * d) || hit(x, y, mpL(), mpT(), mpW(), mpH())) closeUi();
             return;
         }
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             if (hit(x, y, hbL(i), hbT(), hbW(), hbH())) {
                 hudButton(i);
                 return;
@@ -907,6 +913,32 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         return it.plus > 0 ? it.name + " +" + it.plus : it.name;
     }
 
+    static final String[] ACH_NAME = {"Истребитель", "Охотник на элиту", "Падение Стражей", "Покоритель глубин", "Опытный герой", "Коллекционер реликтов", "Собиратель комплекта", "Выполняющий поручения"};
+    static final String[] ACH_DESC = {"Победить 50 врагов", "Победить 10 элитных врагов", "Победить 3 боссов", "Достичь 10 этажа", "Достичь 10 уровня", "Найти 3 легендарных предмета", "Надеть 4 части одного комплекта", "Завершить 3 задания"};
+    static final int[] ACH_TARGET = {50, 10, 3, 10, 10, 3, 4, 3};
+    static final int[] ACH_REWARD = {100, 150, 250, 200, 150, 250, 300, 150};
+
+    void updateAchievement(int id, int value) {
+        if (id < 0 || id >= achievementProgress.length) return;
+        achievementProgress[id] = Math.max(achievementProgress[id], Math.min(ACH_TARGET[id], value));
+        if (!achievementClaimed[id] && achievementProgress[id] >= ACH_TARGET[id]) {
+            achievementClaimed[id] = true;
+            gold += ACH_REWARD[id];
+            bannerText = "ДОСТИЖЕНИЕ: " + ACH_NAME[id] + "  +" + ACH_REWARD[id] + " ЗОЛОТА";
+            bannerT = 3f;
+            snd.play(SoundEngine.LEVEL);
+            saveGame();
+        }
+    }
+
+    void updateSetAchievement() {
+        int[] counts = new int[4];
+        for (Item it : equip) if (it != null && it.setId >= 0 && it.setId < counts.length) counts[it.setId]++;
+        int best = 0;
+        for (int count : counts) best = Math.max(best, count);
+        updateAchievement(6, best);
+    }
+
     void say(String m) {
         invMsg = m;
         invMsgT = 2.2f;
@@ -975,6 +1007,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         equip[it.slot] = it;
         bag[i] = cur;
         recalc();
+        updateSetAchievement();
         selType = 1;
         selIdx = it.slot;
         snd.play(SoundEngine.ITEM);
@@ -1113,6 +1146,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         floor++;
         questOnFloor(floor);
         if (floor > bestFloor) bestFloor = floor;
+        updateAchievement(3, bestFloor);
         hp = Math.min(maxHp, hp + maxHp * 0.3f);
         snd.play(SoundEngine.STAIRS);
         genFloor();
@@ -1155,6 +1189,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         int reward = 100 + level * 20;
         gold += reward;
         questCompletions++;
+        updateAchievement(7, questCompletions);
         addText(px, py - 56, "Задание выполнено! +" + reward + " золота", 0xFFFFD24A, 17);
         snd.play(SoundEngine.LEVEL);
         questId = (questId + 1) % 3;
@@ -1356,6 +1391,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void killEnemy(Enemy e) {
         e.dead = true;
         kills++;
+        updateAchievement(0, kills);
+        if (e.elite) updateAchievement(1, achievementProgress[1] + 1);
+        if (e.type == T_BOSS) updateAchievement(2, achievementProgress[2] + 1);
         questOnKill(e.type == T_BOSS);
         if (cls == 0) res = Math.min(maxRes, res + 4 * resGain);
         gainXp(e.xp);
@@ -1389,6 +1427,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         while (xp >= xpNext) {
             xp -= xpNext;
             level++;
+            updateAchievement(4, level);
             xpNext *= 1.28f;
             up = true;
         }
@@ -1416,6 +1455,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         }
         l.amount = amount;
         l.item = item;
+        if (kind == 2 && item != null && item.rarity == 3) updateAchievement(5, achievementProgress[5] + 1);
         l.bob = rnd.nextFloat() * 6;
         loots.add(l);
     }
@@ -1840,6 +1880,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     void hudButton(int i) {
+        if (i == 4) { openUi(STATE_ACHIEVEMENTS); return; }
         switch (i) {
             case 0:
                 invMode = 0;
