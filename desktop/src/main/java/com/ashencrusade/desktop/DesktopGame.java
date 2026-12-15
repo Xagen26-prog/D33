@@ -85,6 +85,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (inventoryKey && !previousInventory) characterPanel = characterPanel == 1 ? 0 : 1;
             if (talentKey && !previousTalent) characterPanel = characterPanel == 2 ? 0 : 2;
             if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP);
+            else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
             if (claim && !previousC) claimAchievements();
         }
 
@@ -521,6 +522,28 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
     }
 
+    private void handleCharacterPanelClick(float mx, float my) {
+        if (characterPanel != 2) return;
+        int panelW = Math.min(560, width - 48), panelH = Math.min(420, height - 100);
+        int x = (width - panelW) / 2, y = (height - panelH) / 2;
+        for (int i = 0; i < DesktopCharacterSystems.TALENT_COUNT; i++) {
+            int col = i / 4, row = i % 4;
+            int left = x + 20 + col * (panelW / 3);
+            int top = y + 88 + row * 42;
+            if (mx >= left && mx <= left + panelW / 3 - 8 && my >= top && my <= top + 34) {
+                if (character.upgradeTalent(i, level)) {
+                    banner = "ТАЛАНТ УЛУЧШЕН: " + DesktopCharacterSystems.TALENT_NAMES[i];
+                    waveBanner = 1.8f;
+                    saveCampaign();
+                } else {
+                    banner = "НЕДОСТАТОЧНО ОЧКОВ ИЛИ НЕ ОТКРЫТ РАНГ";
+                    waveBanner = 1.4f;
+                }
+                return;
+            }
+        }
+    }
+
     private void drawCharacterPanel(Graphics2D g) {
         int panelW = Math.min(560, width - 48), panelH = Math.min(420, height - 100);
         int x = (width - panelW) / 2, y = (height - panelH) / 2;
@@ -537,6 +560,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 g.drawString((i + 1) + ". " + (character.equippedItem(i) < 0 ? "Пусто" : "Предмет #" + character.equippedItem(i)), x + 34, y + 140 + i * 25);
             }
             g.drawString("Рюкзак: 24 ячейки. Предметы и камни сохраняются.", x + 24, y + panelH - 58);
+            g.drawString("Предметы, добыча и торговцы — следующий этап переноса.", x + 24, y + panelH - 42);
             g.drawString("I — закрыть", x + 24, y + panelH - 28);
         } else {
             g.drawString("Очки талантов: " + character.talentPoints() + "   (1 очко за уровень)", x + 24, y + 72);
@@ -545,6 +569,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 String line = DesktopCharacterSystems.TALENT_BRANCHES[col] + ": "
                         + DesktopCharacterSystems.TALENT_NAMES[i] + "  " + character.talentRank(i) + "/3";
                 g.drawString(line, x + 24 + col * (panelW / 3), y + 112 + row * 42);
+                g.setColor(new Color(115, 145, 185));
+                g.drawRoundRect(x + 20 + col * (panelW / 3), y + 88 + row * 42, panelW / 3 - 8, 34, 8, 8);
+                g.setColor(new Color(210, 215, 225));
             }
             g.drawString("T — закрыть. Система талантов сохраняется.", x + 24, y + panelH - 28);
         }
