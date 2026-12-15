@@ -43,7 +43,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final DesktopCharacterSystems character = new DesktopCharacterSystems();
     private final DesktopLootSystem loot = new DesktopLootSystem();
     private final DesktopCompanionSystem companion = new DesktopCompanionSystem();
-    private int previousCompanionKey;
+    private int previousCompanionKey, previousSpecializationChoice;
     private boolean previousK;
     private int previousEquipKey, selectedGearSlot;
     private boolean previousU, previousR, previousJ, previousM, previousZ, previousX, previousV, previousB;
@@ -321,18 +321,21 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
 
     private void updateSpecializationHotkeys() {
+        int key = 0;
         for (int i = 0; i < DesktopCharacterSystems.SPEC_COUNT; i++) {
-            if (input.isKeyDown(java.awt.event.KeyEvent.VK_1 + i)) {
-                if (character.chooseSpecialization(i)) {
-                    recalculateGearStats();
-                    banner = "СПЕЦИАЛИЗАЦИЯ: "
-                            + DesktopCharacterSystems.SPECIALIZATIONS[character.heroClass()][i];
-                    waveBanner = 1.8f;
-                    saveCampaign();
-                }
-                return;
+            if (input.isKeyDown(java.awt.event.KeyEvent.VK_1 + i)) { key = i + 1; break; }
+        }
+        if (key != 0 && key != previousSpecializationChoice) {
+            int selected = key - 1;
+            if (character.chooseSpecialization(selected)) {
+                recalculateGearStats();
+                banner = "СПЕЦИАЛИЗАЦИЯ: "
+                        + DesktopCharacterSystems.SPECIALIZATIONS[character.heroClass()][selected];
+                waveBanner = 1.8f;
+                saveCampaign();
             }
         }
+        previousSpecializationChoice = key;
     }
 
     private void updateCompanionPanelHotkeys() {
@@ -559,8 +562,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void damageEnemy(GameEntities.Enemy enemy, float damage) {
         if (enemy.dead) return;
         DesktopLootSystem.Stats combatStats = currentStats();
-        float criticalMultiplier = random.nextFloat() < Math.max(0f, Math.min(0.75f, combatStats.crit / 100f)) ? 1.5f : 1f;
-        float dealt = GameCombat.outgoingDamage(damage, criticalMultiplier, 0.92f + random.nextFloat() * 0.16f, 1f);
+        float criticalMultiplier = random.nextFloat() < Math.max(0f, Math.min(0.75f, (5f + combatStats.crit) / 100f)) ? 2f : 1f;
+        float dealt = GameCombat.outgoingDamage(damage, 1f, 0.92f + random.nextFloat() * 0.16f, criticalMultiplier);
         enemy.hp -= dealt;
         if (combatStats.lifeSteal > 0f) hp = Math.min(maxHp, hp + dealt * combatStats.lifeSteal / 100f);
         if (enemy.hp <= 0f) {
