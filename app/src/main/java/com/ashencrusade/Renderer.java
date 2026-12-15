@@ -1579,6 +1579,24 @@ final class Renderer {
             button(c, mx[0], mx[1], mx[2], mx[3], "DEEPEST", 0xFF303050, true);
             button(c, en[0], en[1], en[2], en[3], "ENTER", 0xFF204820, true);
             button(c, cs[0], cs[1], cs[2], cs[3], "STAY", 0xFF483018, true);
+        } else if (g.menuType == 5) {
+            text(c, g.storySpeaker(), l + 18 * d, t + 34 * d, 19 * d, 0xFFFFD24A, 1f, false);
+            text(c, "ХРОНИКИ ПЕПЕЛЬФОЛЛА", l + 18 * d, t + 62 * d, 11 * d, 0xFF9FC4FF, 1f, false);
+            String line = g.storyLine();
+            String[] words = line.split(" ");
+            String row = "";
+            int lineNo = 0;
+            float yy = t + 112 * d;
+            for (int i = 0; i < words.length; i++) {
+                String candidate = row.length() == 0 ? words[i] : row + " " + words[i];
+                if (candidate.length() > 42 && row.length() > 0) {
+                    text(c, row, l + 22 * d, yy + lineNo * 24 * d, 13 * d, 0xFFE6E0D8, 1f, false);
+                    lineNo++;
+                    row = words[i];
+                } else row = candidate;
+            }
+            if (row.length() > 0) text(c, row, l + 22 * d, yy + lineNo * 24 * d, 13 * d, 0xFFE6E0D8, 1f, false);
+            text(c, g.storyPage < 3 ? "КОСНИТЕСЬ, ЧТОБЫ ПРОДОЛЖИТЬ" : "КОСНИТЕСЬ, ЧТОБЫ ЗАКРЫТЬ", l + w / 2, t + h - 28 * d, 11 * d, 0xFFFFD24A, 1f, true);
         } else {
             text(c, "CAPTAIN DROSS: MERCENARIES", l + 18 * d, t + 28 * d, 18 * d, 0xFFFFD24A, 1f, false);
             for (int i = 0; i < 3; i++) {
