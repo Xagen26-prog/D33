@@ -16,10 +16,12 @@ import java.util.List;
 final class DesktopVfxRenderer {
     private static BufferedImage lightBuffer;
     private static final float[][] DUNGEON_TORCHES = {
-            {6.5f * 48f, 6.5f * 48f}, {13.5f * 48f, 6.5f * 48f},
-            {34.5f * 48f, 6.5f * 48f}, {41.5f * 48f, 6.5f * 48f},
-            {6.5f * 48f, 40.5f * 48f}, {13.5f * 48f, 40.5f * 48f},
-            {34.5f * 48f, 40.5f * 48f}, {41.5f * 48f, 40.5f * 48f}
+            // Four braziers frame the first chamber, so the entrance is never unlit.
+            {18.5f * 48f, 18.5f * 48f}, {29.5f * 48f, 18.5f * 48f},
+            {18.5f * 48f, 29.5f * 48f}, {29.5f * 48f, 29.5f * 48f},
+            // Additional braziers mark the distant chambers.
+            {6.5f * 48f, 6.5f * 48f}, {41.5f * 48f, 6.5f * 48f},
+            {6.5f * 48f, 40.5f * 48f}, {41.5f * 48f, 40.5f * 48f}
     };
     private DesktopVfxRenderer() { }
 
