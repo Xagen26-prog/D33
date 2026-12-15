@@ -59,6 +59,7 @@ public final class DesktopWindow implements AutoCloseable {
 
     @Override public void close() {
         loop.close();
+        if (loop != null && game instanceof DesktopGame) ((DesktopGame) game).closeAudio();
         runOnUiThread(frame::dispose);
     }
 }
