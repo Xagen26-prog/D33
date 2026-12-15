@@ -28,6 +28,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesWindowUsesTheGameInput();
         verifiesPersistentPreferences();
         verifiesDesktopCampaignProgression();
+        verifiesSharedBiomeFloorProgression();
         verifiesAndroidParityPortalFloorSelection();
         verifiesAndroidParityStairGating();
         verifiesAndroidDeathPenalty();
@@ -81,6 +82,22 @@ public final class DesktopPlatformSmokeTest {
         verifiesDesktopGameLaunchAndRender();
         verifiesDesktopInventoryPanelRenders();
         System.out.println("Desktop platform smoke checks passed.");
+    }
+
+    private static void verifiesSharedBiomeFloorProgression() {
+        DesktopProgression progression = new DesktopProgression();
+        int[] floors = {1, 2, 5, 6, 7, 10, 11, 15, 16, 20, 21, 100};
+        int[] expected = {0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 3};
+        for (int i = 0; i < floors.length; i++) {
+            int floor = floors[i];
+            int sharedBiome = BiomeMapGenerator.biomeForFloor(floor);
+            require(sharedBiome == expected[i],
+                    "Floor " + floor + " mapped to the wrong shared biome");
+            require(progression.biomeId(floor) == sharedBiome,
+                    "Desktop biome progression diverged from the shared floor mapping");
+        }
+        require(BiomeMapGenerator.biomeForFloor(0) == 0,
+                "Invalid floor numbers must safely map to the first biome");
     }
 
     private static void verifiesHeldMouseTargetDoesNotFollowCamera() {
