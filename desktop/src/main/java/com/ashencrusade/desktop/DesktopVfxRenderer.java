@@ -42,6 +42,7 @@ final class DesktopVfxRenderer {
     private static void drawEnvironment(Graphics2D g, int w, int h, float cx, float cy,
                                         float time, boolean town, int floor) {
         if (town) {
+            drawTownTorches(g, cx, cy, time);
             float px = DesktopTownSystem.portalX(48, 48f) - cx;
             float py = DesktopTownSystem.portalY(48, 48f) - cy;
             glow(g, px, py, 82f + (float)Math.sin(time * 3f) * 7f,
@@ -59,6 +60,37 @@ final class DesktopVfxRenderer {
                 float sx = wx - cx, sy = wy - cy;
                 if (sx > -100 && sx < w + 100 && sy > -100 && sy < h + 100)
                     glow(g, sx, sy, 38, new Color(255, 112, 48, 28), new Color(255, 112, 48, 0));
+            }
+        }
+    }
+
+    private static void drawTownTorches(Graphics2D g, float cx, float cy, float time) {
+        // Four wall braziers frame the Emberfall square and animate independently.
+        float[][] positions = {
+                {5.5f * 48f, 5.5f * 48f}, {42.5f * 48f, 5.5f * 48f},
+                {5.5f * 48f, 42.5f * 48f}, {42.5f * 48f, 42.5f * 48f}
+        };
+        for (int i = 0; i < positions.length; i++) {
+            float x = positions[i][0] - cx;
+            float y = positions[i][1] - cy;
+            if (x < -90 || x > 730 || y < -90 || y > 570) continue;
+            float flicker = 1f + .13f * (float)Math.sin(time * 17f + i * 2.4f)
+                    + .06f * (float)Math.sin(time * 29f + i);
+            glow(g, x, y - 9, 58f * flicker,
+                    new Color(255, 139, 55, 112), new Color(255, 100, 25, 0));
+            g.setColor(new Color(65, 49, 39));
+            g.fillRoundRect(Math.round(x - 5), Math.round(y - 2), 10, 23, 4, 4);
+            g.setColor(new Color(255, 105, 35, 210));
+            g.fill(new Ellipse2D.Float(x - 5, y - 17 - 2 * flicker, 10, 20 * flicker));
+            g.setColor(new Color(255, 220, 125, 235));
+            g.fill(new Ellipse2D.Float(x - 2.2f, y - 14 - 2 * flicker, 4.4f, 12 * flicker));
+            for (int spark = 0; spark < 3; spark++) {
+                float phase = time * (1.3f + spark * .2f) + i * 1.9f + spark * 2.1f;
+                float sx = x + (float)Math.sin(phase * 2f) * (3 + spark * 2);
+                float sy = y - 18 - (phase * 11f % 23f);
+                int alpha = 90 + (int)(80 * (0.5f + 0.5f * Math.sin(phase * 4f)));
+                g.setColor(new Color(255, 180 + spark * 18, 75, Math.min(255, alpha)));
+                g.fill(new Ellipse2D.Float(sx, sy, 2.2f, 2.2f));
             }
         }
     }
@@ -169,6 +201,12 @@ final class DesktopVfxRenderer {
             float flicker = 1f + .035f * (float)Math.sin(time * 11f);
             cutLight(mask, px - cx, py - cy, (town ? 285f : 235f) * flicker);
             if (town) {
+                float[][] torches = {
+                        {5.5f * 48f, 5.5f * 48f}, {42.5f * 48f, 5.5f * 48f},
+                        {5.5f * 48f, 42.5f * 48f}, {42.5f * 48f, 42.5f * 48f}
+                };
+                for (float[] torch : torches)
+                    cutLight(mask, torch[0] - cx, torch[1] - cy, 118f);
                 cutLight(mask, DesktopTownSystem.portalX(48, 48f) - cx,
                         DesktopTownSystem.portalY(48, 48f) - cy, 205f);
                 for (int i = 0; i < DesktopTownSystem.NPC_COUNT; i++)
