@@ -10,7 +10,7 @@ import java.util.Arrays;
 public final class DesktopCharacterSystems {
     public static final int HERO_WARRIOR = 0, HERO_MAGE = 1, HERO_RANGER = 2;
     public static final int HERO_COUNT = 3, SPEC_COUNT = 3, TALENT_COUNT = 12;
-    public static final int INVENTORY_SIZE = 24, EQUIPMENT_SLOTS = 6, GEM_TYPES = 4, GEM_TIERS = 3;
+    public static final int INVENTORY_SIZE = 24, EQUIPMENT_SLOTS = 6, GEM_TYPES = 4, GEM_TIER_COUNT = 3;
 
     public static final String[][] SPECIALIZATIONS = {
             {"Берсерк", "Страж", "Полководец"},
@@ -39,7 +39,7 @@ public final class DesktopCharacterSystems {
     private final int[] talentRanks = new int[TALENT_COUNT];
     private final int[] inventory = new int[INVENTORY_SIZE];
     private final int[] equipment = new int[EQUIPMENT_SLOTS];
-    private final int[] gemCounts = new int[GEM_TYPES * GEM_TIERS];
+    private final int[] gemCounts = new int[GEM_TYPES * GEM_TIER_COUNT];
 
     public void reset() {
         heroClass = HERO_WARRIOR;
@@ -110,9 +110,9 @@ public final class DesktopCharacterSystems {
     public boolean socketGem(int equipmentSlot, int gemType, int tier) {
         check(equipmentSlot, EQUIPMENT_SLOTS);
         check(gemType, GEM_TYPES);
-        check(tier, GEM_TIERS);
+        check(tier, GEM_TIER_COUNT);
         if (equipment[equipmentSlot] < 0) return false;
-        int index = gemType * GEM_TIERS + tier;
+        int index = gemType * GEM_TIER_COUNT + tier;
         if (gemCounts[index] <= 0) return false;
         gemCounts[index]--;
         return true;
@@ -120,7 +120,7 @@ public final class DesktopCharacterSystems {
 
     public void grantGem(int type, int tier, int amount) {
         check(type, GEM_TYPES); check(tier, GEM_TIERS);
-        int index = type * GEM_TIERS + tier;
+        int index = type * GEM_TIER_COUNT + tier;
         gemCounts[index] = Math.min(999, gemCounts[index] + Math.max(0, amount));
     }
 
