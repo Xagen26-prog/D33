@@ -44,6 +44,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final List<Point> movePath = new ArrayList<>();
     private int movePathIndex;
     private int heldMouseTargetX = -1, heldMouseTargetY = -1;
+    private int lastMoveMouseX = Integer.MIN_VALUE, lastMoveMouseY = Integer.MIN_VALUE;
     private DesktopAudio audio;
     private final List<GameEntities.PlayerProjectile> playerShots = new ArrayList<>();
     private final List<GameEntities.Projectile> enemyShots = new ArrayList<>();
@@ -133,9 +134,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (heroKey && !previousHero && inTown)
                 characterPanel = characterPanel == 6 ? 0 : 6;
             if (characterPanel == 0) {
-                if (rightMouse) updateMoveTargetFromHeldMouse();
-                else {
+                if (rightMouse) {
+                    int mouseX = input.mouseX(), mouseY = input.mouseY();
+                    if (shouldRefreshMoveTarget(previousRightMouse, mouseX, mouseY,
+                            lastMoveMouseX, lastMoveMouseY)) updateMoveTargetFromHeldMouse();
+                } else {
                     heldMouseTargetX = -1; heldMouseTargetY = -1;
+                    lastMoveMouseX = Integer.MIN_VALUE; lastMoveMouseY = Integer.MIN_VALUE;
                     movePath.clear(); movePathIndex = 0;
                 }
                 updatePlaying(dt, mouse, q && !previousQ, e && !previousE,
@@ -199,6 +204,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             companion.reset();
         }
         recalculateGearStats();
+        if (audio != null) audio.tone(523.25f, 220, 0.55f);
         attackCooldown = skillCooldown = dashCooldown = healCooldown = dashTime = 0f;
         playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
         playerShots.clear(); enemyShots.clear(); enemies.clear();
@@ -370,6 +376,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         heroFacingX = aimX; heroFacingY = aimY;
         if (fire && attackCooldown <= 0f) {
             attackAnimTimer = 0.22f;
+            if (audio != null) audio.tone(character.heroClass() == DesktopCharacterSystems.HERO_MAGE ? 680f : 245f, 65, 0.24f);
             DesktopLootSystem.Stats attackStats = currentStats();
             if (character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR) {
                 float baseDamage = playerBaseDamage(attackStats);
@@ -447,6 +454,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void useClassSkillOne() {
         DesktopLootSystem.Stats stats = currentStats();
         resource -= 30f;
+        if (audio != null) audio.tone(390f, 135, 0.36f);
         skillCooldown = 3f * Math.max(0.4f, 1f - stats.cooldownReduction / 100f);
         if (character.heroClass() == DesktopCharacterSystems.HERO_RANGER) {
             float[] aim = DesktopCombatTargeting.nearestEnemyDirection(playerX, playerY, 560f,
@@ -699,10 +707,20 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         return out;
     }
 
+    static boolean shouldRefreshMoveTarget(boolean wasHeld, int mouseX, int mouseY,
+                                           int previousMouseX, int previousMouseY) {
+        return !wasHeld || mouseX != previousMouseX || mouseY != previousMouseY;
+    }
+
     private void updateMoveTargetFromHeldMouse() {
+        int screenX = input.mouseX(), screenY = input.mouseY();
+        lastMoveMouseX = screenX;
+        lastMoveMouseY = screenY;
+        // Freeze the world destination until the pointer itself moves. The camera follows
+        // the player, so recalculating from a stationary screen cursor makes the target run away.
         float cameraX = playerX - width * 0.5f + DesktopHitFeedback.cameraOffset(shakeTimer, elapsed, 0);
         float cameraY = playerY - height * 0.5f + DesktopHitFeedback.cameraOffset(shakeTimer, elapsed, 1);
-        float worldX = input.mouseX() + cameraX, worldY = input.mouseY() + cameraY;
+        float worldX = screenX + cameraX, worldY = screenY + cameraY;
         int targetX = Math.max(0, Math.min(MAP_W - 1, (int) (worldX / TILE)));
         int targetY = Math.max(0, Math.min(MAP_H - 1, (int) (worldY / TILE)));
         if (targetX == heldMouseTargetX && targetY == heldMouseTargetY) return;
@@ -958,6 +976,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void hurtPlayer(float damage) {
         if (invulnerable > 0f || state != 1) return;
         float received = GameCombat.damageAfterArmor(damage, 12f + level * 1.5f + currentStats().armor);
+        if (audio != null) audio.tone(105f, 110, 0.38f);
         hp -= received;
         floatingTexts.add(playerX, playerY - 38f, "-" + Math.round(received), 0xFFFF6262, 17f);
         invulnerable = 0.55f;
@@ -993,6 +1012,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 height / 2 + 66, 14, new Color(190, 195, 205));
         centered(g, "Лучший этаж: " + saves.getInt("desktop-best-floor", 1), height / 2 + 102, 14,
                 new Color(160, 170, 185));
+        if (audio != null) {
+            String soundStatus = audio.status();
+            if (soundStatus.length() > 92) soundStatus = soundStatus.substring(0, 89) + "...";
+            centered(g, soundStatus, height / 2 + 142, 12,
+                    audio.isAvailable() ? new Color(130, 220, 150) : new Color(255, 150, 125));
+        }
     }
 
     private void drawWorld(Graphics2D g) {

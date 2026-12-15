@@ -24,6 +24,7 @@ public final class DesktopPlatformSmokeTest {
 
     public static void main(String[] args) throws Exception {
         verifiesInputAndFocusHandling();
+        verifiesHeldMouseTargetDoesNotFollowCamera();
         verifiesWindowUsesTheGameInput();
         verifiesPersistentPreferences();
         verifiesDesktopCampaignProgression();
@@ -63,6 +64,17 @@ public final class DesktopPlatformSmokeTest {
         verifiesDesktopDungeonPathfinding();
         verifiesDesktopGameLaunchAndRender();
         System.out.println("Desktop platform smoke checks passed.");
+    }
+
+    private static void verifiesHeldMouseTargetDoesNotFollowCamera() {
+        require(DesktopGame.shouldRefreshMoveTarget(false, 640, 360, 640, 360),
+                "A fresh right-button press must establish a destination");
+        require(!DesktopGame.shouldRefreshMoveTarget(true, 640, 360, 640, 360),
+                "A stationary cursor must not replan when the camera follows the player");
+        require(DesktopGame.shouldRefreshMoveTarget(true, 641, 360, 640, 360),
+                "Pointer movement must refresh the destination");
+        require(DesktopGame.shouldRefreshMoveTarget(true, 640, 361, 640, 360),
+                "Vertical pointer movement must refresh the destination");
     }
 
     private static void verifiesInputAndFocusHandling() {
