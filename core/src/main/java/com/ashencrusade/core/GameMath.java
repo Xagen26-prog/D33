@@ -43,6 +43,26 @@ public final class GameMath {
         return (float) Math.sqrt(lengthSquared);
     }
 
+    /**
+     * Writes a unit direction into a caller-owned array and returns the original length.
+     * A zero-length vector produces (0, 0), avoiding division by zero.
+     */
+    public static float normalizeDirection(float x, float y, float[] out) {
+        if (out == null || out.length < 2) {
+            throw new IllegalArgumentException("out must contain two elements");
+        }
+        float lengthSquared = x * x + y * y;
+        if (lengthSquared <= 0f) {
+            out[0] = 0f;
+            out[1] = 0f;
+            return 0f;
+        }
+        float length = (float) Math.sqrt(lengthSquared);
+        out[0] = x / length;
+        out[1] = y / length;
+        return length;
+    }
+
     public static float approach(float value, float target, float maxDelta) {
         if (maxDelta < 0f) throw new IllegalArgumentException("maxDelta must be non-negative");
         if (value < target) return Math.min(value + maxDelta, target);
