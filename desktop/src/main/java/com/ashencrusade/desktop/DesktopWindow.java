@@ -14,6 +14,7 @@ public final class DesktopWindow implements AutoCloseable {
     private final Canvas canvas;
     private final DesktopInput input;
     private final DesktopGameLoop loop;
+    private final DesktopGameLoop.Game game;
 
     public DesktopWindow(String title, DesktopGameLoop.Game game, DesktopInput input) {
         if (game == null) throw new IllegalArgumentException("game callback is required");
@@ -21,6 +22,7 @@ public final class DesktopWindow implements AutoCloseable {
         frame = new JFrame(title);
         canvas = new Canvas();
         this.input = bindInput(canvas, input);
+        this.game = game;
         loop = new DesktopGameLoop(canvas, game);
 
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
