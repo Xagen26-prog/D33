@@ -32,6 +32,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     static final float BOSS_BASE_HP = 750f, BOSS_RADIUS = 40f;
     private static final byte FLOOR = 1, WALL = 0, ROCK = 3;
 
+    private final DesktopGraphics graphics = new DesktopGraphics();
     private final DesktopInput input;
     private final DesktopSaveStore saves;
     private final Random random = new Random();
@@ -913,9 +914,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         for (int y = minY; y <= maxY; y++) for (int x = minX; x <= maxX; x++) {
             int sx = Math.round(x * TILE - cameraX), sy = Math.round(y * TILE - cameraY);
             byte tile = map[y * MAP_W + x];
-            g.setColor(tile == FLOOR ? new Color(43, 45, 48) : (tile == ROCK ? new Color(65, 58, 52) : new Color(18, 20, 24)));
-            g.fillRect(sx, sy, (int) TILE, (int) TILE);
-            g.setColor(new Color(255, 255, 255, 10)); g.drawRect(sx, sy, (int) TILE, (int) TILE);
+            graphics.drawTile(g, tile, inTown, x, y, map, MAP_W, MAP_H, sx, sy, (int) TILE);
         }
         if (inTown) drawTown(g, cameraX, cameraY);
         for (DesktopLootSystem.Drop drop : loot.drops()) {
