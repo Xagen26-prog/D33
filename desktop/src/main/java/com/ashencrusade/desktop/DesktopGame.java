@@ -38,17 +38,19 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private int width = 1280, height = 720;
     private int state; // 0 title, 1 playing, 2 game over, 3 paused
-    private int floor = 1, level = 1, xp, nextXp = 80, kills, potions = 3;
+    private int floor = 1, level = 1, xp, nextXp = 80, kills, potions = 3, gold;
+    private final DesktopProgression progression = new DesktopProgression();
     private float playerX = MAP_W * TILE * 0.5f, playerY = MAP_H * TILE * 0.5f;
     private float hp = 120f, maxHp = 120f, attackCooldown, skillCooldown, dashCooldown;
     private float invulnerable, hitFlash, waveBanner = 2.5f, elapsed;
-    private boolean previousMouse, previousQ, previousE, previousP, previousEnter, previousEscape;
+    private boolean previousMouse, previousQ, previousE, previousP, previousEnter, previousEscape, previousC;
     private float aimX = 1f, aimY;
     private String banner = "ПЕПЕЛЬНЫЕ КАТАКОМБЫ";
 
     public DesktopGame(DesktopInput input, DesktopSaveStore saves) {
         this.input = input;
         this.saves = saves;
+        progression.load(saves);
         generateMap();
         spawnWave();
     }
@@ -66,6 +68,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean p = input.isKeyDown(java.awt.event.KeyEvent.VK_P);
         boolean enter = input.isKeyDown(java.awt.event.KeyEvent.VK_ENTER);
         boolean escape = input.isKeyDown(java.awt.event.KeyEvent.VK_ESCAPE);
+        boolean claim = input.isKeyDown(java.awt.event.KeyEvent.VK_C);
 
         if (state == 0) {
             if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
@@ -75,6 +78,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             state = state == 1 ? 3 : (state == 3 ? 1 : state);
         } else if (state == 1) {
             updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP);
+            if (claim && !previousC) claimAchievements();
         }
 
         previousMouse = mouse;
@@ -83,6 +87,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousP = p;
         previousEnter = enter;
         previousEscape = escape;
+        previousC = claim;
     }
 
     // DesktopGameLoop deliberately keeps the callback small; actual dimensions are
@@ -91,13 +96,30 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private int inputHeight() { return height; }
 
     private void startGame() {
-        floor = 1; level = 1; xp = 0; nextXp = 80; kills = 0; potions = 3;
-        maxHp = 120; hp = maxHp; playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
+        boolean resume = saves.getBoolean("desktop-campaign-started", false);
+        if (resume) {
+            floor = Math.max(1, saves.getInt("desktop-campaign-floor", 1));
+            level = Math.max(1, saves.getInt("desktop-campaign-level", 1));
+            xp = Math.max(0, saves.getInt("desktop-campaign-xp", 0));
+            nextXp = Math.max(80, saves.getInt("desktop-campaign-next-xp", 80));
+            kills = Math.max(0, saves.getInt("desktop-campaign-kills", 0));
+            gold = Math.max(0, saves.getInt("desktop-campaign-gold", 0));
+            potions = Math.max(0, saves.getInt("desktop-campaign-potions", 3));
+            maxHp = 120f + (level - 1) * 12f;
+            hp = Math.min(maxHp, Math.max(1f, saves.getFloat("desktop-campaign-hp", maxHp)));
+            progression.load(saves);
+        } else {
+            floor = 1; level = 1; xp = 0; nextXp = 80; kills = 0; potions = 3; gold = 0;
+            maxHp = 120; hp = maxHp;
+            progression.reset();
+        }
+        playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
         playerShots.clear(); enemyShots.clear(); enemies.clear();
         generateMap(); spawnWave();
         state = 1;
-        banner = "ЭТАЖ 1 — НАЧАЛО ПУТИ";
+        banner = resume ? "ПРОДОЛЖЕНИЕ ПУТИ" : "ЭТАЖ 1 — НАЧАЛО ПУТИ";
         waveBanner = 2.5f;
+        saveCampaign();
     }
 
     private void generateMap() {
@@ -150,6 +172,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         enemy.speed = boss ? 74f : (type == EnemyBrain.ARCHER ? 88f : 96f);
         enemy.dmg = (boss ? 22f : (type == EnemyBrain.ARCHER ? 10f : 13f)) * scale;
         enemy.atkCd = 0.8f + random.nextFloat();
+        if (!boss && floor >= 3 && random.nextFloat() < 0.10f) {
+            enemy.elite = true;
+            enemy.eliteAffix = random.nextInt(3);
+            if (enemy.eliteAffix == 0) { enemy.maxHp *= 1.75f; enemy.dmg *= 1.12f; }
+            else if (enemy.eliteAffix == 1) { enemy.speed *= 1.38f; enemy.dmg *= 1.18f; }
+            else { enemy.maxHp *= 1.30f; enemy.dmg *= 1.45f; }
+            enemy.hp = enemy.maxHp;
+        }
         enemies.add(enemy);
     }
 
@@ -206,17 +236,20 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             hp = 0f;
             state = 2;
             saves.putInt("desktop-best-floor", Math.max(floor, saves.getInt("desktop-best-floor", 1)));
-            saves.flush();
+            saveCampaign();
         }
         boolean alive = false;
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) { alive = true; break; }
         if (!alive) {
             floor++;
+            gold += progression.onFloorReached(floor, level);
             generateMap();
             spawnWave();
             playerX = MAP_W * TILE * 0.5f;
             playerY = MAP_H * TILE * 0.5f;
             hp = Math.min(maxHp, hp + maxHp * 0.18f);
+            banner = progression.biomeName(floor) + " — ЭТАЖ " + floor;
+            saveCampaign();
         }
     }
 
@@ -340,11 +373,15 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (enemy.hp <= 0f) {
             enemy.dead = true;
             kills++;
-            xp += enemy.type == EnemyBrain.BOSS ? 180 : 25;
+            int reward = progression.onKill(enemy.type == EnemyBrain.BOSS, enemy.elite, level);
+            gold += reward + (enemy.type == EnemyBrain.BOSS ? 75 : (enemy.elite ? 18 : 3 + random.nextInt(5)));
+            xp += enemy.type == EnemyBrain.BOSS ? 180 : (enemy.elite ? 45 : 25);
             while (xp >= nextXp) {
                 xp -= nextXp; level++; nextXp = Math.round(nextXp * 1.35f);
                 maxHp += 12f; hp = maxHp;
+                progression.onLevelReached(level);
             }
+            saveCampaign();
         }
     }
 
@@ -395,7 +432,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) {
             float x = enemy.x - cameraX, y = enemy.y - cameraY;
             g.setColor(enemy.type == EnemyBrain.BOSS ? new Color(155, 65, 45)
-                    : (enemy.type == EnemyBrain.ARCHER ? new Color(170, 125, 70) : new Color(135, 75, 85)));
+                    : (enemy.elite ? new Color(190, 145, 55)
+                    : (enemy.type == EnemyBrain.ARCHER ? new Color(170, 125, 70) : new Color(135, 75, 85))));
             g.fill(new Ellipse2D.Float(x - enemy.r, y - enemy.r, enemy.r * 2, enemy.r * 2));
             g.setColor(Color.BLACK); g.draw(new Ellipse2D.Float(x - enemy.r, y - enemy.r, enemy.r * 2, enemy.r * 2));
             float barW = enemy.r * 2f;
@@ -428,11 +466,44 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setColor(new Color(75, 140, 220)); g.fillRoundRect(28, 56, (int) (270 * xp / (float) nextXp), 10, 6, 6);
         g.setColor(Color.WHITE); g.setFont(new Font("Dialog", Font.PLAIN, 13));
         g.drawString("Этаж " + floor + "   Уровень " + level + "   Опыт " + xp + "/" + nextXp, 28, 84);
-        g.drawString("Убийства: " + kills + "   Зелья: " + potions, 28, 116);
-        g.drawString("Q Волна [" + (int) skillCooldown + "с]   E Рывок [" + (int) dashCooldown + "с]   P Зелье", 28, height - 24);
+        g.drawString("Убийства: " + kills + "   Зелья: " + potions + "   Золото: " + gold, 28, 116);
+        g.drawString(progression.biomeName(floor) + "   |   " + progression.questName()
+                + " (" + progression.questProgress() + "/" + progression.questTarget() + ")", 28, 140);
+        g.drawString("Q Волна [" + (int) skillCooldown + "с]   E Рывок [" + (int) dashCooldown
+                + "с]   P Зелье   C — награды достижений", 28, height - 24);
         if (waveBanner > 0f) {
             g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(new Color(245, 200, 125));
             centered(g, banner, 54, 22, new Color(245, 200, 125));
+        }
+    }
+
+    private void saveCampaign() {
+        saves.putBoolean("desktop-campaign-started", true);
+        saves.putInt("desktop-campaign-floor", floor);
+        saves.putInt("desktop-campaign-level", level);
+        saves.putInt("desktop-campaign-xp", xp);
+        saves.putInt("desktop-campaign-next-xp", nextXp);
+        saves.putInt("desktop-campaign-kills", kills);
+        saves.putInt("desktop-campaign-gold", gold);
+        saves.putInt("desktop-campaign-potions", potions);
+        saves.putFloat("desktop-campaign-hp", hp);
+        progression.save(saves);
+        saves.flush();
+    }
+
+    private void claimAchievements() {
+        int total = 0;
+        for (int i = 0; i < DesktopProgression.ACHIEVEMENT_COUNT; i++) {
+            total += progression.claimAchievement(i);
+        }
+        if (total > 0) {
+            gold += total;
+            banner = "НАГРАДЫ ДОСТИЖЕНИЙ: +" + total + " ЗОЛОТА";
+            waveBanner = 2.4f;
+            saveCampaign();
+        } else {
+            banner = "ПОКА НЕТ ГОТОВЫХ ДОСТИЖЕНИЙ";
+            waveBanner = 1.2f;
         }
     }
 
