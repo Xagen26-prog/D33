@@ -104,12 +104,6 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     @Override public void update(float dt) {
         elapsed += dt;
         if (audio != null) audio.setTown(inTown);
-        if (muteKey && !previousMute && audio != null) {
-            audio.setMuted(!audio.isMuted());
-            saves.putBoolean("desktop-audio-muted", audio.isMuted()); saves.flush();
-            if (!audio.isMuted()) audio.play(DesktopAudio.CLICK);
-        }
-        previousMute = muteKey;
         particles.update(dt);
         floatingTexts.update(dt);
         width = Math.max(1, inputWidth());
@@ -131,6 +125,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean specializationKey = input.isKeyDown(java.awt.event.KeyEvent.VK_S);
         boolean heroKey = input.isKeyDown(java.awt.event.KeyEvent.VK_H);
         boolean muteKey = input.isKeyDown(java.awt.event.KeyEvent.VK_F10);
+        if (muteKey && !previousMute && audio != null) {
+            audio.setMuted(!audio.isMuted());
+            saves.putBoolean("desktop-audio-muted", audio.isMuted()); saves.flush();
+            if (!audio.isMuted()) audio.play(DesktopAudio.CLICK);
+        }
+        previousMute = muteKey;
         boolean portalLeft = input.isKeyDown(java.awt.event.KeyEvent.VK_LEFT) || input.isKeyDown(java.awt.event.KeyEvent.VK_A);
         boolean portalRight = input.isKeyDown(java.awt.event.KeyEvent.VK_RIGHT) || input.isKeyDown(java.awt.event.KeyEvent.VK_D);
 
