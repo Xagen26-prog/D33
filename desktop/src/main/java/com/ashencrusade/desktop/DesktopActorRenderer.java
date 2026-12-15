@@ -138,10 +138,10 @@ final class DesktopActorRenderer {
         if (ENEMY_ATLAS != null) {
             int row = Math.max(0, Math.min(3, e.type));
             int frame = e.aggro ? (((int)(time * 7f + e.x * 0.03f)) & 3) : 0;
-            int bob = (int)(Math.sin(time * 8 + x) * 1.5f);
+            int spriteBob = (int)(Math.sin(time * 8 + x) * 1.5f);
             int size = Math.max(24, Math.round(r * 3.1f));
-            g.drawImage(ENEMY_ATLAS, Math.round(x - size / 2f), Math.round(y - r * 2.15f + bob),
-                    Math.round(x + size / 2f), Math.round(y + r * 0.85f + bob),
+            g.drawImage(ENEMY_ATLAS, Math.round(x - size / 2f), Math.round(y - r * 2.15f + spriteBob),
+                    Math.round(x + size / 2f), Math.round(y + r * 0.85f + spriteBob),
                     frame * 32, row * 32, frame * 32 + 32, row * 32 + 32, null);
             if (e.type != EnemyBrain.BOSS && e.hp < e.maxHp) {
                 float w = r * 2.2f;
