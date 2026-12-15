@@ -46,6 +46,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedBossBrain();
         verifiesSharedProjectileMotion();
         verifiesSharedTileCollision();
+        verifiesAndroidStyleActorRendering();
         verifiesDesktopGameLaunchAndRender();
         System.out.println("Desktop platform smoke checks passed.");
     }
@@ -552,6 +553,39 @@ public final class DesktopPlatformSmokeTest {
         require(Math.abs(ranger[DesktopCharacterSystems.MOD_COMPANION] - 60f) < 0.001f
                         && Math.abs(ranger[DesktopCharacterSystems.MOD_XP] - 10f) < 0.001f,
                 "Beastbond companion or experience modifiers failed");
+    }
+
+
+    private static void verifiesAndroidStyleActorRendering() {
+        BufferedImage frame = new BufferedImage(640, 480, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = frame.createGraphics();
+        try {
+            for (int hero = 0; hero < 3; hero++) {
+                DesktopActorRenderer.drawHero(g, 100 + hero * 100, 120, hero,
+                        1f, 0f, 2.4f, true, 0.6f, false, false, false);
+            }
+            DesktopActorRenderer.drawNpc(g, 0, 100, 280, 1f);
+            DesktopActorRenderer.drawNpc(g, 1, 200, 280, 1f);
+            DesktopActorRenderer.drawNpc(g, 2, 300, 280, 1f);
+            DesktopActorRenderer.drawNpc(g, 3, 400, 280, 1f);
+            for (int type : new int[]{EnemyBrain.MELEE, EnemyBrain.ARCHER,
+                    EnemyBrain.BRUTE, EnemyBrain.BOSS}) {
+                GameEntities.Enemy enemy = new GameEntities.Enemy();
+                enemy.type = type; enemy.x = 100 + type * 100; enemy.y = 390;
+                enemy.r = type == EnemyBrain.BOSS ? 40f : (type == EnemyBrain.BRUTE ? 26f : 16f);
+                enemy.hp = 75f; enemy.maxHp = 100f; enemy.fx = 1f; enemy.fy = 0f;
+                enemy.aggro = true; enemy.elite = type == EnemyBrain.BRUTE;
+                enemy.eliteAffix = 1; enemy.bossPhase = 2; enemy.bossWarn = 0.5f;
+                DesktopActorRenderer.drawEnemy(g, enemy, 2.4f, 0f, 0f);
+            }
+        } finally {
+            g.dispose();
+        }
+        int painted = 0;
+        for (int y = 0; y < frame.getHeight(); y++)
+            for (int x = 0; x < frame.getWidth(); x++)
+                if ((frame.getRGB(x, y) >>> 24) != 0) painted++;
+        require(painted > 12000, "Android-style hero, enemy and NPC renderer produced too few pixels");
     }
 
     private static void verifiesDesktopGameLaunchAndRender() {
