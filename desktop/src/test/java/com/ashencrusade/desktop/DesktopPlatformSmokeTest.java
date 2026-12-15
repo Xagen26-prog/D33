@@ -4,6 +4,7 @@ import com.ashencrusade.core.GameMath;
 import com.ashencrusade.core.GameCombat;
 import com.ashencrusade.core.EnemyBrain;
 import com.ashencrusade.core.BossBrain;
+import com.ashencrusade.core.ProjectileMotion;
 import com.ashencrusade.core.GameEntities;
 
 import java.awt.Canvas;
@@ -25,6 +26,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedCombatFormulas();
         verifiesSharedEnemyBrain();
         verifiesSharedBossBrain();
+        verifiesSharedProjectileMotion();
         System.out.println("Desktop platform smoke checks passed.");
     }
 
@@ -136,6 +138,18 @@ public final class DesktopPlatformSmokeTest {
                 "Boss volley count tuning failed");
         require(BossBrain.summonCount(3) == 4 && BossBrain.summonInterval(3) == 6.5f,
                 "Boss final phase summon tuning failed");
+    }
+
+    private static void verifiesSharedProjectileMotion() {
+        require(Math.abs(ProjectileMotion.nextPosition(10f, 20f, 0.5f) - 20f) < 0.0001f,
+                "Projectile movement integration failed");
+        require(Math.abs(ProjectileMotion.remainingLife(2f, 0.5f) - 1.5f) < 0.0001f,
+                "Projectile lifetime update failed");
+        require(ProjectileMotion.expired(0f), "Projectile expiry boundary failed");
+        require(ProjectileMotion.overlaps(0f, 0f, 3f, 4f, 5.1f),
+                "Projectile overlap test failed");
+        require(!ProjectileMotion.overlaps(0f, 0f, 3f, 4f, 5f),
+                "Projectile overlap boundary failed");
     }
 
     private static void require(boolean condition, String message) {
