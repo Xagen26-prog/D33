@@ -645,8 +645,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             }
             g.drawString("Рюкзак (1–6: надеть предмет):", x + 24, y + 296);
             for (int i = 0; i < 6; i++) { DesktopLootSystem.Item item = loot.bagItem(i); g.drawString((i+1) + ". " + (item == null ? "Пусто" : item.name + " [" + item.rarityName() + "]"), x + 34 + (i%2)*250, y + 322 + (i/2)*22); }
-            g.drawString("Предметы, добыча и торговцы — следующий этап переноса.", x + 24, y + panelH - 42);
-            g.drawString("I — закрыть", x + 24, y + panelH - 28);
+            g.drawString("F1–F6 выбрать слот | U улучшить | R перековать | J выбрать уровень камня", x + 24, y + panelH - 42);
+            g.drawString("Z/X/V/B вставить камень | M снять | I закрыть", x + 24, y + panelH - 24);
         } else {
             g.drawString("Очки талантов: " + character.talentPoints() + "   (1 очко за уровень)", x + 24, y + 72);
             for (int i = 0; i < DesktopCharacterSystems.TALENT_COUNT; i++) {
