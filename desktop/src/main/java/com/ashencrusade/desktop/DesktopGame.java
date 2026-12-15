@@ -75,7 +75,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         } else if (escape && !previousEscape) {
             state = state == 1 ? 3 : (state == 3 ? 1 : state);
         } else if (state == 1) {
-            updatePlaying(dt, mouse && !previousMouse, q && !previousQ, e && !previousE, p && !previousP);
+            updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP);
         }
 
         previousMouse = mouse;
