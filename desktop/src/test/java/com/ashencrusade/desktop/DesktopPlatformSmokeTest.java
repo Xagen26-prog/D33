@@ -1,5 +1,7 @@
 package com.ashencrusade.desktop;
 
+import com.ashencrusade.core.GameMath;
+
 import java.awt.Canvas;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
@@ -14,6 +16,7 @@ public final class DesktopPlatformSmokeTest {
     public static void main(String[] args) throws Exception {
         verifiesInputAndFocusHandling();
         verifiesPersistentPreferences();
+        verifiesSharedGameMath();
         System.out.println("Desktop platform smoke checks passed.");
     }
 
@@ -62,6 +65,15 @@ public final class DesktopPlatformSmokeTest {
         node.remove(key + "-float");
         node.remove(key + "-bool");
         node.flush();
+    }
+
+    private static void verifiesSharedGameMath() {
+        require(GameMath.clampInt(12, 0, 10) == 10, "Shared integer clamp failed");
+        require(GameMath.clamp(-2f, 0f, 1f) == 0f, "Shared float clamp failed");
+        require(Math.abs(GameMath.distanceSquared(1f, 2f, 4f, 6f) - 25f) < 0.0001f,
+                "Shared squared distance failed");
+        require(Math.abs(GameMath.approach(2f, 5f, 1f) - 3f) < 0.0001f,
+                "Shared approach failed");
     }
 
     private static void require(boolean condition, String message) {
