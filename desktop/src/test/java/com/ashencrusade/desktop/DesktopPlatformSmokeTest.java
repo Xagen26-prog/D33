@@ -142,7 +142,7 @@ public final class DesktopPlatformSmokeTest {
         achievements.onLegendaryFound();
         achievements.onLegendaryFound();
         achievements.onSetPieceEquipped(4);
-        require(achievements.takePendingAchievementGold() == 1450,
+        require(achievements.takePendingAchievementGold() == 1550,
                 "Android achievement targets or rewards did not match");
 
         DesktopSaveStore store = new DesktopSaveStore();
