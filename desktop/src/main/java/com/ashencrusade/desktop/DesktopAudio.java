@@ -88,7 +88,10 @@ public final class DesktopAudio implements AutoCloseable {
                 }
             }
         } catch (Exception failure) {
-            if (running) status = "Ошибка воспроизведения: " + failure.getClass().getSimpleName();
+            if (running) {
+                status = "Ошибка воспроизведения: " + failure.getClass().getSimpleName();
+                running = false;
+            }
         }
     }
 
