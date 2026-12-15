@@ -1031,7 +1031,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     inTown ? 0 : progression.biomeId(floor));
             if (!inTown && tile == WALL && y + 1 < MAP_H && map[(y + 1) * MAP_W + x] != WALL)
                 graphics.drawDungeonArchitecture(g, x, y, sx, sy, (int) TILE, progression.biomeId(floor));
-            if (!inTown && tile != WALL) graphics.drawDungeonDetail(g, x, y, sx, sy, (int) TILE);
+            if (!inTown && tile != WALL) {
+                graphics.drawDungeonDetail(g, x, y, sx, sy, (int) TILE);
+                graphics.drawBiomeFloorProps(g, x, y, sx, sy, (int) TILE, progression.biomeId(floor), elapsed);
+            }
         }
         if (inTown) drawTown(g, cameraX, cameraY);
         else drawDungeonPortal(g, cameraX, cameraY, elapsed);

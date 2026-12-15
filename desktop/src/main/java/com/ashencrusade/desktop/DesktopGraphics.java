@@ -165,6 +165,79 @@ final class DesktopGraphics {
         }
     }
 
+    /** Biome-specific floor props: roots and fungi, ice shards, ash fissures and old runes. */
+    void drawBiomeFloorProps(Graphics2D g, int tx, int ty, int sx, int sy, int size,
+                             int biome, float time) {
+        int h = hash(tx * 3 + 17, ty * 5 - 11);
+        if (Math.floorMod(h, 5) != 0) return;
+        int variant = Math.floorMod(h >>> 7, 4);
+        Graphics2D p = (Graphics2D) g.create();
+        try {
+            p.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            if (biome == 1) {
+                // Black forest: creeping roots and small bioluminescent fungi.
+                p.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                p.setColor(new Color(38, 67, 39, 175));
+                int edge = variant % 2 == 0 ? sx + 2 : sx + size - 2;
+                p.drawLine(edge, sy + 8, sx + size / 2, sy + 22);
+                p.drawLine(sx + size / 2, sy + 22, sx + (variant % 2 == 0 ? 17 : 31), sy + 42);
+                p.setColor(new Color(89, 135, 67, 180));
+                p.drawLine(edge, sy + 8, sx + size / 2, sy + 22);
+                if (variant == 0 || variant == 2) {
+                    float bob = (float) Math.sin(time * 2.2 + tx * 0.7 + ty) * 1.4f;
+                    p.setColor(new Color(130, 205, 103, 210));
+                    p.fillOval(sx + 29, sy + 29 + Math.round(bob), 7, 5);
+                    p.fillOval(sx + 36, sy + 33 + Math.round(bob), 5, 4);
+                    p.setColor(new Color(213, 255, 166, 220));
+                    p.fillOval(sx + 31, sy + 30 + Math.round(bob), 2, 2);
+                }
+            } else if (biome == 2) {
+                // Frozen crypts: faceted crystal clusters with bright ice edges.
+                int cx = sx + 24 + (variant - 1) * 3, base = sy + 39;
+                p.setColor(new Color(69, 139, 183, 175));
+                p.fillPolygon(new int[]{cx - 10, cx - 5, cx - 3, cx - 13},
+                        new int[]{base, base - 20, base, base + 1}, 4);
+                p.fillPolygon(new int[]{cx - 3, cx + 3, cx + 8, cx + 1},
+                        new int[]{base, base - 28, base, base + 1}, 4);
+                p.fillPolygon(new int[]{cx + 4, cx + 10, cx + 14, cx + 8},
+                        new int[]{base, base - 16, base, base + 1}, 4);
+                p.setColor(new Color(195, 235, 255, 205));
+                p.drawLine(cx + 3, base - 26, cx + 3, base - 3);
+                p.drawLine(cx - 5, base - 17, cx - 4, base - 3);
+                p.setColor(new Color(126, 202, 242, 80));
+                p.fillOval(cx - 14, base - 5, 30, 8);
+            } else if (biome == 3) {
+                // Ashen wastes: glowing hairline fissures and charred stone splinters.
+                p.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                p.setColor(new Color(95, 42, 30, 190));
+                p.drawLine(sx + 7, sy + 10, sx + 19, sy + 22);
+                p.drawLine(sx + 19, sy + 22, sx + 13, sy + 37);
+                p.drawLine(sx + 19, sy + 22, sx + 39, sy + 32);
+                p.setStroke(new BasicStroke(1f));
+                p.setColor(new Color(255, 111, 54, 185));
+                p.drawLine(sx + 8, sy + 10, sx + 19, sy + 22);
+                p.drawLine(sx + 19, sy + 22, sx + 14, sy + 34);
+                float glow = 0.65f + 0.35f * (float) Math.sin(time * 3.1 + tx + ty * 0.4);
+                p.setColor(new Color(255, 160, 76, Math.max(35, Math.min(150, (int) (glow * 150)))));
+                p.fillOval(sx + 16, sy + 19, 5, 5);
+                p.setColor(new Color(52, 39, 34, 190));
+                p.fillPolygon(new int[]{sx + 30, sx + 38, sx + 34}, new int[]{sy + 8, sy + 17, sy + 20}, 3);
+            } else {
+                // Catacombs: worn rune rings and scattered old bone fragments.
+                p.setColor(new Color(147, 122, 91, 135));
+                p.setStroke(new BasicStroke(1.5f));
+                p.drawOval(sx + 12, sy + 12, 24, 24);
+                p.drawOval(sx + 17, sy + 17, 14, 14);
+                p.drawLine(sx + 24, sy + 10, sx + 24, sy + 38);
+                p.drawLine(sx + 10, sy + 24, sx + 38, sy + 24);
+                p.setColor(new Color(205, 190, 160, 160));
+                p.drawLine(sx + 5, sy + 40, sx + 16, sy + 35);
+                p.drawLine(sx + 13, sy + 35, sx + 17, sy + 37);
+                p.drawLine(sx + 5, sy + 40, sx + 8, sy + 43);
+            }
+        } finally { p.dispose(); }
+    }
+
     void drawDungeonDetail(Graphics2D g, int tx, int ty, int sx, int sy, int size) {
         int h = hash(tx, ty);
         Graphics2D detail = (Graphics2D) g.create();

@@ -52,6 +52,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesBiomePalettesDiffer();
         verifiesDungeonArchitectureRelief();
         verifiesDungeonPortalIsVisible();
+        verifiesBiomeFloorPropsDiffer();
         verifiesDesktopCombatParticles();
         verifiesWindowsDamageFeedback();
         verifiesWindowsFloatingCombatText();
@@ -658,6 +659,32 @@ public final class DesktopPlatformSmokeTest {
                 if ((frame.getRGB(x, y) >>> 24) != 0) painted++;
         require(painted > 5000,
                 "Windows VFX renderer did not paint enough lighting, glows, motes and projectile effects");
+    }
+
+    private static void verifiesBiomeFloorPropsDiffer() {
+        DesktopGraphics graphics = new DesktopGraphics();
+        BufferedImage[] images = new BufferedImage[4];
+        for (int biome = 0; biome < 4; biome++) {
+            images[biome] = new BufferedImage(48, 48, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = images[biome].createGraphics();
+            try {
+                int visible = 0;
+                for (int ty = 0; ty < 32 && visible <= 20; ty++) {
+                    for (int tx = 0; tx < 32 && visible <= 20; tx++) {
+                        graphics.drawBiomeFloorProps(g, tx, ty, 0, 0, 48, biome, 1.2f);
+                        visible = 0;
+                        for (int y = 0; y < 48; y++) for (int x = 0; x < 48; x++)
+                            if ((images[biome].getRGB(x, y) >>> 24) != 0) visible++;
+                    }
+                }
+                require(visible > 20, "Biome-specific floor prop was not rendered");
+            } finally { g.dispose(); }
+        }
+        boolean differs = false;
+        for (int y = 0; y < 48 && !differs; y++)
+            for (int x = 0; x < 48; x++)
+                if (images[0].getRGB(x, y) != images[2].getRGB(x, y)) { differs = true; break; }
+        require(differs, "Catacomb and frozen floor props should have different materials");
     }
 
     private static void verifiesDungeonPortalIsVisible() {
