@@ -260,6 +260,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         int[] first = dungeonRooms[0], last = dungeonRooms[dungeonRooms.length - 1];
         playerX = (first[0] + first[2] * 0.5f) * TILE;
         playerY = (first[1] + first[3] * 0.5f) * TILE;
+        companion.place(playerX, playerY);
         stairsX = (last[0] + last[2] * 0.5f) * TILE;
         stairsY = (last[1] + last[3] * 0.5f) * TILE;
         bossFloor = isBossFloor(floor);

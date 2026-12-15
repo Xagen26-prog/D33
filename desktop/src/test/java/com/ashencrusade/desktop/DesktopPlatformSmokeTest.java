@@ -32,6 +32,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesAndroidParityStairGating();
         verifiesAndroidRoomEnemyDistribution();
         verifiesAndroidRoomLootDrops();
+        verifiesAndroidCompanionPlacement();
         verifiesAndroidTownPortalChannel();
         verifiesAndroidParityMapExploration();
         verifiesAndroidParitySoundBank();
@@ -185,6 +186,13 @@ public final class DesktopPlatformSmokeTest {
         require(loot.drops().size()==2,"Room gold and entrance health orb must be spawned");
         loot.clearFloorDrops();
         require(loot.drops().isEmpty(),"Floor transition must clear previous floor drops");
+    }
+
+    private static void verifiesAndroidCompanionPlacement() {
+        DesktopCompanionSystem companion = new DesktopCompanionSystem();
+        companion.place(500f, 600f);
+        require(Math.abs(companion.x()-470f)<0.001f && Math.abs(companion.y()-600f)<0.001f,
+                "Companion must be repositioned near the player on each generated floor");
     }
 
     private static void verifiesAndroidParityMapExploration() {
