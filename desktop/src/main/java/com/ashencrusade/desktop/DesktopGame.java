@@ -757,7 +757,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 resource = Math.min(maxResource, resource + 4f * (1f + currentStats().resourceGain / 100f));
             }
             loot.enemyDefeated(enemy.x, enemy.y, enemy.type == EnemyBrain.BOSS, enemy.elite,
-                    enemy.type == EnemyBrain.ARCHER, floor, character.heroClass());
+                    enemy.type == EnemyBrain.ARCHER, enemy.type == EnemyBrain.BRUTE,
+                    floor, character.heroClass());
             int legendaryDrops = loot.takeLegendaryDropCount();
             for (int i = 0; i < legendaryDrops; i++) progression.onLegendaryFound();
             gold += progression.takePendingAchievementGold();
