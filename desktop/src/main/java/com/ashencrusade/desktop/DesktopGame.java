@@ -259,12 +259,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             shot.vx = aimX * 560f; shot.vy = aimY * 560f;
             shot.mult = 1f; shot.life = 1.25f;
             playerShots.add(shot);
-            attackCooldown = 0.32f;
+            DesktopLootSystem.Stats attackStats = loot.stats(character.heroClass(), level, 120f);
+            attackCooldown = 0.32f / Math.max(0.25f, attackStats.attackSpeed);
         }
         if (skill && skillCooldown <= 0f) {
             for (GameEntities.Enemy enemy : enemies) {
                 if (!enemy.dead && GameMath.distanceSquared(playerX, playerY, enemy.x, enemy.y) < 190f * 190f) {
-                    damageEnemy(enemy, 42f + level * 5f);
+                    DesktopLootSystem.Stats skillStats = loot.stats(character.heroClass(), level, 120f);
+                    damageEnemy(enemy, (42f + level * 5f) * skillStats.skillPower);
                 }
             }
             skillCooldown = 6f;
@@ -529,7 +531,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private void damageEnemy(GameEntities.Enemy enemy, float damage) {
         if (enemy.dead) return;
-        enemy.hp -= GameCombat.outgoingDamage(damage, 1f, 0.92f + random.nextFloat() * 0.16f, 1f);
+        float dealt = GameCombat.outgoingDamage(damage, 1f, 0.92f + random.nextFloat() * 0.16f, 1f);
+        enemy.hp -= dealt;
+        DesktopLootSystem.Stats combatStats = loot.stats(character.heroClass(), level, 120f);
+        if (combatStats.lifeSteal > 0f) hp = Math.min(maxHp, hp + dealt * combatStats.lifeSteal / 100f);
         if (enemy.hp <= 0f) {
             enemy.dead = true;
             kills++;
