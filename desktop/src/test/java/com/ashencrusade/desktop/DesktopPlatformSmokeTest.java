@@ -48,6 +48,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedTileCollision();
         verifiesAndroidStyleActorRendering();
         verifiesWindowsVfxAndLighting();
+        verifiesDungeonTorchesAnimate();
         verifiesDesktopCombatParticles();
         verifiesWindowsDamageFeedback();
         verifiesWindowsFloatingCombatText();
@@ -654,6 +655,27 @@ public final class DesktopPlatformSmokeTest {
                 if ((frame.getRGB(x, y) >>> 24) != 0) painted++;
         require(painted > 5000,
                 "Windows VFX renderer did not paint enough lighting, glows, motes and projectile effects");
+    }
+
+    private static void verifiesDungeonTorchesAnimate() {
+        BufferedImage first = new BufferedImage(640, 480, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage second = new BufferedImage(640, 480, BufferedImage.TYPE_INT_ARGB);
+        java.util.List<GameEntities.Enemy> enemies = new java.util.ArrayList<>();
+        java.util.List<GameEntities.PlayerProjectile> friendly = new java.util.ArrayList<>();
+        java.util.List<GameEntities.Projectile> hostile = new java.util.ArrayList<>();
+        java.util.List<DesktopLootSystem.Drop> drops = new java.util.ArrayList<>();
+        Graphics2D a = first.createGraphics(), b = second.createGraphics();
+        try {
+            DesktopVfxRenderer.drawWorld(a, 640, 480, 0f, 0f, 0.1f, false, 1,
+                    300f, 260f, enemies, friendly, hostile, drops);
+            DesktopVfxRenderer.drawWorld(b, 640, 480, 0f, 0f, 0.8f, false, 1,
+                    300f, 260f, enemies, friendly, hostile, drops);
+        } finally { a.dispose(); b.dispose(); }
+        boolean changed = false;
+        for (int y = 270; y < 360 && !changed; y++)
+            for (int x = 270; x < 360; x++)
+                if (first.getRGB(x, y) != second.getRGB(x, y)) { changed = true; break; }
+        require(changed, "Dungeon brazier flame did not animate between frames");
     }
 
     private static void verifiesWindowsDamageFeedback() {
