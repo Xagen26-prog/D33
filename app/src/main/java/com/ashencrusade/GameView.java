@@ -110,6 +110,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     final float[] tmp = new float[2];
     final float[] moveInput = new float[2];
+    final float[] direction = new float[2];
 
     // dungeon
     byte[] tiles = new byte[N * N];
@@ -1199,9 +1200,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         Enemy t = nearest(range);
         if (t != null) {
             float dx = t.x - px, dy = t.y - py;
-            float l = (float) Math.sqrt(dx * dx + dy * dy) + 0.001f;
-            faceX = dx / l;
-            faceY = dy / l;
+            GameMath.normalizeDirection(dx, dy, direction);
+            faceX = direction[0];
+            faceY = direction[1];
         }
     }
 
@@ -1355,10 +1356,10 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         e.aggro = true;
         if (lifesteal > 0) hp = Math.min(maxHp, hp + dmg * lifesteal / 100f);
         float dx = e.x - px, dy = e.y - py;
-        float l = (float) Math.sqrt(dx * dx + dy * dy) + 0.001f;
+        GameMath.normalizeDirection(dx, dy, direction);
         float k = e.type == T_BOSS ? kb * 0.15f : (e.type == T_BRUTE ? kb * 0.5f : kb);
-        e.kx += dx / l * k;
-        e.ky += dy / l * k;
+        e.kx += direction[0] * k;
+        e.ky += direction[1] * k;
         if (genRes && cls == 0) res = Math.min(maxRes, res + 7 * resGain);
         snd.play(SoundEngine.HIT);
         addText(e.x, e.y - e.r - 8, String.valueOf((int) dmg), crit ? 0xFFFFE04A : 0xFFFFFFFF, crit ? 22 : 15);
@@ -1546,12 +1547,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         for (int i = loots.size() - 1; i >= 0; i--) {
             Loot l = loots.get(i);
             float dx = px - l.x, dy = py - l.y;
-            float dist = (float) Math.sqrt(dx * dx + dy * dy) + 0.001f;
+            float dist = GameMath.normalizeDirection(dx, dy, direction);
             float magnet = l.kind == 2 ? 40 : 110;
             if (dist < magnet) {
                 float sp = 420 * dt;
-                l.x += dx / dist * sp;
-                l.y += dy / dist * sp;
+                l.x += direction[0] * sp;
+                l.y += direction[1] * sp;
             }
             if (dist < 30) {
                 if (l.kind == 0) {
@@ -1598,8 +1599,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             e.hitFlash -= dt;
             e.atkCd -= dt;
             float dx = px - e.x, dy = py - e.y;
-            float dist = (float) Math.sqrt(dx * dx + dy * dy) + 0.001f;
-            float nx = dx / dist, ny = dy / dist;
+            float dist = GameMath.normalizeDirection(dx, dy, direction);
+            float nx = direction[0], ny = direction[1];
 
             float wake = e.type == T_BOSS ? 520f : 380f;
             boolean needsSight = (!e.aggro && dist < wake)
@@ -2049,23 +2050,24 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             chase = true;
         }
         float gx = goalX - compX, gy = goalY - compY;
-        float gd = (float) Math.sqrt(gx * gx + gy * gy) + 0.001f;
+        float gd = GameMath.normalizeDirection(gx, gy, direction);
+        float nx = direction[0], ny = direction[1];
         float stop = chase ? t.r + 28 : 26;
         compMoving = gd > stop;
         if (compMoving) {
             tmp[0] = compX;
             tmp[1] = compY;
-            tryMove(tmp, gx / gd * 230f * dt, gy / gd * 230f * dt, 14);
+            tryMove(tmp, nx * 230f * dt, ny * 230f * dt, 14);
             compX = tmp[0];
             compY = tmp[1];
-            compFx = gx / gd;
-            compFy = gy / gd;
+            compFx = nx;
+            compFy = ny;
         }
         if (t != null) {
             float ax = t.x - compX, ay = t.y - compY;
-            float al = (float) Math.sqrt(ax * ax + ay * ay) + 0.001f;
-            compFx = ax / al;
-            compFy = ay / al;
+            float al = GameMath.normalizeDirection(ax, ay, direction);
+            compFx = direction[0];
+            compFy = direction[1];
             if (compCd <= 0) {
                 float factor = Defs.COMP_DMG[compType] * (1f + 0.2f * compRank) * compDmgMul;
                 if (compType == 0) {

@@ -23,6 +23,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesPersistentPreferences();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
+        verifiesSharedDirectionMath();
         verifiesSharedGameplayEntities();
         verifiesSharedCombatFormulas();
         verifiesSharedEnemyBrain();
@@ -100,6 +101,19 @@ public final class DesktopPlatformSmokeTest {
                         && Math.abs(out[0] - 0.3f) < 0.0001f
                         && Math.abs(out[1] - 0.4f) < 0.0001f,
                 "Sub-unit input vector was changed");
+    }
+
+    private static void verifiesSharedDirectionMath() {
+        float[] out = new float[2];
+        float length = GameMath.normalizeDirection(3f, 4f, out);
+        require(Math.abs(length - 5f) < 0.0001f, "Direction length was incorrect");
+        require(Math.abs(out[0] - 0.6f) < 0.0001f
+                        && Math.abs(out[1] - 0.8f) < 0.0001f,
+                "Direction normalization failed");
+
+        length = GameMath.normalizeDirection(0f, 0f, out);
+        require(length == 0f && out[0] == 0f && out[1] == 0f,
+                "Zero direction was not handled safely");
     }
 
     private static void verifiesSharedGameplayEntities() {
