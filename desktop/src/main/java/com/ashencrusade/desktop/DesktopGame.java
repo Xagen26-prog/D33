@@ -120,7 +120,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             } else if (characterPanel == 5) updateSpecializationHotkeys();
             else if (characterPanel == 6) updateHeroHotkeys();
             else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
-            if (claim && !previousC) claimAchievements();
+            if (claim && !previousC) characterPanel = characterPanel == 7 ? 0 : 7;
             if (characterPanel == 1) { updateEquipmentHotkeys(); updateSmithJewelerHotkeys(); }
             if (characterPanel == 3) updateCompanionPanelHotkeys();
         }
@@ -344,6 +344,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (!alive) {
             floor++;
             gold += progression.onFloorReached(floor, level);
+            gold += progression.takePendingAchievementGold();
             generateMap();
             spawnWave();
             playerX = MAP_W * TILE * 0.5f;
@@ -582,6 +583,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         float oldMax = maxHp;
         maxHp = stats.maxHealth;
         hp = Math.min(maxHp, hp + Math.max(0f, maxHp - oldMax));
+        progression.onSetPieceEquipped(loot.bestEquippedSetCount());
+        gold += progression.takePendingAchievementGold();
     }
 
     private void updateLoot(float dt) {
@@ -733,14 +736,19 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 resource = Math.min(maxResource, resource + 4f * (1f + currentStats().resourceGain / 100f));
             }
             loot.enemyDefeated(enemy.x, enemy.y, enemy.type == EnemyBrain.BOSS, enemy.elite, floor, character.heroClass());
+            int legendaryDrops = loot.takeLegendaryDropCount();
+            for (int i = 0; i < legendaryDrops; i++) progression.onLegendaryFound();
+            gold += progression.takePendingAchievementGold();
             int reward = progression.onKill(enemy.type == EnemyBrain.BOSS, enemy.elite, level);
-            gold += reward + (enemy.type == EnemyBrain.BOSS ? 75 : (enemy.elite ? 18 : 3 + random.nextInt(5)));
+            gold += reward + progression.takePendingAchievementGold()
+                    + (enemy.type == EnemyBrain.BOSS ? 75 : (enemy.elite ? 18 : 3 + random.nextInt(5)));
             xp += Math.round((enemy.type == EnemyBrain.BOSS ? 180 : (enemy.elite ? 45 : 25))
                     * (1f + currentStats().xpGain / 100f));
             while (xp >= nextXp) {
                 xp -= nextXp; level++; nextXp = Math.round(nextXp * 1.35f);
                 recalculateGearStats(); hp = maxHp;
                 progression.onLevelReached(level);
+                gold += progression.takePendingAchievementGold();
                 character.grantTalentPoints(1);
             }
             saveCampaign();
@@ -859,7 +867,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             g.drawString(progression.biomeName(floor) + "   |   " + progression.questName()
                     + " (" + progression.questProgress() + "/" + progression.questTarget() + ")", 28, 140);
             g.drawString("Q Навык 1 [" + (int) skillCooldown + "с]   E Навык 2 [" + (int) dashCooldown
-                    + "с]   R Лечение [" + (int) healCooldown + "с]   P Зелье   C — награды", 28, height - 24);
+                    + "с]   R Лечение [" + (int) healCooldown + "с]   P Зелье   C — достижения", 28, height - 24);
         }
         if (waveBanner > 0f) {
             g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(new Color(245, 200, 125));
@@ -932,7 +940,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(Color.WHITE);
         String panelTitle = characterPanel == 1
                 ? (townNpcPanel == 0 ? "ОРСК — КУЗНЕЦ" : (townNpcPanel == 1 ? "ВЕЙЛА — ЮВЕЛИР" : "ИНВЕНТАРЬ И СНАРЯЖЕНИЕ"))
-                : (characterPanel == 5 ? "СПЕЦИАЛИЗАЦИЯ" : (characterPanel == 6 ? "ВЫБОР КЛАССА" : "ДРЕВО ТАЛАНТОВ"));
+                : (characterPanel == 5 ? "СПЕЦИАЛИЗАЦИЯ" : (characterPanel == 6 ? "ВЫБОР КЛАССА"
+                : (characterPanel == 7 ? "ДОСТИЖЕНИЯ" : "ДРЕВО ТАЛАНТОВ")));
         g.drawString(panelTitle, x + 24, y + 38);
         g.setFont(new Font("Dialog", Font.PLAIN, 15)); g.setColor(new Color(210, 215, 225));
         if (characterPanel == 1) {
@@ -970,6 +979,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 g.drawString(descriptions[i], x + 52, y + 151 + i * 70);
             }
             g.drawString("1–3 — выбрать | S — закрыть (смена доступна в Emberfall)", x + 24, y + panelH - 28);
+        } else if (characterPanel == 7) {
+            g.drawString("Награды выдаются автоматически при выполнении условий.", x + 24, y + 72);
+            for (int i = 0; i < DesktopProgression.ACHIEVEMENT_COUNT; i++) {
+                String status = progression.achievementClaimed(i) ? "ПОЛУЧЕНО"
+                        : progression.achievementProgress(i) + "/" + progression.achievementTarget(i);
+                g.drawString(DesktopProgression.ACHIEVEMENT_NAMES_PLACEHOLDER, x + 24, y + 112 + i * 32);
+            }
         } else {
             g.drawString("Очки талантов: " + character.talentPoints() + "   (1 очко за уровень)", x + 24, y + 72);
             for (int i = 0; i < DesktopCharacterSystems.TALENT_COUNT; i++) {
