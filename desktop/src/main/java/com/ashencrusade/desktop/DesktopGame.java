@@ -1,0 +1,441 @@
+package com.ashencrusade.desktop;
+
+import com.ashencrusade.core.BossBrain;
+import com.ashencrusade.core.EnemyBrain;
+import com.ashencrusade.core.GameCombat;
+import com.ashencrusade.core.GameEntities;
+import com.ashencrusade.core.GameMath;
+import com.ashencrusade.core.ProjectileMotion;
+import com.ashencrusade.core.TileMapCollision;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Playable Java2D desktop front end. Gameplay decisions and math are shared
+ * with the Android build through the core module.
+ */
+public final class DesktopGame implements DesktopGameLoop.Game {
+    private static final int MAP_W = 48, MAP_H = 48;
+    private static final float TILE = 48f, PLAYER_R = 14f;
+    private static final int FLOOR = 1, WALL = 0, ROCK = 3;
+
+    private final DesktopInput input;
+    private final DesktopSaveStore saves;
+    private final Random random = new Random();
+    private final byte[] map = new byte[MAP_W * MAP_H];
+    private final List<GameEntities.Enemy> enemies = new ArrayList<>();
+    private final List<GameEntities.PlayerProjectile> playerShots = new ArrayList<>();
+    private final List<GameEntities.Projectile> enemyShots = new ArrayList<>();
+
+    private int width = 1280, height = 720;
+    private int state; // 0 title, 1 playing, 2 game over, 3 paused
+    private int floor = 1, level = 1, xp, nextXp = 80, kills, potions = 3;
+    private float playerX = MAP_W * TILE * 0.5f, playerY = MAP_H * TILE * 0.5f;
+    private float hp = 120f, maxHp = 120f, attackCooldown, skillCooldown, dashCooldown;
+    private float invulnerable, hitFlash, waveBanner = 2.5f, elapsed;
+    private boolean previousMouse, previousQ, previousE, previousP, previousEnter;
+    private float aimX = 1f, aimY;
+    private String banner = "ПЕПЕЛЬНЫЕ КАТАКОМБЫ";
+
+    public DesktopGame(DesktopInput input, DesktopSaveStore saves) {
+        this.input = input;
+        this.saves = saves;
+        generateMap();
+        spawnWave();
+    }
+
+    @Override public void update(float dt) {
+        elapsed += dt;
+        width = Math.max(1, inputWidth());
+        height = Math.max(1, inputHeight());
+
+        boolean mouse = input.isMouseDown(1);
+        boolean q = input.isKeyDown(java.awt.event.KeyEvent.VK_Q);
+        boolean e = input.isKeyDown(java.awt.event.KeyEvent.VK_E);
+        boolean p = input.isKeyDown(java.awt.event.KeyEvent.VK_P);
+        boolean enter = input.isKeyDown(java.awt.event.KeyEvent.VK_ENTER);
+
+        if (state == 0) {
+            if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
+        } else if (state == 2) {
+            if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
+        } else if (input.isKeyDown(java.awt.event.KeyEvent.VK_ESCAPE)) {
+            state = state == 1 ? 3 : (state == 3 ? 1 : state);
+        } else if (state == 1) {
+            updatePlaying(dt, mouse && !previousMouse, q && !previousQ, e && !previousE, p && !previousP);
+        }
+
+        previousMouse = mouse;
+        previousQ = q;
+        previousE = e;
+        previousP = p;
+        previousEnter = enter;
+    }
+
+    // DesktopGameLoop deliberately keeps the callback small; actual dimensions are
+    // updated by render and used on the next simulation tick.
+    private int inputWidth() { return width; }
+    private int inputHeight() { return height; }
+
+    private void startGame() {
+        floor = 1; level = 1; xp = 0; nextXp = 80; kills = 0; potions = 3;
+        maxHp = 120; hp = maxHp; playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
+        playerShots.clear(); enemyShots.clear(); enemies.clear();
+        generateMap(); spawnWave();
+        state = 1;
+        banner = "ЭТАЖ 1 — НАЧАЛО ПУТИ";
+        waveBanner = 2.5f;
+    }
+
+    private void generateMap() {
+        for (int y = 0; y < MAP_H; y++) {
+            for (int x = 0; x < MAP_W; x++) {
+                map[y * MAP_W + x] = (x == 0 || y == 0 || x == MAP_W - 1 || y == MAP_H - 1)
+                        ? WALL : FLOOR;
+            }
+        }
+        // Sparse ruins leave broad, navigable lanes around the central spawn.
+        for (int i = 0; i < 95; i++) {
+            int x = 2 + random.nextInt(MAP_W - 4);
+            int y = 2 + random.nextInt(MAP_H - 4);
+            float wx = (x + 0.5f) * TILE, wy = (y + 0.5f) * TILE;
+            if (GameMath.distanceSquared(wx, wy, MAP_W * TILE * 0.5f, MAP_H * TILE * 0.5f) < 220f * 220f) continue;
+            map[y * MAP_W + x] = random.nextBoolean() ? WALL : ROCK;
+        }
+    }
+
+    private void spawnWave() {
+        enemies.clear();
+        int count = 4 + Math.min(12, floor * 2);
+        for (int i = 0; i < count; i++) {
+            int type = random.nextFloat() < 0.22f ? EnemyBrain.ARCHER : EnemyBrain.MELEE;
+            spawnEnemy(type, false);
+        }
+        if (floor % 5 == 0) {
+            spawnEnemy(EnemyBrain.BOSS, true);
+            banner = "БОСС: СТРАЖ ПЕПЛА";
+        } else {
+            banner = "ВОЛНА ВРАГОВ";
+        }
+        waveBanner = 2.2f;
+    }
+
+    private void spawnEnemy(int type, boolean boss) {
+        float x, y;
+        int tries = 0;
+        do {
+            x = (2 + random.nextInt(MAP_W - 4) + 0.5f) * TILE;
+            y = (2 + random.nextInt(MAP_H - 4) + 0.5f) * TILE;
+            tries++;
+        } while (tries < 100 && (isBlocked(x, y, 18f)
+                || GameMath.distanceSquared(x, y, playerX, playerY) < 420f * 420f));
+        GameEntities.Enemy enemy = new GameEntities.Enemy();
+        enemy.type = type; enemy.x = x; enemy.y = y;
+        float scale = 1f + (floor - 1) * 0.18f;
+        enemy.r = boss ? 31f : (type == EnemyBrain.ARCHER ? 12f : 15f);
+        enemy.maxHp = enemy.hp = (boss ? 900f : (type == EnemyBrain.ARCHER ? 48f : 70f)) * scale;
+        enemy.speed = boss ? 74f : (type == EnemyBrain.ARCHER ? 88f : 96f);
+        enemy.dmg = (boss ? 22f : (type == EnemyBrain.ARCHER ? 10f : 13f)) * scale;
+        enemy.atkCd = 0.8f + random.nextFloat();
+        enemies.add(enemy);
+    }
+
+    private void updatePlaying(float dt, boolean fire, boolean skill, boolean dash, boolean potion) {
+        attackCooldown = Math.max(0f, attackCooldown - dt);
+        skillCooldown = Math.max(0f, skillCooldown - dt);
+        dashCooldown = Math.max(0f, dashCooldown - dt);
+        invulnerable = Math.max(0f, invulnerable - dt);
+        hitFlash = Math.max(0f, hitFlash - dt);
+        waveBanner = Math.max(0f, waveBanner - dt);
+
+        float dx = (down(java.awt.event.KeyEvent.VK_D, java.awt.event.KeyEvent.VK_RIGHT) ? 1f : 0f)
+                - (down(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_LEFT) ? 1f : 0f);
+        float dy = (down(java.awt.event.KeyEvent.VK_S, java.awt.event.KeyEvent.VK_DOWN) ? 1f : 0f)
+                - (down(java.awt.event.KeyEvent.VK_W, java.awt.event.KeyEvent.VK_UP) ? 1f : 0f);
+        float[] direction = new float[2];
+        float moveLength = GameMath.normalizeVector(dx, dy, 1f, direction);
+        if (dash && dashCooldown <= 0f) {
+            float[] aim = aimDirection();
+            movePlayer(aim[0] * 220f * dt * 4f, aim[1] * 220f * dt * 4f);
+            dashCooldown = 3.2f;
+        } else if (moveLength > 0f) {
+            movePlayer(direction[0] * 210f * dt, direction[1] * 210f * dt);
+        }
+
+        float[] aim = aimDirection();
+        aimX = aim[0]; aimY = aim[1];
+        if (fire && attackCooldown <= 0f) {
+            GameEntities.PlayerProjectile shot = new GameEntities.PlayerProjectile();
+            shot.x = playerX + aimX * 18f; shot.y = playerY + aimY * 18f;
+            shot.vx = aimX * 560f; shot.vy = aimY * 560f;
+            shot.mult = 1f; shot.life = 1.25f;
+            playerShots.add(shot);
+            attackCooldown = 0.32f;
+        }
+        if (skill && skillCooldown <= 0f) {
+            for (GameEntities.Enemy enemy : enemies) {
+                if (!enemy.dead && GameMath.distanceSquared(playerX, playerY, enemy.x, enemy.y) < 190f * 190f) {
+                    damageEnemy(enemy, 42f + level * 5f);
+                }
+            }
+            skillCooldown = 6f;
+            banner = "ВОЛНА ЭНЕРГИИ";
+            waveBanner = 0.9f;
+        }
+        if (potion && potions > 0 && hp < maxHp) {
+            potions--;
+            hp = Math.min(maxHp, hp + maxHp * 0.38f);
+        }
+
+        updateEnemies(dt);
+        updateShots(dt);
+        if (hp <= 0f) {
+            hp = 0f;
+            state = 2;
+            saves.putInt("desktop-best-floor", Math.max(floor, saves.getInt("desktop-best-floor", 1)));
+            saves.flush();
+        }
+        boolean alive = false;
+        for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) { alive = true; break; }
+        if (!alive) {
+            floor++;
+            generateMap();
+            spawnWave();
+            playerX = MAP_W * TILE * 0.5f;
+            playerY = MAP_H * TILE * 0.5f;
+            hp = Math.min(maxHp, hp + maxHp * 0.18f);
+        }
+    }
+
+    private boolean down(int a, int b) { return input.isKeyDown(a) || input.isKeyDown(b); }
+
+    private float[] aimDirection() {
+        float worldX = input.mouseX() + playerX - width * 0.5f;
+        float worldY = input.mouseY() + playerY - height * 0.5f;
+        float[] out = new float[2];
+        GameMath.normalizeDirection(worldX - playerX, worldY - playerY, out);
+        if (out[0] == 0f && out[1] == 0f) { out[0] = aimX; out[1] = aimY; }
+        return out;
+    }
+
+    private void movePlayer(float dx, float dy) {
+        float nx = playerX + dx;
+        if (!isBlocked(nx, playerY, PLAYER_R)) playerX = nx;
+        float ny = playerY + dy;
+        if (!isBlocked(playerX, ny, PLAYER_R)) playerY = ny;
+    }
+
+    private boolean isBlocked(float x, float y, float radius) {
+        return TileMapCollision.isSolidAt(map, MAP_W, MAP_H, TILE, x - radius, y - radius)
+                || TileMapCollision.isSolidAt(map, MAP_W, MAP_H, TILE, x + radius, y - radius)
+                || TileMapCollision.isSolidAt(map, MAP_W, MAP_H, TILE, x - radius, y + radius)
+                || TileMapCollision.isSolidAt(map, MAP_W, MAP_H, TILE, x + radius, y + radius);
+    }
+
+    private void updateEnemies(float dt) {
+        for (GameEntities.Enemy enemy : enemies) {
+            if (enemy.dead) continue;
+            enemy.atkCd -= dt;
+            float dx = playerX - enemy.x, dy = playerY - enemy.y;
+            float distance = (float) Math.sqrt(dx * dx + dy * dy);
+            boolean sight = TileMapCollision.hasLineOfSight(map, MAP_W, MAP_H, TILE,
+                    enemy.x, enemy.y, playerX, playerY, 20f);
+            EnemyBrain.Decision decision = EnemyBrain.decide(enemy.type, enemy.aggro, distance,
+                    enemy.r, PLAYER_R, enemy.atkCd, enemy.type == EnemyBrain.BOSS ? 620f : 440f, sight);
+            if (decision.wake) enemy.aggro = true;
+            if (decision.forward != 0f || decision.strafe != 0f) {
+                float[] dir = new float[2];
+                GameMath.normalizeDirection(dx, dy, dir);
+                float mx = dir[0] * decision.forward - dir[1] * decision.strafe;
+                float my = dir[1] * decision.forward + dir[0] * decision.strafe;
+                float step = enemy.speed * dt;
+                float nx = enemy.x + mx * step, ny = enemy.y + my * step;
+                if (!isBlocked(nx, enemy.y, enemy.r * 0.65f)) enemy.x = nx;
+                if (!isBlocked(enemy.x, ny, enemy.r * 0.65f)) enemy.y = ny;
+            }
+            if (decision.meleeAttack) {
+                enemy.atkCd = decision.nextAttackCooldown;
+                hurtPlayer(enemy.dmg);
+            } else if (decision.rangedAttack) {
+                enemy.atkCd = decision.nextAttackCooldown;
+                GameEntities.Projectile shot = new GameEntities.Projectile();
+                float[] dir = new float[2];
+                GameMath.normalizeDirection(dx, dy, dir);
+                shot.x = enemy.x; shot.y = enemy.y;
+                shot.vx = dir[0] * 260f; shot.vy = dir[1] * 260f;
+                shot.dmg = enemy.dmg; shot.life = 2.5f;
+                enemyShots.add(shot);
+            }
+            if (enemy.type == EnemyBrain.BOSS) {
+                enemy.bossPhase = BossBrain.phaseForHealth(enemy.hp, enemy.maxHp);
+                if (enemy.atkCd <= 0f && distance < 440f && sight) {
+                    enemy.atkCd = BossBrain.volleyInterval(enemy.bossPhase);
+                    int count = BossBrain.volleyCount(enemy.bossPhase);
+                    for (int i = 0; i < count; i++) {
+                        double angle = Math.PI * 2.0 * i / count;
+                        GameEntities.Projectile shot = new GameEntities.Projectile();
+                        shot.x = enemy.x; shot.y = enemy.y;
+                        shot.vx = (float) Math.cos(angle) * BossBrain.volleySpeed(enemy.bossPhase);
+                        shot.vy = (float) Math.sin(angle) * BossBrain.volleySpeed(enemy.bossPhase);
+                        shot.dmg = enemy.dmg * BossBrain.volleyDamageScale(enemy.bossPhase);
+                        shot.life = 2.4f;
+                        enemyShots.add(shot);
+                    }
+                }
+            }
+        }
+    }
+
+    private void updateShots(float dt) {
+        Iterator<GameEntities.PlayerProjectile> playerIterator = playerShots.iterator();
+        while (playerIterator.hasNext()) {
+            GameEntities.PlayerProjectile shot = playerIterator.next();
+            shot.x = ProjectileMotion.nextPosition(shot.x, shot.vx, dt);
+            shot.y = ProjectileMotion.nextPosition(shot.y, shot.vy, dt);
+            shot.life = ProjectileMotion.remainingLife(shot.life, dt);
+            if (shot.life <= 0f || TileMapCollision.isSolidAt(map, MAP_W, MAP_H, TILE, shot.x, shot.y)) {
+                playerIterator.remove(); continue;
+            }
+            boolean hit = false;
+            for (GameEntities.Enemy enemy : enemies) {
+                if (!enemy.dead && ProjectileMotion.overlaps(shot.x, shot.y, enemy.x, enemy.y, enemy.r + 5f)) {
+                    damageEnemy(enemy, 20f + level * 3f);
+                    hit = true; break;
+                }
+            }
+            if (hit) playerIterator.remove();
+        }
+
+        Iterator<GameEntities.Projectile> enemyIterator = enemyShots.iterator();
+        while (enemyIterator.hasNext()) {
+            GameEntities.Projectile shot = enemyIterator.next();
+            shot.x = ProjectileMotion.nextPosition(shot.x, shot.vx, dt);
+            shot.y = ProjectileMotion.nextPosition(shot.y, shot.vy, dt);
+            shot.life = ProjectileMotion.remainingLife(shot.life, dt);
+            if (shot.life <= 0f || TileMapCollision.isSolidAt(map, MAP_W, MAP_H, TILE, shot.x, shot.y)) {
+                enemyIterator.remove(); continue;
+            }
+            if (ProjectileMotion.overlaps(shot.x, shot.y, playerX, playerY, PLAYER_R + 5f)) {
+                hurtPlayer(shot.dmg); enemyIterator.remove();
+            }
+        }
+    }
+
+    private void damageEnemy(GameEntities.Enemy enemy, float damage) {
+        if (enemy.dead) return;
+        enemy.hp -= GameCombat.outgoingDamage(damage, 1f, 0.92f + random.nextFloat() * 0.16f, 1f);
+        if (enemy.hp <= 0f) {
+            enemy.dead = true;
+            kills++;
+            xp += enemy.type == EnemyBrain.BOSS ? 180 : 25;
+            while (xp >= nextXp) {
+                xp -= nextXp; level++; nextXp = Math.round(nextXp * 1.35f);
+                maxHp += 12f; hp = maxHp;
+            }
+        }
+    }
+
+    private void hurtPlayer(float damage) {
+        if (invulnerable > 0f || state != 1) return;
+        hp -= GameCombat.damageAfterArmor(damage, 12f + level * 1.5f);
+        invulnerable = 0.55f;
+        hitFlash = 0.18f;
+    }
+
+    @Override public void render(Graphics2D g, int w, int h) {
+        width = Math.max(1, w); height = Math.max(1, h);
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(new Color(10, 12, 17)); g.fillRect(0, 0, width, height);
+        if (state == 0) { drawTitle(g, "ASHEN CRUSADE", "Нажми ENTER или кликни, чтобы начать"); return; }
+        if (state == 2) { drawTitle(g, "ПУТЬ ОКОНЧЕН", "Этаж: " + floor + "   Убийств: " + kills + "   Нажми ENTER"); return; }
+        drawWorld(g);
+        drawHud(g);
+        if (state == 3) {
+            g.setColor(new Color(0, 0, 0, 170)); g.fillRect(0, 0, width, height);
+            centered(g, "ПАУЗА", height / 2, 34, Color.WHITE);
+            centered(g, "Нажми ESC для продолжения", height / 2 + 42, 16, Color.LIGHT_GRAY);
+        }
+    }
+
+    private void drawTitle(Graphics2D g, String title, String subtitle) {
+        centered(g, title, height / 2 - 50, 42, new Color(225, 180, 105));
+        centered(g, subtitle, height / 2 + 12, 18, Color.WHITE);
+        centered(g, "WASD — движение   МЫШЬ — атака   Q — волна   E — рывок   P — зелье   ESC — пауза",
+                height / 2 + 66, 14, new Color(190, 195, 205));
+        centered(g, "Лучший этаж: " + saves.getInt("desktop-best-floor", 1), height / 2 + 102, 14,
+                new Color(160, 170, 185));
+    }
+
+    private void drawWorld(Graphics2D g) {
+        float cameraX = playerX - width * 0.5f, cameraY = playerY - height * 0.5f;
+        int minX = Math.max(0, (int) (cameraX / TILE) - 1);
+        int minY = Math.max(0, (int) (cameraY / TILE) - 1);
+        int maxX = Math.min(MAP_W - 1, (int) ((cameraX + width) / TILE) + 1);
+        int maxY = Math.min(MAP_H - 1, (int) ((cameraY + height) / TILE) + 1);
+        for (int y = minY; y <= maxY; y++) for (int x = minX; x <= maxX; x++) {
+            int sx = Math.round(x * TILE - cameraX), sy = Math.round(y * TILE - cameraY);
+            byte tile = map[y * MAP_W + x];
+            g.setColor(tile == FLOOR ? new Color(43, 45, 48) : (tile == ROCK ? new Color(65, 58, 52) : new Color(18, 20, 24)));
+            g.fillRect(sx, sy, (int) TILE, (int) TILE);
+            g.setColor(new Color(255, 255, 255, 10)); g.drawRect(sx, sy, (int) TILE, (int) TILE);
+        }
+        for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) {
+            float x = enemy.x - cameraX, y = enemy.y - cameraY;
+            g.setColor(enemy.type == EnemyBrain.BOSS ? new Color(155, 65, 45)
+                    : (enemy.type == EnemyBrain.ARCHER ? new Color(170, 125, 70) : new Color(135, 75, 85)));
+            g.fill(new Ellipse2D.Float(x - enemy.r, y - enemy.r, enemy.r * 2, enemy.r * 2));
+            g.setColor(Color.BLACK); g.draw(new Ellipse2D.Float(x - enemy.r, y - enemy.r, enemy.r * 2, enemy.r * 2));
+            float barW = enemy.r * 2f;
+            g.setColor(new Color(50, 20, 20)); g.fillRect((int) (x - enemy.r), (int) (y - enemy.r - 9), (int) barW, 4);
+            g.setColor(new Color(210, 65, 55)); g.fillRect((int) (x - enemy.r), (int) (y - enemy.r - 9),
+                    (int) (barW * Math.max(0f, enemy.hp / enemy.maxHp)), 4);
+        }
+        for (GameEntities.PlayerProjectile shot : playerShots) {
+            g.setColor(new Color(110, 190, 255));
+            g.fill(new Ellipse2D.Float(shot.x - cameraX - 4, shot.y - cameraY - 4, 8, 8));
+        }
+        for (GameEntities.Projectile shot : enemyShots) {
+            g.setColor(new Color(235, 95, 65));
+            g.fill(new Ellipse2D.Float(shot.x - cameraX - 4, shot.y - cameraY - 4, 8, 8));
+        }
+        float px = playerX - cameraX, py = playerY - cameraY;
+        g.setColor(hitFlash > 0f ? Color.WHITE : new Color(90, 160, 220));
+        g.fill(new Ellipse2D.Float(px - PLAYER_R, py - PLAYER_R, PLAYER_R * 2, PLAYER_R * 2));
+        g.setColor(new Color(225, 235, 250)); g.setStroke(new BasicStroke(3f));
+        g.drawLine((int) px, (int) py, (int) (px + aimX * 24), (int) (py + aimY * 24));
+    }
+
+    private void drawHud(Graphics2D g) {
+        g.setColor(new Color(12, 14, 20, 220)); g.fillRoundRect(16, 16, 300, 82, 12, 12);
+        g.setColor(new Color(65, 24, 28)); g.fillRoundRect(28, 29, 270, 18, 8, 8);
+        g.setColor(new Color(190, 55, 55)); g.fillRoundRect(28, 29, (int) (270 * Math.max(0, hp / maxHp)), 18, 8, 8);
+        g.setFont(new Font("Dialog", Font.BOLD, 14)); g.setColor(Color.WHITE);
+        g.drawString("HP " + (int) hp + "/" + (int) maxHp, 32, 43);
+        g.setColor(new Color(30, 45, 65)); g.fillRoundRect(28, 56, 270, 10, 6, 6);
+        g.setColor(new Color(75, 140, 220)); g.fillRoundRect(28, 56, (int) (270 * xp / (float) nextXp), 10, 6, 6);
+        g.setColor(Color.WHITE); g.setFont(new Font("Dialog", Font.PLAIN, 13));
+        g.drawString("Этаж " + floor + "   Уровень " + level + "   Опыт " + xp + "/" + nextXp, 28, 84);
+        g.drawString("Убийства: " + kills + "   Зелья: " + potions, 28, 116);
+        g.drawString("Q Волна [" + (int) skillCooldown + "с]   E Рывок [" + (int) dashCooldown + "с]   P Зелье", 28, height - 24);
+        if (waveBanner > 0f) {
+            g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(new Color(245, 200, 125));
+            centered(g, banner, 54, 22, new Color(245, 200, 125));
+        }
+    }
+
+    private void centered(Graphics2D g, String text, int y, int size, Color color) {
+        g.setFont(new Font("Dialog", Font.BOLD, size));
+        int x = (width - g.getFontMetrics().stringWidth(text)) / 2;
+        g.setColor(color); g.drawString(text, x, y);
+    }
+}
