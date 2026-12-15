@@ -990,6 +990,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         float criticalMultiplier = random.nextFloat() < Math.max(0f, Math.min(0.75f, (5f + combatStats.crit) / 100f)) ? 2f : 1f;
         float dealt = GameCombat.outgoingDamage(damage, 1f, 0.9f + random.nextFloat() * 0.2f, criticalMultiplier);
         enemy.hp -= dealt;
+        if (audio != null) audio.play(DesktopAudio.HIT);
         floatingTexts.add(enemy.x, enemy.y - enemy.r - 8f, String.valueOf(Math.round(dealt)),
                 criticalMultiplier > 1f ? 0xFFFFD36A : 0xFFF3E7D2,
                 criticalMultiplier > 1f ? 19f : 15f);
@@ -1000,7 +1001,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             resource = Math.min(maxResource, resource + 7f * (1f + combatStats.resourceGain / 100f));
         }
         if (enemy.hp <= 0f) {
-            if (audio != null) audio.play(enemy.type == EnemyBrain.BOSS ? DesktopAudio.BOSS : DesktopAudio.HIT);
+            if (audio != null && enemy.type == EnemyBrain.BOSS) audio.play(DesktopAudio.BOSS);
             enemy.dead = true;
             particles.burst(enemy.x, enemy.y, 0xFFD4C8AD, 16, 205f, 4f, random);
             if (enemy.type == EnemyBrain.BOSS || enemy.elite)
