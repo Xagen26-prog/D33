@@ -17,6 +17,7 @@ import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Arc2D;
+import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -1407,11 +1408,64 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         drawActionButton(g,"В ГЛАВНОЕ МЕНЮ",left,top+132,252,34);
     }
 
-    private void drawHudButton(Graphics2D g,String label,int x,int y,int w,int h,boolean active) {
+    private void drawHudIcon(Graphics2D g,int id,int cx,int cy,Color color) {
+        Graphics2D p=(Graphics2D)g.create();
+        try{
+            p.setColor(color);p.setStroke(new BasicStroke(2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            switch(id){
+                case 0:
+                    p.drawRoundRect(cx-7,cy-5,14,12,4,4);p.drawArc(cx-4,cy-10,8,9,0,180);
+                    p.drawLine(cx-3,cy+1,cx+3,cy+1);break;
+                case 1:
+                    int[] sx={cx,cx+3,cx+8,cx+4,cx+5,cx,cx-5,cx-4,cx-8,cx-3};
+                    int[] sy={cy-9,cy-3,cy-2,cy+1,cy+7,cy+4,cy+7,cy+1,cy-2,cy-3};
+                    p.fillPolygon(sx,sy,sx.length);break;
+                case 2:
+                    p.drawRoundRect(cx-6,cy-8,12,14,3,3);p.drawArc(cx-10,cy-5,8,9,270,180);
+                    p.drawArc(cx+2,cy-5,8,9,90,180);p.drawLine(cx-4,cy+7,cx+4,cy+7);break;
+                case 3:
+                    p.fillPolygon(new int[]{cx-8,cx-3,cx+2,cx+2,cx-3,cx-8},
+                            new int[]{cy-3,cy-3,cy-8,cy+8,cy+3,cy+3},6);
+                    if(audio!=null&&audio.isMuted()){p.setColor(new Color(255,90,90));p.drawLine(cx+3,cy-6,cx+9,cy+6);}
+                    else {p.drawArc(cx-1,cy-7,12,14,-55,110);p.drawArc(cx-4,cy-10,18,20,-55,110);}break;
+                default:
+                    p.drawOval(cx-8,cy-9,16,18);p.drawArc(cx-5,cy-6,10,12,35,270);
+                    p.fillOval(cx-2,cy-2,4,4);break;
+            }
+        }finally{p.dispose();}
+    }
+
+    private void drawItemIcon(Graphics2D g,DesktopLootSystem.Item item,int cx,int cy,int size) {
+        int x=cx-size,y=cy-size,diameter=size*2;
+        Color rarity=item==null?new Color(90,96,108):new Color[]{
+                new Color(135,142,154),new Color(90,190,115),new Color(85,150,230),
+                new Color(175,105,225),new Color(235,170,75)
+        }[Math.max(0,Math.min(4,item.rarity))];
+        g.setColor(new Color(12,15,22,230));g.fillRoundRect(x,y,diameter,diameter,5,5);
+        g.setColor(rarity);g.drawRoundRect(x,y,diameter,diameter,5,5);
+        if(item==null)return;
+        Graphics2D p=(Graphics2D)g.create();
+        try{
+            p.setColor(rarity);p.setStroke(new BasicStroke(1.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            switch(item.slot){
+                case 0:p.drawLine(cx-5,cy+5,cx+5,cy-5);p.drawLine(cx-5,cy-1,cx-1,cy+5);break;
+                case 1:p.drawArc(cx-6,cy-6,12,12,180,180);p.drawLine(cx-6,cy, cx+6,cy);break;
+                case 2:p.drawPolygon(new int[]{cx-6,cx-3,cx,cx+3,cx+6,cx+5,cx-5},
+                        new int[]{cy-5,cy-6,cy-3,cy-6,cy-5,cy+6,cy+6},7);break;
+                case 3:p.drawLine(cx-4,cy-6,cx-4,cy+2);p.drawLine(cx-4,cy+2,cx+5,cy+5);p.drawLine(cx+5,cy+5,cx+5,cy+6);break;
+                case 4:p.drawOval(cx-5,cy-5,10,10);p.fillOval(cx-2,cy-7,4,4);break;
+                default:p.drawLine(cx-5,cy-6,cx,cy+1);p.drawLine(cx+5,cy-6,cx,cy+1);p.drawPolygon(new int[]{cx, cx+5, cx, cx-5},new int[]{cy,cy+3,cy+7,cy+3},4);break;
+            }
+        }finally{p.dispose();}
+    }
+
+    private void drawHudButton(Graphics2D g,String label,int iconId,int x,int y,int w,int h,boolean active) {
         g.setColor(active?new Color(64,48,32,235):new Color(18,22,31,220));g.fillRoundRect(x,y,w,h,8,8);
+        Color iconColor=active?new Color(245,205,135):new Color(185,195,210);
         g.setColor(active?new Color(235,190,115):new Color(120,130,148));g.drawRoundRect(x,y,w,h,8,8);
-        g.setFont(new Font("Dialog",Font.BOLD,11));g.setColor(Color.WHITE);
-        g.drawString(label,x+(w-g.getFontMetrics().stringWidth(label))/2,y+19);
+        drawHudIcon(g,iconId,x+13,y+h/2,iconColor);
+        g.setFont(new Font("Dialog",Font.BOLD,10));g.setColor(Color.WHITE);
+        g.drawString(label,x+25,y+19);
     }
 
     private void drawOrb(Graphics2D g,int cx,int cy,int radius,float value,Color color,String label) {
@@ -1468,7 +1522,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
         int buttonLeft=hudButtonLeft(width);
         String[] hudLabels={"BAG","TAL","ACH","SND","TOWN"};
-        for(int i=0;i<hudLabels.length;i++) drawHudButton(g,hudLabels[i],buttonLeft+i*64,16,58,32,
+        for(int i=0;i<hudLabels.length;i++) drawHudButton(g,hudLabels[i],i,buttonLeft+i*64,16,58,32,
                 i==0&&characterPanel==1 || i==1&&characterPanel==2 || i==2&&characterPanel==7);
         drawOrb(g,width/2-72,height-72,29,hp/maxHp,new Color(235,82,82),"HP "+(int)hp);
         drawOrb(g,width/2+72,height-72,29,resource/maxResource,new Color(85,150,240),"RS "+(int)resource);
@@ -1585,8 +1639,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             DesktopLootSystem.Item worn=loot.equipped(i);
             String line=(i+1)+". "+(worn==null?"Пусто":worn.name+" +"+worn.plus+" ["+worn.rarityName()+"]");
             if(line.length()>35)line=line.substring(0,32)+"...";
+            drawItemIcon(g,worn,x+24,y+112+i*23,9);
             g.setColor(selectedBagSlot<0&&selectedGearSlot==i?new Color(245,200,125):new Color(210,215,225));
-            g.drawString(line,x+34,y+117+i*23);
+            g.drawString(line,x+42,y+117+i*23);
         }
         g.setColor(new Color(210,215,225));
         g.drawString("РЮКЗАК — "+(bagPage+1)+"/4  (PgUp/PgDn)",x+24,y+260);
@@ -1594,8 +1649,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             DesktopLootSystem.Item item=loot.bagItem(bagPage*6+i);
             String line=(i+1)+". "+(item==null?"Пусто":item.name+" ["+item.rarityName()+"]");
             if(line.length()>35)line=line.substring(0,32)+"...";
+            drawItemIcon(g,item,x+24,y+281+i*17,8);
             g.setColor(selectedBagSlot==bagPage*6+i?new Color(245,200,125):new Color(210,215,225));
-            g.drawString(line,x+34,y+286+i*17);
+            g.drawString(line,x+42,y+286+i*17);
         }
         g.setColor(new Color(178,153,111));g.drawRoundRect(x+288,y+56,248,330,12,12);
         drawItemDetail(g,selectedInventoryItem(),x+300,y+72,224);
@@ -1622,6 +1678,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if(item==null){g.drawString("ВЫБЕРИ ПРЕДМЕТ",x,y+24);return;}
         String name=item.name.length()>27?item.name.substring(0,24)+"...":item.name;
         g.drawString(name,x,y+20);
+        drawItemIcon(g,item,x+width-16,y+16,12);
         g.setFont(new Font("Dialog",Font.PLAIN,12));g.setColor(new Color(210,215,225));
         g.drawString(item.rarityName()+"  |  +"+item.plus+"  |  Цена продажи: "+loot.sellValue(item),x,y+42);
         g.drawString("Базовая сила: "+Math.round(item.value)+"  |  Слоты камней: "+item.sockets,x,y+62);
@@ -1722,7 +1779,11 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void drawCharacterPanel(Graphics2D g) {
         int panelW = Math.min(560, width - 48), panelH = Math.min(420, height - 100);
         int x = (width - panelW) / 2, y = (height - panelH) / 2;
-        g.setColor(new Color(8, 10, 16, 238)); g.fillRoundRect(x, y, panelW, panelH, 18, 18);
+        Shape oldClip=g.getClip();
+        g.setClip(new RoundRectangle2D.Float(x,y,panelW,panelH,18,18));
+        graphics.drawPanel(g,x,y,panelW,panelH);
+        g.setColor(new Color(8,10,16,150));g.fillRect(x,y,panelW,panelH);
+        g.setClip(oldClip);
         g.setColor(new Color(205, 160, 95)); g.drawRoundRect(x, y, panelW, panelH, 18, 18);
         g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(Color.WHITE);
         String panelTitle = characterPanel == 1
