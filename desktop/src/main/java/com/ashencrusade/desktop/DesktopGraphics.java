@@ -28,6 +28,7 @@ final class DesktopGraphics {
     private final BufferedImage[][] biomeWallFace = new BufferedImage[4][4];
     private final BufferedImage[][] biomeWallTop = new BufferedImage[4][3];
     private final BufferedImage shadow;
+    private final BufferedImage panel;
 
     DesktopGraphics() {
         for (int i = 0; i < floor.length; i++) floor[i] = makeFloor(i);
@@ -51,6 +52,7 @@ final class DesktopGraphics {
         glow[3] = makeGlow(new Color(255, 220, 90));
         glow[4] = makeGlow(new Color(110, 255, 150));
         shadow = makeShadow();
+        panel = makePanel();
     }
 
     void drawTile(Graphics2D g, byte tile, boolean town, int tx, int ty,
@@ -438,6 +440,31 @@ final class DesktopGraphics {
                         new Color(color.getRed(),color.getGreen(),color.getBlue(),32),
                         new Color(color.getRed(),color.getGreen(),color.getBlue(),0)}));
         g.fillOval(0, 0, 128, 128); g.dispose(); return image;
+    }
+
+    void drawPanel(Graphics2D g,int x,int y,int width,int height) {
+        g.drawImage(panel,x,y,width,height,null);
+    }
+
+    private static BufferedImage makePanel() {
+        BufferedImage b=new BufferedImage(128,128,BufferedImage.TYPE_INT_ARGB);
+        Random random=new Random(77);
+        for(int y=0;y<128;y++)for(int x=0;x<128;x++){
+            int n=random.nextInt(11)-5;
+            int r=Math.max(0,Math.min(255,30+n));
+            int green=Math.max(0,Math.min(255,26+n));
+            int blue=Math.max(0,Math.min(255,38+n));
+            b.setRGB(x,y,0xFF000000|(r<<16)|(green<<8)|blue);
+        }
+        Graphics2D g=b.createGraphics();
+        try{
+            g.setPaint(new RadialGradientPaint(64,64,90,
+                    new float[]{0.3f,1f},new Color[]{new Color(0,0,0,0),new Color(0,0,0,105)}));
+            g.fillRect(0,0,128,128);
+            g.setColor(new Color(255,255,255,12));
+            g.drawLine(4,4,124,4);g.drawLine(4,4,4,124);
+        }finally{g.dispose();}
+        return b;
     }
 
     private static BufferedImage makeShadow() {
