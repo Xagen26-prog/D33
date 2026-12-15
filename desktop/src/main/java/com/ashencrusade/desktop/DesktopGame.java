@@ -984,7 +984,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             for (int i = 0; i < DesktopProgression.ACHIEVEMENT_COUNT; i++) {
                 String status = progression.achievementClaimed(i) ? "ПОЛУЧЕНО"
                         : progression.achievementProgress(i) + "/" + progression.achievementTarget(i);
-                g.drawString(DesktopProgression.ACHIEVEMENT_NAMES_PLACEHOLDER, x + 24, y + 112 + i * 32);
+                String line = progression.achievementName(i) + " — " + status
+                        + "   +" + progression.achievementReward(i) + " зол.";
+                g.drawString(line, x + 24, y + 112 + i * 32);
             }
         } else {
             g.drawString("Очки талантов: " + character.talentPoints() + "   (1 очко за уровень)", x + 24, y + 72);
