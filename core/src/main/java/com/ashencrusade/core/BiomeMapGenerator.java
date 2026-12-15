@@ -74,6 +74,11 @@ public final class BiomeMapGenerator {
 
     private static int clampBiome(int biome) { return Math.max(0, Math.min(3, biome)); }
 
+    /** Maps every five-floor region to one shared biome across all platforms. */
+    public static int biomeForFloor(int floor) {
+        return Math.min(3, (Math.max(1, floor) - 1) / 5);
+    }
+
     private static final class Layout {
         final byte[] tiles;
         final int[][] rooms;
