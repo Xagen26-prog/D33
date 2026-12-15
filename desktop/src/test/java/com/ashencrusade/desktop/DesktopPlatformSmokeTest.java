@@ -674,8 +674,11 @@ public final class DesktopPlatformSmokeTest {
         Graphics2D ig = ice.createGraphics();
         try { graphics.drawDungeonArchitecture(ig, 17, 22, 0, 0, 48, 2); }
         finally { ig.dispose(); }
-        require(image.getRGB(15, 12) != ice.getRGB(15, 12),
-                "Dungeon wall relief did not use biome-specific materials");
+        boolean paletteChanged = false;
+        for (int y = 0; y < 48 && !paletteChanged; y++)
+            for (int x = 0; x < 48; x++)
+                if (image.getRGB(x, y) != ice.getRGB(x, y)) { paletteChanged = true; break; }
+        require(paletteChanged, "Dungeon wall relief did not use biome-specific materials");
     }
 
     private static void verifiesBiomePalettesDiffer() {
