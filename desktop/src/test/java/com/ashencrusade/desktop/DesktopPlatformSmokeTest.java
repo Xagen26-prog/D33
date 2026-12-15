@@ -2,6 +2,7 @@ package com.ashencrusade.desktop;
 
 import com.ashencrusade.core.GameMath;
 import com.ashencrusade.core.GameCombat;
+import com.ashencrusade.core.EnemyBrain;
 import com.ashencrusade.core.GameEntities;
 
 import java.awt.Canvas;
@@ -21,6 +22,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedGameMath();
         verifiesSharedGameplayEntities();
         verifiesSharedCombatFormulas();
+        verifiesSharedEnemyBrain();
         System.out.println("Desktop platform smoke checks passed.");
     }
 
@@ -103,6 +105,24 @@ public final class DesktopPlatformSmokeTest {
                 "Shared critical damage formula failed");
         require(Math.abs(GameCombat.damageAfterArmor(100f, 60f) - 50f) < 0.0001f,
                 "Shared armor mitigation formula failed");
+    }
+
+    private static void verifiesSharedEnemyBrain() {
+        EnemyBrain.Decision wake = EnemyBrain.decide(
+                EnemyBrain.MELEE, false, 100f, 16f, 17f, 0.5f, 380f, true);
+        require(wake.wake && wake.forward == 1f && !wake.meleeAttack,
+                "Enemy wake and pursuit decision failed");
+
+        EnemyBrain.Decision archer = EnemyBrain.decide(
+                EnemyBrain.ARCHER, true, 180f, 14f, 17f, 0f, 380f, true);
+        require(archer.forward == -1f && archer.rangedAttack
+                        && archer.nextAttackCooldown == 2f,
+                "Archer kite and ranged attack decision failed");
+
+        EnemyBrain.Decision boss = EnemyBrain.decide(
+                EnemyBrain.BOSS, true, 30f, 40f, 17f, 0f, 520f, true);
+        require(boss.meleeAttack && boss.nextAttackCooldown == 0.9f,
+                "Boss melee cooldown decision failed");
     }
 
     private static void require(boolean condition, String message) {
