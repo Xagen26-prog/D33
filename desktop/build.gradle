@@ -22,6 +22,7 @@ application {
 }
 
 jar {
+    dependsOn project(':core').tasks.named('jar')
     archiveBaseName = 'ashen-crusade-desktop'
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from {
