@@ -20,7 +20,12 @@ public final class DesktopLootSystem {
         {"Boots","Greaves","Treads"}, {"Band","Signet","Loop"}, {"Amulet","Charm","Talisman"}
     };
     private static final String[] SETS = {"Сердце углей","Клятва титана","Ветрокрыл","Похититель душ"};
+    private static final float[][] GEM_VALUES = {{3,6,10},{2,4,7},{20,45,90},{8,18,35}};
+    private static final int[] GEM_COSTS = {100,400,1500};
+    private static final String[] GEM_NAMES = {"Рубин","Изумруд","Сапфир","Топаз"};
+    private static final String[] GEM_TIERS = {"Крошечный","Тусклый","Совершенный"};
     private final Random random = new Random();
+    private int selectedGemTier;
     private final List<Drop> drops = new ArrayList<>();
     private final Item[] equipment = new Item[SLOT_COUNT];
     private final Item[] bag = new Item[BAG_SIZE];
@@ -40,7 +45,7 @@ public final class DesktopLootSystem {
         public Item item;
     }
     public static final class Stats {
-        public float damage, armor, crit, movePercent, lifeSteal, maxHealth;
+        public float damage, damagePercent, armor, crit, movePercent, lifeSteal, maxHealth;
     }
 
     public void reset() { drops.clear(); for(int i=0;i<SLOT_COUNT;i++) equipment[i]=null; for(int i=0;i<BAG_SIZE;i++) bag[i]=null; lastMessage=""; }
@@ -134,13 +139,42 @@ public final class DesktopLootSystem {
         for(Item it:equipment) if(it!=null) {
             if(it.setId>=0&&it.setId<4)sets[it.setId]++;
             switch(it.slot){case 0:s.damage+=it.value;break;case 4:s.crit+=it.value;break;case 5:s.maxHealth+=it.value;break;default:s.armor+=it.value;}
-            for(int a=0;a<it.affixCount;a++)switch(it.affixType[a]){case 0:s.damage+=it.affixValue[a];break;case 1:s.movePercent+=it.affixValue[a];break;case 2:s.maxHealth+=it.affixValue[a];break;case 3:s.armor+=it.affixValue[a];break;default:s.lifeSteal+=it.affixValue[a];}
-            if(it.uniqueEffect==0)s.damage*=1.12f; else if(it.uniqueEffect==1)s.maxHealth*=1.18f; else if(it.uniqueEffect==2)s.movePercent+=8f; else if(it.uniqueEffect==3)s.lifeSteal+=2.5f;
+            for(int a=0;a<it.affixCount;a++)switch(it.affixType[a]){case 0:s.damagePercent+=it.affixValue[a];break;case 1:s.movePercent+=it.affixValue[a];break;case 2:s.maxHealth+=it.affixValue[a];break;case 3:s.armor+=it.affixValue[a];break;default:s.lifeSteal+=it.affixValue[a];}
+            if(it.uniqueEffect==0)s.damagePercent+=12f; else if(it.uniqueEffect==1)s.maxHealth*=1.18f; else if(it.uniqueEffect==2)s.movePercent+=8f; else if(it.uniqueEffect==3)s.lifeSteal+=2.5f;
         }
-        if(sets[0]>=2)s.damage+=8f;if(sets[1]>=2)s.maxHealth*=1.12f;if(sets[2]>=2)s.movePercent+=6f;if(sets[3]>=2)s.lifeSteal+=1.5f;
+        if(sets[0]>=2)s.damagePercent+=8f;if(sets[1]>=2)s.maxHealth*=1.12f;if(sets[2]>=2)s.movePercent+=6f;if(sets[3]>=2)s.lifeSteal+=1.5f;
         if(sets[1]>=4)s.armor+=10f;if(sets[3]>=4)s.lifeSteal+=3f;
+        for(Item it:equipment) if(it!=null) for(int g=0;g<Math.min(2,it.sockets);g++) { int code=it.gems[g]; if(code>0){int type=(code-1)/3,tier=(code-1)%3;float value=GEM_VALUES[type][tier]; if(type==0)s.damagePercent+=value;else if(type==1)s.crit+=value;else if(type==2)s.maxHealth+=value;else s.armor+=value;} }
         return s;
     }
+
+    public int selectedGemTier(){return selectedGemTier;}
+    public String selectedGemTierName(){return GEM_TIERS[selectedGemTier];}
+    public void cycleGemTier(){selectedGemTier=(selectedGemTier+1)%GEM_TIERS.length;}
+    public int upgradeCost(int equipmentSlot){Item it=equipment[equipmentSlot];return it==null||it.plus>=5?-1:60*(it.plus+1)*(1+it.rarity);}
+    public int upgradeEquipment(int equipmentSlot,int availableGold){
+        if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT)return -1;Item it=equipment[equipmentSlot];int cost=upgradeCost(equipmentSlot);
+        if(it==null||cost<0||availableGold<cost)return -1;it.plus++;it.value*=1.10f;return cost;
+    }
+    public int reforgeCost(int equipmentSlot){Item it=equipment[equipmentSlot];return it==null||it.affixCount<=0?-1:120*(1+it.rarity);}
+    public int reforgeEquipment(int equipmentSlot,int availableGold,int floor){
+        if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT)return -1;Item it=equipment[equipmentSlot];int cost=reforgeCost(equipmentSlot);
+        if(it==null||cost<0||availableGold<cost)return -1;boolean[] used=new boolean[5];float growth=1f+.12f*Math.max(0,Math.max(floor,1)-1);
+        for(int a=0;a<it.affixCount;a++){int type;do{type=random.nextInt(5);}while(used[type]);used[type]=true;it.affixType[a]=type;
+            switch(type){case 0:it.affixValue[a]=(4+random.nextFloat()*6)*(1f+.04f*Math.max(0,floor-1));break;case 1:it.affixValue[a]=3+random.nextFloat()*4;break;case 2:it.affixValue[a]=(10+random.nextFloat()*15)*growth;break;case 3:it.affixValue[a]=(3+random.nextFloat()*5)*growth;break;default:it.affixValue[a]=1+random.nextFloat()*2;}}
+        return cost;
+    }
+    public int socketGem(int equipmentSlot,int gemType,int availableGold){
+        if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT||gemType<0||gemType>=4)return -1;Item it=equipment[equipmentSlot];
+        if(it==null)return -1;int slot=-1;for(int i=0;i<Math.min(2,it.sockets);i++)if(it.gems[i]==0){slot=i;break;}
+        int cost=GEM_COSTS[selectedGemTier];if(slot<0||availableGold<cost)return -1;
+        it.gems[slot]=gemType*3+selectedGemTier+1;return cost;
+    }
+    public boolean removeGem(int equipmentSlot){
+        if(equipmentSlot<0||equipmentSlot>=SLOT_COUNT)return false;Item it=equipment[equipmentSlot];if(it==null)return false;
+        for(int i=Math.min(2,it.sockets)-1;i>=0;i--)if(it.gems[i]!=0){it.gems[i]=0;return true;}return false;
+    }
+    public String gemSummary(Item it){if(it==null)return "";StringBuilder b=new StringBuilder();for(int i=0;i<Math.min(2,it.sockets);i++){if(i>0)b.append(" / ");int code=it.gems[i];b.append(code==0?"Пусто":GEM_TIERS[(code-1)%3]+" "+GEM_NAMES[(code-1)/3]);}return b.toString();}
 
     public void save(DesktopSaveStore store) {
         for(int i=0;i<SLOT_COUNT;i++)store.putString("desktop-loot-eq-"+i,encode(equipment[i]));
