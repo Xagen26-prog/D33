@@ -41,6 +41,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private int floor = 1, level = 1, xp, nextXp = 80, kills, potions = 3, gold;
     private final DesktopProgression progression = new DesktopProgression();
     private final DesktopCharacterSystems character = new DesktopCharacterSystems();
+    private final DesktopLootSystem loot = new DesktopLootSystem();
+    private int previousEquipKey;
     private int characterPanel;
     private float playerX = MAP_W * TILE * 0.5f, playerY = MAP_H * TILE * 0.5f;
     private float hp = 120f, maxHp = 120f, attackCooldown, skillCooldown, dashCooldown;
@@ -54,6 +56,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         this.saves = saves;
         progression.load(saves);
         character.load(saves);
+        loot.load(saves);
         generateMap();
         spawnWave();
     }
@@ -87,6 +90,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP);
             else if (mouse && !previousMouse) handleCharacterPanelClick(input.mouseX(), input.mouseY());
             if (claim && !previousC) claimAchievements();
+            if (characterPanel == 1) updateEquipmentHotkeys();
         }
 
         previousMouse = mouse;
@@ -119,11 +123,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             hp = Math.min(maxHp, Math.max(1f, saves.getFloat("desktop-campaign-hp", maxHp)));
             progression.load(saves);
             character.load(saves);
+            loot.load(saves);
         } else {
             floor = 1; level = 1; xp = 0; nextXp = 80; kills = 0; potions = 3; gold = 0;
             maxHp = 120; hp = maxHp;
             progression.reset();
             character.reset();
+            loot.reset();
         }
         playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
         playerShots.clear(); enemyShots.clear(); enemies.clear();
@@ -244,6 +250,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
         updateEnemies(dt);
         updateShots(dt);
+        updateLoot(dt);
         if (hp <= 0f) {
             hp = 0f;
             state = 2;
@@ -251,6 +258,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             saveCampaign();
         }
         boolean alive = false;
+        for (DesktopLootSystem.Drop drop : loot.drops()) {
+            float sx = drop.x - cameraX, sy = drop.y - cameraY;
+            if (drop.kind == 0) g.setColor(new Color(235, 190, 65));
+            else if (drop.kind == 1) g.setColor(new Color(90, 205, 125));
+            else g.setColor(new Color[]{new Color(205,205,205),new Color(95,145,255),new Color(255,215,75),new Color(255,135,55)}[Math.max(0,Math.min(3,drop.item == null ? 0 : drop.item.rarity)]);
+            g.fill(new Ellipse2D.Float(sx-6,sy-6,12,12));
+        }
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) { alive = true; break; }
         if (!alive) {
             floor++;
@@ -263,6 +277,31 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             banner = progression.biomeName(floor) + " — ЭТАЖ " + floor;
             saveCampaign();
         }
+    }
+
+    private void updateEquipmentHotkeys() {
+        int key = 0;
+        for (int i = 0; i < 6; i++) if (input.isKeyDown(java.awt.event.KeyEvent.VK_1 + i)) { key = i + 1; break; }
+        if (key != 0 && key != previousEquipKey) {
+            if (loot.equipBagItem(key - 1)) { recalculateGearStats(); saveCampaign(); }
+        }
+        previousEquipKey = key;
+    }
+
+    private void recalculateGearStats() {
+        DesktopLootSystem.Stats stats = loot.stats(character.heroClass(), level, 120f);
+        float oldMax = maxHp;
+        maxHp = stats.maxHealth;
+        hp = Math.min(maxHp, hp + Math.max(0f, maxHp - oldMax));
+    }
+
+    private void updateLoot(float dt) {
+        gold += loot.update(dt, playerX, playerY, 1f);
+        gold += loot.takePendingGold();
+        int healing = loot.takeHealingCount();
+        if (healing > 0) hp = Math.min(maxHp, hp + maxHp * .20f * healing);
+        String message = loot.takeMessage();
+        if (!message.isEmpty()) { banner = message; waveBanner = 1.8f; }
     }
 
     private boolean down(int a, int b) { return input.isKeyDown(a) || input.isKeyDown(b); }
@@ -357,7 +396,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             boolean hit = false;
             for (GameEntities.Enemy enemy : enemies) {
                 if (!enemy.dead && ProjectileMotion.overlaps(shot.x, shot.y, enemy.x, enemy.y, enemy.r + 5f)) {
-                    damageEnemy(enemy, 20f + level * 3f);
+                    damageEnemy(enemy, 20f + level * 3f + loot.stats(character.heroClass(), level, 120f).damage);
                     hit = true; break;
                 }
             }
@@ -385,6 +424,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (enemy.hp <= 0f) {
             enemy.dead = true;
             kills++;
+            loot.enemyDefeated(enemy.x, enemy.y, enemy.type == EnemyBrain.BOSS, enemy.elite, floor, character.heroClass());
             int reward = progression.onKill(enemy.type == EnemyBrain.BOSS, enemy.elite, level);
             gold += reward + (enemy.type == EnemyBrain.BOSS ? 75 : (enemy.elite ? 18 : 3 + random.nextInt(5)));
             xp += enemy.type == EnemyBrain.BOSS ? 180 : (enemy.elite ? 45 : 25);
@@ -400,7 +440,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private void hurtPlayer(float damage) {
         if (invulnerable > 0f || state != 1) return;
-        hp -= GameCombat.damageAfterArmor(damage, 12f + level * 1.5f);
+        hp -= GameCombat.damageAfterArmor(damage, 12f + level * 1.5f + loot.stats(character.heroClass(), level, 120f).armor);
         invulnerable = 0.55f;
         hitFlash = 0.18f;
     }
@@ -503,6 +543,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         saves.putFloat("desktop-campaign-hp", hp);
         progression.save(saves);
         character.save(saves);
+        loot.save(saves);
         saves.flush();
     }
 
@@ -557,9 +598,11 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     + DesktopCharacterSystems.SPECIALIZATIONS[character.heroClass()][character.specialization()], x + 24, y + 72);
             g.drawString("Экипировка (6 слотов):", x + 24, y + 112);
             for (int i = 0; i < DesktopCharacterSystems.EQUIPMENT_SLOTS; i++) {
-                g.drawString((i + 1) + ". " + (character.equippedItem(i) < 0 ? "Пусто" : "Предмет #" + character.equippedItem(i)), x + 34, y + 140 + i * 25);
+                DesktopLootSystem.Item worn = loot.equipped(i);
+                g.drawString((i + 1) + ". " + (worn == null ? "Пусто" : worn.name + " [" + worn.rarityName() + "]"), x + 34, y + 140 + i * 25);
             }
-            g.drawString("Рюкзак: 24 ячейки. Предметы и камни сохраняются.", x + 24, y + panelH - 58);
+            g.drawString("Рюкзак (1–6: надеть предмет из соответствующей ячейки):", x + 24, y + panelH - 58);
+            for (int i = 0; i < 6; i++) { DesktopLootSystem.Item item = loot.bagItem(i); g.drawString((i+1) + ". " + (item == null ? "Пусто" : item.name + " [" + item.rarityName() + "]"), x + 34 + (i%2)*250, y + panelH - 34 + (i/2)*0); }
             g.drawString("Предметы, добыча и торговцы — следующий этап переноса.", x + 24, y + panelH - 42);
             g.drawString("I — закрыть", x + 24, y + panelH - 28);
         } else {
