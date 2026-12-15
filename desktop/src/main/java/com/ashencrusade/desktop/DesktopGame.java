@@ -40,10 +40,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private int state; // 0 title, 1 playing, 2 game over, 3 paused
     private int floor = 1, level = 1, xp, nextXp = 80, kills, potions = 3, gold;
     private final DesktopProgression progression = new DesktopProgression();
+    private final DesktopCharacterSystems character = new DesktopCharacterSystems();
+    private int characterPanel;
     private float playerX = MAP_W * TILE * 0.5f, playerY = MAP_H * TILE * 0.5f;
     private float hp = 120f, maxHp = 120f, attackCooldown, skillCooldown, dashCooldown;
     private float invulnerable, hitFlash, waveBanner = 2.5f, elapsed;
-    private boolean previousMouse, previousQ, previousE, previousP, previousEnter, previousEscape, previousC;
+    private boolean previousMouse, previousQ, previousE, previousP, previousEnter, previousEscape, previousC, previousInventory, previousTalent;
     private float aimX = 1f, aimY;
     private String banner = "ПЕПЕЛЬНЫЕ КАТАКОМБЫ";
 
@@ -51,6 +53,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         this.input = input;
         this.saves = saves;
         progression.load(saves);
+        character.load(saves);
         generateMap();
         spawnWave();
     }
@@ -69,6 +72,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean enter = input.isKeyDown(java.awt.event.KeyEvent.VK_ENTER);
         boolean escape = input.isKeyDown(java.awt.event.KeyEvent.VK_ESCAPE);
         boolean claim = input.isKeyDown(java.awt.event.KeyEvent.VK_C);
+        boolean inventoryKey = input.isKeyDown(java.awt.event.KeyEvent.VK_I);
+        boolean talentKey = input.isKeyDown(java.awt.event.KeyEvent.VK_T);
 
         if (state == 0) {
             if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
@@ -77,7 +82,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         } else if (escape && !previousEscape) {
             state = state == 1 ? 3 : (state == 3 ? 1 : state);
         } else if (state == 1) {
-            updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP);
+            if (inventoryKey && !previousInventory) characterPanel = characterPanel == 1 ? 0 : 1;
+            if (talentKey && !previousTalent) characterPanel = characterPanel == 2 ? 0 : 2;
+            if (characterPanel == 0) updatePlaying(dt, mouse, q && !previousQ, e && !previousE, p && !previousP);
             if (claim && !previousC) claimAchievements();
         }
 
@@ -88,6 +95,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousEnter = enter;
         previousEscape = escape;
         previousC = claim;
+        previousInventory = inventoryKey;
+        previousTalent = talentKey;
     }
 
     // DesktopGameLoop deliberately keeps the callback small; actual dimensions are
@@ -108,10 +117,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             maxHp = 120f + (level - 1) * 12f;
             hp = Math.min(maxHp, Math.max(1f, saves.getFloat("desktop-campaign-hp", maxHp)));
             progression.load(saves);
+            character.load(saves);
         } else {
             floor = 1; level = 1; xp = 0; nextXp = 80; kills = 0; potions = 3; gold = 0;
             maxHp = 120; hp = maxHp;
             progression.reset();
+            character.reset();
         }
         playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
         playerShots.clear(); enemyShots.clear(); enemies.clear();
@@ -380,6 +391,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 xp -= nextXp; level++; nextXp = Math.round(nextXp * 1.35f);
                 maxHp += 12f; hp = maxHp;
                 progression.onLevelReached(level);
+                character.grantTalentPoints(1);
             }
             saveCampaign();
         }
@@ -400,6 +412,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (state == 2) { drawTitle(g, "ПУТЬ ОКОНЧЕН", "Этаж: " + floor + "   Убийств: " + kills + "   Нажми ENTER"); return; }
         drawWorld(g);
         drawHud(g);
+        if (characterPanel != 0) drawCharacterPanel(g);
         if (state == 3) {
             g.setColor(new Color(0, 0, 0, 170)); g.fillRect(0, 0, width, height);
             centered(g, "ПАУЗА", height / 2, 34, Color.WHITE);
@@ -488,6 +501,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         saves.putInt("desktop-campaign-potions", potions);
         saves.putFloat("desktop-campaign-hp", hp);
         progression.save(saves);
+        character.save(saves);
         saves.flush();
     }
 
@@ -504,6 +518,35 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         } else {
             banner = "ПОКА НЕТ ГОТОВЫХ ДОСТИЖЕНИЙ";
             waveBanner = 1.2f;
+        }
+    }
+
+    private void drawCharacterPanel(Graphics2D g) {
+        int panelW = Math.min(560, width - 48), panelH = Math.min(420, height - 100);
+        int x = (width - panelW) / 2, y = (height - panelH) / 2;
+        g.setColor(new Color(8, 10, 16, 238)); g.fillRoundRect(x, y, panelW, panelH, 18, 18);
+        g.setColor(new Color(205, 160, 95)); g.drawRoundRect(x, y, panelW, panelH, 18, 18);
+        g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(Color.WHITE);
+        g.drawString(characterPanel == 1 ? "ИНВЕНТАРЬ И СНАРЯЖЕНИЕ" : "ДРЕВО ТАЛАНТОВ", x + 24, y + 38);
+        g.setFont(new Font("Dialog", Font.PLAIN, 15)); g.setColor(new Color(210, 215, 225));
+        if (characterPanel == 1) {
+            g.drawString("Класс: " + (character.heroClass() + 1) + "   Специализация: "
+                    + DesktopCharacterSystems.SPECIALIZATIONS[character.heroClass()][character.specialization()], x + 24, y + 72);
+            g.drawString("Экипировка (6 слотов):", x + 24, y + 112);
+            for (int i = 0; i < DesktopCharacterSystems.EQUIPMENT_SLOTS; i++) {
+                g.drawString((i + 1) + ". " + (character.equippedItem(i) < 0 ? "Пусто" : "Предмет #" + character.equippedItem(i)), x + 34, y + 140 + i * 25);
+            }
+            g.drawString("Рюкзак: 24 ячейки. Предметы и камни сохраняются.", x + 24, y + panelH - 58);
+            g.drawString("I — закрыть", x + 24, y + panelH - 28);
+        } else {
+            g.drawString("Очки талантов: " + character.talentPoints() + "   (1 очко за уровень)", x + 24, y + 72);
+            for (int i = 0; i < DesktopCharacterSystems.TALENT_COUNT; i++) {
+                int col = i / 4, row = i % 4;
+                String line = DesktopCharacterSystems.TALENT_BRANCHES[col] + ": "
+                        + DesktopCharacterSystems.TALENT_NAMES[i] + "  " + character.talentRank(i) + "/3";
+                g.drawString(line, x + 24 + col * (panelW / 3), y + 112 + row * 42);
+            }
+            g.drawString("T — закрыть. Система талантов сохраняется.", x + 24, y + panelH - 28);
         }
     }
 
