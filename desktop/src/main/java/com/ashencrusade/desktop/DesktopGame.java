@@ -1,6 +1,7 @@
 package com.ashencrusade.desktop;
 
 import com.ashencrusade.core.BossBrain;
+import com.ashencrusade.core.BiomeMapGenerator;
 import com.ashencrusade.core.EnemyBrain;
 import com.ashencrusade.core.GameCombat;
 import com.ashencrusade.core.GameEntities;
@@ -39,6 +40,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final Random random = new Random();
     private final byte[] map = new byte[MAP_W * MAP_H];
     private final boolean[] seen = new boolean[MAP_W * MAP_H];
+    private int[][] dungeonRooms = new int[0][4];
+    private float stairsX = -1000f, stairsY = -1000f, townChannel;
+    private boolean bossFloor, stairsActive, floorClearAnnounced;
     private final List<GameEntities.Enemy> enemies = new ArrayList<>();
     private final DesktopParticleSystem particles = new DesktopParticleSystem();
     private final DesktopFloatingTextSystem floatingTexts = new DesktopFloatingTextSystem();
@@ -77,7 +81,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private float dashTime, dashDx, dashDy, dashSpeed, dashDamageMultiplier;
     private int dashCount;
     private float invulnerable, hitFlash, hurtFlash, shakeTimer, waveBanner = 2.5f, elapsed;
-    private boolean previousMouse, previousRightMouse, previousQ, previousE, previousP, previousRSkill, previousEnter, previousEscape, previousC, previousInventory, previousTalent, previousMute;
+    private boolean previousMouse, previousRightMouse, previousQ, previousE, previousP, previousRSkill, previousEnter, previousEscape, previousC, previousInventory, previousTalent, previousMute, previousTownPortal;
     private float aimX = 1f, aimY, heroFacingX = 1f, heroFacingY, attackAnimTimer;
     private boolean heroWalking;
     private String banner = "ПЕПЕЛЬНЫЕ КАТАКОМБЫ";
@@ -125,6 +129,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         boolean specializationKey = input.isKeyDown(java.awt.event.KeyEvent.VK_S);
         boolean heroKey = input.isKeyDown(java.awt.event.KeyEvent.VK_H);
         boolean muteKey = input.isKeyDown(java.awt.event.KeyEvent.VK_F10);
+        boolean townPortalKey = input.isKeyDown(java.awt.event.KeyEvent.VK_G);
         if (muteKey && !previousMute && audio != null) {
             audio.setMuted(!audio.isMuted());
             saves.putBoolean("desktop-audio-muted", audio.isMuted()); saves.flush();
@@ -163,7 +168,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     movePath.clear(); movePathIndex = 0;
                 }
                 updatePlaying(dt, mouse, q && !previousQ, e && !previousE,
-                    rSkill && !previousRSkill, p && !previousP, interact && !previousInteract);
+                    rSkill && !previousRSkill, p && !previousP, interact && !previousInteract,
+                    townPortalKey && !previousTownPortal);
             } else if (characterPanel == 4) {
                 if (interact && !previousInteract) storyPage = (storyPage + 1) % 4;
             } else if (characterPanel == 5) {
@@ -199,6 +205,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         previousPortalLeft = portalLeft;
         previousPortalRight = portalRight;
         previousPortalConfirm = enter;
+        previousTownPortal = townPortalKey;
     }
 
     // DesktopGameLoop deliberately keeps the callback small; actual dimensions are
@@ -248,6 +255,16 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void generateMap() {
         DesktopBiomeMapGenerator.generate(map, MAP_W, MAP_H, progression.biomeId(floor));
         java.util.Arrays.fill(seen, false);
+        townChannel = 0f;
+        dungeonRooms = BiomeMapGenerator.rooms(MAP_W, MAP_H, progression.biomeId(floor));
+        int[] first = dungeonRooms[0], last = dungeonRooms[dungeonRooms.length - 1];
+        playerX = (first[0] + first[2] * 0.5f) * TILE;
+        playerY = (first[1] + first[3] * 0.5f) * TILE;
+        stairsX = (last[0] + last[2] * 0.5f) * TILE;
+        stairsY = (last[1] + last[3] * 0.5f) * TILE;
+        bossFloor = isBossFloor(floor);
+        stairsActive = stairsAvailable(floor, false);
+        floorClearAnnounced = false;
     }
 
     private void carveRoom(int left, int top, int right, int bottom) {
@@ -297,9 +314,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             }
             spawnEnemy(type, false);
         }
-        if (floor % 5 == 0) {
+        if (bossFloor) {
             if (audio != null) audio.play(DesktopAudio.BOSS);
-            spawnEnemy(EnemyBrain.BOSS, true);
+            spawnEnemyAt(EnemyBrain.BOSS, true, stairsX - 60f, stairsY - 40f);
+            for (int i = 0; i < 4; i++) {
+                float angle = (float) (i * Math.PI * 0.5);
+                spawnEnemyAt(EnemyBrain.MELEE, false, stairsX + (float) Math.cos(angle) * 70f,
+                        stairsY + (float) Math.sin(angle) * 70f);
+            }
             banner = "БОСС: СТРАЖ ПЕПЛА";
         } else {
             banner = "ВОЛНА ВРАГОВ";
@@ -316,6 +338,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             tries++;
         } while (tries < 100 && (isBlocked(x, y, 18f)
                 || GameMath.distanceSquared(x, y, playerX, playerY) < 420f * 420f));
+        spawnEnemyAt(type, boss, x, y);
+    }
+
+    private void spawnEnemyAt(int type, boolean boss, float x, float y) {
         GameEntities.Enemy enemy = new GameEntities.Enemy();
         enemy.type = type; enemy.x = x; enemy.y = y;
         enemy.r = boss ? BOSS_RADIUS : (type == EnemyBrain.BRUTE ? 26f
@@ -340,7 +366,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         enemies.add(enemy);
     }
 
-    private void updatePlaying(float dt, boolean fire, boolean skill, boolean dash, boolean healSkill, boolean potion, boolean interact) {
+    private void updatePlaying(float dt, boolean fire, boolean skill, boolean dash, boolean healSkill, boolean potion, boolean interact, boolean townPortal) {
         attackCooldown = Math.max(0f, attackCooldown - dt);
         skillCooldown = Math.max(0f, skillCooldown - dt);
         dashCooldown = Math.max(0f, dashCooldown - dt);
@@ -351,6 +377,19 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         shakeTimer = Math.max(0f, shakeTimer - dt);
         waveBanner = Math.max(0f, waveBanner - dt);
         attackAnimTimer = Math.max(0f, attackAnimTimer - dt);
+        if (townPortal && inTown) { banner = "ТЫ УЖЕ В ГОРОДЕ"; waveBanner = 1.2f; }
+        else if (townPortal && townChannel <= 0f) {
+            townChannel = 2.5f; banner = "ОТКРЫВАЕТСЯ ПОРТАЛ В ГОРОД"; waveBanner = 1.5f;
+            if (audio != null) audio.play(DesktopAudio.POTION);
+        }
+        if (townChannel > 0f) {
+            townChannel = Math.max(0f, townChannel - dt);
+            if (townChannel <= 0f) {
+                generateTown(); banner = "ВОЗВРАЩЕНИЕ В EMBERFALL"; waveBanner = 2f;
+                if (audio != null) audio.play(DesktopAudio.STAIRS);
+                saveCampaign(); return;
+            }
+        }
 
         float dx = (down(java.awt.event.KeyEvent.VK_D, java.awt.event.KeyEvent.VK_RIGHT) ? 1f : 0f)
                 - (down(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_LEFT) ? 1f : 0f);
@@ -384,6 +423,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
 
         if (!inTown) markSeen();
+        if (!inTown && stairsActive && nearStairs()) { nextFloor(); return; }
         if (!inTown && interact && nearDungeonPortal()) {
             if (audio != null) audio.play(DesktopAudio.STAIRS);
             generateTown();
@@ -474,19 +514,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
         boolean alive = false;
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) { alive = true; break; }
-        if (!alive) {
-            floor++;
-            if (audio != null) audio.play(DesktopAudio.STAIRS);
-            gold += progression.onFloorReached(floor, level);
-            gold += progression.takePendingAchievementGold();
-            generateMap();
-            spawnWave();
-            playerX = MAP_W * TILE * 0.5f;
-            playerY = MAP_H * TILE * 0.5f;
-            markSeen();
-            hp = Math.min(maxHp, hp + maxHp * 0.18f);
-            banner = progression.biomeName(floor) + " — ЭТАЖ " + floor;
-            saveCampaign();
+        if (!alive && !floorClearAnnounced) {
+            floorClearAnnounced = true;
+            banner = stairsActive ? "ЛЕСТНИЦА ОТКРЫТА — СПУСКАЙСЯ НИЖЕ" : "ПОБЕДИ БОССА, ЧТОБЫ ОТКРЫТЬ ЛЕСТНИЦУ";
+            waveBanner = 2.2f;
         }
     }
 
@@ -1011,7 +1042,11 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             resource = Math.min(maxResource, resource + 7f * (1f + combatStats.resourceGain / 100f));
         }
         if (enemy.hp <= 0f) {
-            if (audio != null && enemy.type == EnemyBrain.BOSS) audio.play(DesktopAudio.BOSS);
+            if (enemy.type == EnemyBrain.BOSS) {
+                stairsActive = true;
+                banner = "БОСС ПОВЕРЖЕН — ЛЕСТНИЦА ОТКРЫТА"; waveBanner = 2.4f;
+                if (audio != null) audio.play(DesktopAudio.BOSS);
+            }
             enemy.dead = true;
             particles.burst(enemy.x, enemy.y, 0xFFD4C8AD, 16, 205f, 4f, random);
             if (enemy.type == EnemyBrain.BOSS || enemy.elite)
@@ -1153,6 +1188,24 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private boolean nearDungeonPortal() {
         return GameMath.distanceSquared(playerX, playerY, DUNGEON_PORTAL_X, DUNGEON_PORTAL_Y) < 68f * 68f;
+    }
+
+    private boolean nearStairs() { return GameMath.distanceSquared(playerX, playerY, stairsX, stairsY) < 40f * 40f; }
+
+    static float townPortalChannelSeconds() { return 2.5f; }
+    static boolean isBossFloor(int floor) { return floor > 0 && floor % 5 == 0; }
+    static boolean stairsAvailable(int floor, boolean bossDefeated) { return !isBossFloor(floor) || bossDefeated; }
+
+    private void nextFloor() {
+        if (!stairsActive || inTown) return;
+        floor++;
+        gold += progression.onFloorReached(floor, level) + progression.takePendingAchievementGold();
+        saves.putInt("desktop-best-floor", Math.max(floor, saves.getInt("desktop-best-floor", 1)));
+        if (audio != null) audio.play(DesktopAudio.STAIRS);
+        generateMap(); spawnWave(); markSeen();
+        hp = Math.min(maxHp, hp + maxHp * 0.30f);
+        banner = progression.biomeName(floor) + " — ЭТАЖ " + floor; waveBanner = 2.2f;
+        saveCampaign();
     }
 
     static void drawDungeonPortal(Graphics2D g, float cameraX, float cameraY, float time) {
@@ -1582,6 +1635,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void generateTown() {
         DesktopTownSystem.generate(map, MAP_W, MAP_H);
         java.util.Arrays.fill(seen, true);
+        townChannel = 0f; stairsActive = false; bossFloor = false;
+        stairsX = stairsY = -1000f; dungeonRooms = new int[0][4];
         inTown = true;
         movePath.clear(); movePathIndex = 0;
         townNpcPanel = -1;
