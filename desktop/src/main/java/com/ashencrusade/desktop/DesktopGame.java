@@ -1188,8 +1188,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 g.setColor(new Color(88, 48, 24));
                 g.fill(new RoundRectangle2D.Float(sx-11, sy-8, 22, 16, 4, 4));
                 g.setColor(new Color(205, 151, 54));
-                g.fill(new Rectangle2D.Float(sx-12, sy-5, 24, 4));
-                g.fill(new Rectangle2D.Float(sx-2, sy-7, 4, 14));
+                g.fillRect((int)(sx-12), (int)(sy-5), 24, 4);
+                g.fillRect((int)(sx-2), (int)(sy-7), 4, 14);
                 g.setColor(new Color(255, 221, 125, 180));
                 g.draw(new Ellipse2D.Float(sx-15, sy-12, 30, 24));
                 continue;
