@@ -122,15 +122,14 @@ public final class BiomeMapGenerator {
         // A central hub is kept open for the map marker, and optional loops add
         // alternate routes instead of forcing every dungeon into a single corridor.
         carveRoom(tiles, 20, 20, 27, 27);
-        if (random.nextBoolean()) {
-            int[] a = rooms[0], c = rooms[2];
-            carveBentCorridor(tiles, a[0] + a[2] / 2, a[1] + a[3] / 2,
-                    c[0] + c[2] / 2, c[1] + c[3] / 2, random.nextBoolean());
-        }
-        if (random.nextBoolean()) {
-            int[] a = rooms[2], c = rooms[4];
-            carveBentCorridor(tiles, a[0] + a[2] / 2, a[1] + a[3] / 2,
-                    c[0] + c[2] / 2, c[1] + c[3] / 2, random.nextBoolean());
+        int loopCount = 1 + random.nextInt(3);
+        for (int i = 0; i < loopCount; i++) {
+            int firstRoom = random.nextInt(ROOM_COUNT - 2);
+            int secondRoom = firstRoom + 2 + random.nextInt(ROOM_COUNT - firstRoom - 2);
+            int[] a = rooms[firstRoom], c = rooms[secondRoom];
+            int x1 = a[0] + a[2] / 2, y1 = a[1] + a[3] / 2;
+            int x2 = c[0] + c[2] / 2, y2 = c[1] + c[3] / 2;
+            carveWindingCorridor(tiles, x1, y1, x2, y2, random);
         }
 
         // Optional side chambers create dead-end discoveries and alternate routes.
@@ -199,6 +198,25 @@ public final class BiomeMapGenerator {
         } else {
             carveCorridor(map, x1, y1, x1, y2);
             carveCorridor(map, x1, y2, x2, y2);
+        }
+    }
+
+    /** Adds a three-leg route between non-adjacent chambers for alternate paths. */
+    private static void carveWindingCorridor(byte[] map, int x1, int y1, int x2, int y2,
+                                             Random random) {
+        boolean horizontalFirst = random.nextBoolean();
+        if (horizontalFirst) {
+            int bendX = Math.max(2, Math.min(SIZE - 4,
+                    x1 + (x2 - x1) / 2 + random.nextInt(9) - 4));
+            carveCorridor(map, x1, y1, bendX, y1);
+            carveCorridor(map, bendX, y1, bendX, y2);
+            carveCorridor(map, bendX, y2, x2, y2);
+        } else {
+            int bendY = Math.max(2, Math.min(SIZE - 4,
+                    y1 + (y2 - y1) / 2 + random.nextInt(9) - 4));
+            carveCorridor(map, x1, y1, x1, bendY);
+            carveCorridor(map, x1, bendY, x2, bendY);
+            carveCorridor(map, x2, bendY, x2, y2);
         }
     }
 
