@@ -139,6 +139,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     boolean stairsActive, bossFloor;
     int floor = 1, bestFloor = 1;
     int questId, questProgress, questCompletions;
+    int storyPage;
 
     // player
     int cls;
@@ -1903,8 +1904,21 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 openUi(STATE_MENU);
                 break;
             default:
-                openUi(STATE_TALENT);
+                menuType = 5;
+                storyPage = 0;
+                openUi(STATE_MENU);
                 break;
+        }
+    }
+
+    String storySpeaker() { return "Мудрец Элоуэн"; }
+
+    String storyLine() {
+        switch (storyPage) {
+            case 0: return "Пепелфолл стоит на краю гибели. Из глубин под городом доносится зов.";
+            case 1: return "Страж Пепла охраняет проходы между древними землями. Каждый пятый этаж ведёт к нему.";
+            case 2: return "Собирай снаряжение, укрепляйся и не доверяй тишине. Враги становятся сильнее с каждым этажом.";
+            default: return "Найди источник порчи. Когда будешь готов — портал откроет путь вниз.";
         }
     }
 
@@ -2277,6 +2291,15 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void menuTap(float x, float y) {
         if (hitR(x, y, menuClose())) {
             closeUi();
+            return;
+        }
+        if (menuType == 5) {
+            if (storyPage < 3) {
+                storyPage++;
+                snd.play(SoundEngine.CLICK);
+            } else {
+                closeUi();
+            }
             return;
         }
         if (menuType == 4) {
