@@ -66,6 +66,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedTileCollision();
         verifiesAndroidStyleActorRendering();
         verifiesHeroSpriteAtlas();
+        verifiesEnemySpriteAtlas();
         verifiesWindowsVfxAndLighting();
         verifiesDungeonTorchesAnimate();
         verifiesBiomePalettesDiffer();
@@ -771,6 +772,26 @@ public final class DesktopPlatformSmokeTest {
             }
             if ((atlas.getRGB(0, 0) >>> 24) != 0) {
                 throw new AssertionError("Hero sprite atlas background must remain transparent");
+            }
+        }
+    }
+
+    private static void verifiesEnemySpriteAtlas() throws Exception {
+        try (java.io.InputStream in = DesktopActorRenderer.class.getResourceAsStream("/sprites/enemy_atlas.png")) {
+            if (in == null) throw new AssertionError("Shared enemy sprite atlas is missing from desktop resources");
+            BufferedImage atlas = ImageIO.read(in);
+            if (atlas == null || atlas.getWidth() != 128 || atlas.getHeight() != 128) {
+                throw new AssertionError("Enemy sprite atlas must be a 4x4 sheet of 32px frames");
+            }
+            if ((atlas.getRGB(0, 0) >>> 24) != 0) {
+                throw new AssertionError("Enemy sprite atlas background must remain transparent");
+            }
+            for (int row = 0; row < 4; row++) {
+                boolean visible = false;
+                for (int y = row * 32; y < (row + 1) * 32; y++) {
+                    for (int x = 0; x < 128; x++) visible |= (atlas.getRGB(x, y) >>> 24) != 0;
+                }
+                if (!visible) throw new AssertionError("Enemy sprite row " + row + " is empty");
             }
         }
     }
