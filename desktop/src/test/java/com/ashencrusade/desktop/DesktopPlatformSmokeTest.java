@@ -50,6 +50,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesWindowsVfxAndLighting();
         verifiesDesktopCombatParticles();
         verifiesWindowsDamageFeedback();
+        verifiesWindowsFloatingCombatText();
         verifiesDesktopGameLaunchAndRender();
         System.out.println("Desktop platform smoke checks passed.");
     }
@@ -676,6 +677,30 @@ public final class DesktopPlatformSmokeTest {
         }
         require(clear.getRGB(40, 30) == 0,
                 "Windows damage overlay remained visible after its timer expired");
+    }
+
+    private static void verifiesWindowsFloatingCombatText() {
+        DesktopFloatingTextSystem texts = new DesktopFloatingTextSystem();
+        texts.add(80f, 60f, "125", 0xFFFFD36A, 19f);
+        require(texts.size() == 1, "Floating damage label was not queued");
+        BufferedImage frame = new BufferedImage(180, 120, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = frame.createGraphics();
+        try {
+            texts.draw(graphics, 0f, 0f);
+        } finally {
+            graphics.dispose();
+        }
+        int painted = 0;
+        for (int y = 0; y < frame.getHeight(); y++)
+            for (int x = 0; x < frame.getWidth(); x++)
+                if ((frame.getRGB(x, y) >>> 24) != 0) painted++;
+        require(painted > 8, "Floating damage label was not visibly rendered");
+        texts.update(0.25f);
+        require(texts.size() == 1, "Floating damage label expired too early");
+        texts.update(1f);
+        require(texts.size() == 0, "Expired floating damage label was not removed");
+        for (int i = 0; i < 100; i++) texts.add(i, i, "1", 0xFFFFFFFF, 12f);
+        require(texts.size() <= 72, "Floating damage labels exceeded their memory bound");
     }
 
     private static void verifiesDesktopGameLaunchAndRender() {
