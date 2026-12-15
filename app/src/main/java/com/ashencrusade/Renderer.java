@@ -155,6 +155,7 @@ final class Renderer {
 
         drawLighting(c, camX, camY, z);
         drawMotes(c);
+        drawBiomeAtmosphere(c);
         c.drawRect(0, 0, W, H, vigP);
         // floating texts live above the darkness so they always read
         c.save();
@@ -365,6 +366,30 @@ final class Renderer {
             default: rgb = 0x008A74A4; break; // Forgotten catacombs
         }
         return (alpha << 24) | rgb;
+    }
+
+    /** Subtle screen-space particles make each dungeon biome immediately recognizable. */
+    void drawBiomeAtmosphere(Canvas c) {
+        if (g.inTown) return;
+        int biome = g.biomeId();
+        int color = biome == 1 ? 0x997FCB78 : (biome == 2 ? 0x99D8F2FF
+                : (biome == 3 ? 0x99FF9860 : 0x998F7AC0));
+        for (int i = 0; i < 34; i++) {
+            int h = hash(i * 37 + biome * 101, i * 19 + 7);
+            float x = (h % Math.max(1, W));
+            float speed = 8f + (h % 17);
+            float y = (hash(i + 91, biome + 13) % Math.max(1, H)
+                    + time * speed * (biome == 2 ? 0.55f : 1f)) % Math.max(1, H);
+            fill.setColor(color);
+            if (biome == 2) {
+                stroke.setColor(color);
+                stroke.setStrokeWidth(1.2f * d);
+                c.drawLine(x, y, x - 3 * d, y + 7 * d, stroke);
+            } else {
+                float radius = (0.8f + (h % 3) * 0.45f) * d;
+                c.drawCircle(x, y, radius, fill);
+            }
+        }
     }
 
     void drawStairs(Canvas c) {
