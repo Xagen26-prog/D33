@@ -872,6 +872,36 @@ public final class DesktopPlatformSmokeTest {
         require(particles.size() == 0, "Expired combat particles were not removed");
     }
 
+    private static void verifiesDistinctBiomeDungeonLayouts() {
+        int width = 48, height = 48;
+        byte[][] maps = new byte[4][width * height];
+        for (int biome = 0; biome < maps.length; biome++) {
+            DesktopBiomeMapGenerator.generate(maps[biome], width, height, biome);
+            require(maps[biome][24 * width + 24] != 0,
+                    "Biome " + biome + " blocked the central spawn/portal hub");
+            boolean[] visited = new boolean[width * height];
+            int[] queue = new int[width * height];
+            int head = 0, tail = 0, start = 24 * width + 24;
+            visited[start] = true; queue[tail++] = start;
+            while (head < tail) {
+                int at = queue[head++], x = at % width, y = at / width;
+                int[] next = {x > 0 ? at - 1 : -1, x + 1 < width ? at + 1 : -1,
+                        y > 0 ? at - width : -1, y + 1 < height ? at + width : -1};
+                for (int n : next) if (n >= 0 && !visited[n] && maps[biome][n] != 0) {
+                    visited[n] = true; queue[tail++] = n;
+                }
+            }
+            int walkable = 0;
+            for (byte tile : maps[biome]) if (tile != 0) walkable++;
+            require(tail == walkable, "Biome " + biome + " contains disconnected walkable rooms");
+        }
+        for (int a = 0; a < maps.length; a++) for (int b = a + 1; b < maps.length; b++) {
+            int differences = 0;
+            for (int i = 0; i < maps[a].length; i++) if (maps[a][i] != maps[b][i]) differences++;
+            require(differences > 80, "Biome layouts " + a + " and " + b + " are too similar");
+        }
+    }
+
     private static void verifiesDesktopDungeonPathfinding() {
         byte[] map = new byte[12 * 12];
         java.util.Arrays.fill(map, (byte) 1);
