@@ -42,7 +42,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private int width = 1280, height = 720;
     private int state; // 0 title, 1 playing, 2 game over, 3 paused
-    private int floor = 1, level = 1, xp, nextXp = 80, kills, potions = 3, gold;
+    private int floor = 1, level = 1, kills, potions = 3, gold;
+    private float xp, nextXp = INITIAL_XP_THRESHOLD;
+    static final float INITIAL_XP_THRESHOLD = 60f;
     private final DesktopProgression progression = new DesktopProgression();
     private final DesktopCharacterSystems character = new DesktopCharacterSystems();
     private final DesktopLootSystem loot = new DesktopLootSystem();
@@ -152,8 +154,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (resume) {
             floor = Math.max(1, saves.getInt("desktop-campaign-floor", 1));
             level = Math.max(1, saves.getInt("desktop-campaign-level", 1));
-            xp = Math.max(0, saves.getInt("desktop-campaign-xp", 0));
-            nextXp = Math.max(80, saves.getInt("desktop-campaign-next-xp", 80));
+            xp = Math.max(0f, saves.getFloat("desktop-campaign-xp", 0f));
+            nextXp = Math.max(INITIAL_XP_THRESHOLD,
+                    saves.getFloat("desktop-campaign-next-xp", INITIAL_XP_THRESHOLD));
             kills = Math.max(0, saves.getInt("desktop-campaign-kills", 0));
             gold = Math.max(0, saves.getInt("desktop-campaign-gold", 0));
             potions = Math.max(0, saves.getInt("desktop-campaign-potions", 3));
@@ -594,6 +597,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         return loot.stats(character.heroClass(), level, CLASS_HP[character.heroClass()], character.modifiers());
     }
 
+    static float nextExperienceThreshold(float current) { return current * 1.28f; }
+
     private float playerBaseDamage(DesktopLootSystem.Stats stats) {
         return (CLASS_DAMAGE[character.heroClass()] + (level - 1) * 2.2f + stats.damage)
                 * (1f + stats.damagePercent / 100f);
@@ -816,9 +821,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             int reward = progression.onKill(enemy.type == EnemyBrain.BOSS, enemy.elite, level);
             gold += reward + progression.takePendingAchievementGold()
                     + (enemy.type == EnemyBrain.BOSS ? 75 : (enemy.elite ? 18 : 3 + random.nextInt(5)));
-            xp += Math.round(enemy.xp * (1f + currentStats().xpGain / 100f));
+            xp += enemy.xp * (1f + currentStats().xpGain / 100f);
             while (xp >= nextXp) {
-                xp -= nextXp; level++; nextXp = Math.round(nextXp * 1.35f);
+                xp -= nextXp; level++; nextXp = nextExperienceThreshold(nextXp);
                 recalculateGearStats(); hp = maxHp;
                 progression.onLevelReached(level);
                 gold += progression.takePendingAchievementGold();
@@ -953,8 +958,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         saves.putBoolean("desktop-campaign-in-town", inTown);
         saves.putInt("desktop-campaign-floor", floor);
         saves.putInt("desktop-campaign-level", level);
-        saves.putInt("desktop-campaign-xp", xp);
-        saves.putInt("desktop-campaign-next-xp", nextXp);
+        saves.putFloat("desktop-campaign-xp", xp);
+        saves.putFloat("desktop-campaign-next-xp", nextXp);
         saves.putInt("desktop-campaign-kills", kills);
         saves.putInt("desktop-campaign-gold", gold);
         saves.putInt("desktop-campaign-potions", potions);
