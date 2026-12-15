@@ -38,6 +38,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final Random random = new Random();
     private final byte[] map = new byte[MAP_W * MAP_H];
     private final List<GameEntities.Enemy> enemies = new ArrayList<>();
+    private final DesktopParticleSystem particles = new DesktopParticleSystem();
     private final List<GameEntities.PlayerProjectile> playerShots = new ArrayList<>();
     private final List<GameEntities.Projectile> enemyShots = new ArrayList<>();
 
@@ -86,6 +87,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     @Override public void update(float dt) {
         elapsed += dt;
+        particles.update(dt);
         width = Math.max(1, inputWidth());
         height = Math.max(1, inputHeight());
 
@@ -838,12 +840,17 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         float criticalMultiplier = random.nextFloat() < Math.max(0f, Math.min(0.75f, (5f + combatStats.crit) / 100f)) ? 2f : 1f;
         float dealt = GameCombat.outgoingDamage(damage, 1f, 0.9f + random.nextFloat() * 0.2f, criticalMultiplier);
         enemy.hp -= dealt;
+        particles.burst(enemy.x, enemy.y, enemy.type == EnemyBrain.ARCHER ? 0xFF72B86A : 0xFFB64A42,
+                4, 125f, 3f, random);
         if (combatStats.lifeSteal > 0f) hp = Math.min(maxHp, hp + dealt * combatStats.lifeSteal / 100f);
         if (generateResource && character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR) {
             resource = Math.min(maxResource, resource + 7f * (1f + combatStats.resourceGain / 100f));
         }
         if (enemy.hp <= 0f) {
             enemy.dead = true;
+            particles.burst(enemy.x, enemy.y, 0xFFD4C8AD, 16, 205f, 4f, random);
+            if (enemy.type == EnemyBrain.BOSS || enemy.elite)
+                particles.burst(enemy.x, enemy.y, 0xFFFFB45C, 10, 175f, 3.5f, random);
             kills++;
             if (character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR) {
                 resource = Math.min(maxResource, resource + 4f * (1f + currentStats().resourceGain / 100f));
@@ -883,6 +890,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         hp -= GameCombat.damageAfterArmor(damage, 12f + level * 1.5f + currentStats().armor);
         invulnerable = 0.55f;
         hitFlash = 0.18f;
+        particles.burst(playerX, playerY, 0xFFB52D35, 6, 135f, 3f, random);
     }
 
     @Override public void render(Graphics2D g, int w, int h) {
@@ -945,6 +953,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         float attackProgress = attackAnimTimer > 0f ? 1f - attackAnimTimer / 0.22f : -1f;
         DesktopActorRenderer.drawHero(g, px, py, character.heroClass(), heroFacingX, heroFacingY,
                 elapsed, heroWalking, attackProgress, dashTime > 0f, hitFlash > 0f, invulnerable > 0f);
+        particles.draw(g, cameraX, cameraY);
         DesktopVfxRenderer.drawWorld(g, width, height, cameraX, cameraY, elapsed, inTown, floor,
                 playerX, playerY, enemies, playerShots, enemyShots, loot.drops());
     }
