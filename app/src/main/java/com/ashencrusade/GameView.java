@@ -1098,7 +1098,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         saveGame();
     }
 
-    int biomeId() { return Math.min(3, Math.max(0, (floor - 1) / 5)); }
+    int biomeId() { return BiomeMapGenerator.biomeForFloor(floor); }
 
     String biomeName() {
         switch (biomeId()) {
