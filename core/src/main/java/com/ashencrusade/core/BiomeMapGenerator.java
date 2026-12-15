@@ -106,7 +106,7 @@ public final class BiomeMapGenerator {
             rooms[i][1] = top;
             rooms[i][2] = right - left + 1;
             rooms[i][3] = bottom - top + 1;
-            carveRoom(tiles, left, top, right, bottom);
+            carveOrganicRoom(tiles, left, top, right, bottom, random);
         }
 
         // Always connect the five rooms in sequence. Randomized elbows change the
@@ -172,7 +172,7 @@ public final class BiomeMapGenerator {
             int right = centerX + halfW;
             int top = centerY - halfH;
             int bottom = centerY + halfH;
-            carveRoom(map, left, top, right, bottom);
+            carveOrganicRoom(map, left, top, right, bottom, random);
             carveBentCorridor(map, parentX, parentY, centerX, centerY, random.nextBoolean());
         }
     }
@@ -183,6 +183,30 @@ public final class BiomeMapGenerator {
             if (Math.abs(cx - x) <= 2 && Math.abs(cy - y) <= 2) return true;
         }
         return false;
+    }
+
+    /**
+     * Carves a softly irregular chamber by clipping a few cells from randomized corners.
+     * The middle remains open so room spawn points and connecting corridors stay valid.
+     */
+    private static void carveOrganicRoom(byte[] map, int left, int top, int right, int bottom,
+                                         Random random) {
+        int topLeft = random.nextInt(3);
+        int topRight = random.nextInt(3);
+        int bottomLeft = random.nextInt(3);
+        int bottomRight = random.nextInt(3);
+        for (int y = top; y <= bottom; y++) {
+            for (int x = left; x <= right; x++) {
+                int dxLeft = x - left, dxRight = right - x;
+                int dyTop = y - top, dyBottom = bottom - y;
+                boolean clipped =
+                        (dxLeft + dyTop < topLeft)
+                        || (dxRight + dyTop < topRight)
+                        || (dxLeft + dyBottom < bottomLeft)
+                        || (dxRight + dyBottom < bottomRight);
+                if (!clipped) map[y * SIZE + x] = FLOOR;
+            }
+        }
     }
 
     private static void carveRoom(byte[] map, int left, int top, int right, int bottom) {
