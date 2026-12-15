@@ -510,6 +510,8 @@ public final class DesktopPlatformSmokeTest {
                 System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
         game.update(1f / 60f);
         require(game.isPlaying(), "Desktop game did not leave the title screen");
+        require(Math.abs(game.experienceThreshold() - 60f) < 0.0001f,
+                "Fresh Windows campaign must start with Android's 60 XP threshold");
         BufferedImage frame = new BufferedImage(960, 540, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = frame.createGraphics();
         try {
