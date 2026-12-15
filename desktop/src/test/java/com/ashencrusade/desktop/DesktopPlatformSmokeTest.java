@@ -217,7 +217,7 @@ public final class DesktopPlatformSmokeTest {
         input.attach(canvas);
         DesktopGame game = new DesktopGame(input, new DesktopSaveStore());
         input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
-                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, '\\n'));
+                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
         game.update(1f / 60f);
         require(game.isPlaying(), "Desktop game did not leave the title screen");
         BufferedImage frame = new BufferedImage(960, 540, BufferedImage.TYPE_INT_ARGB);
