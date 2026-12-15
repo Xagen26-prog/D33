@@ -1115,6 +1115,54 @@ public final class DesktopPlatformSmokeTest {
             require(first[cy * width + cx] != 0,
                     "Seeded room coordinates must match walkable areas in the generated map");
         }
+        verifiesAllSeededRoomsAreConnected(first, width, height, rooms, "seed A");
+
+        int[][] secondRooms = BiomeMapGenerator.rooms(width, height, 0, seedB);
+        verifiesAllSeededRoomsAreConnected(second, width, height, secondRooms, "seed B");
+
+        for (int biome = 0; biome < 4; biome++) {
+            for (long seed = 0; seed < 12; seed++) {
+                byte[] sample = new byte[width * height];
+                BiomeMapGenerator.generate(sample, width, height, biome, seed * 7919L + 31L);
+                int[][] sampleRooms = BiomeMapGenerator.rooms(width, height, biome, seed * 7919L + 31L);
+                verifiesAllSeededRoomsAreConnected(sample, width, height, sampleRooms,
+                        "biome " + biome + " seed " + seed);
+            }
+        }
+    }
+
+    private static void verifiesAllSeededRoomsAreConnected(byte[] map, int width, int height,
+                                                             int[][] rooms, String label) {
+        boolean[] visited = new boolean[width * height];
+        int[] queue = new int[width * height];
+        int head = 0, tail = 0;
+        int start = (height / 2) * width + width / 2;
+        require(map[start] != 0, label + " blocked the central spawn hub");
+        visited[start] = true;
+        queue[tail++] = start;
+        while (head < tail) {
+            int at = queue[head++], x = at % width, y = at / width;
+            int left = x > 0 ? at - 1 : -1;
+            int right = x + 1 < width ? at + 1 : -1;
+            int up = y > 0 ? at - width : -1;
+            int down = y + 1 < height ? at + width : -1;
+            int[] next = {left, right, up, down};
+            for (int n : next) {
+                if (n >= 0 && !visited[n] && map[n] != 0) {
+                    visited[n] = true;
+                    queue[tail++] = n;
+                }
+            }
+        }
+        for (int i = 0; i < rooms.length; i++) {
+            int[] room = rooms[i];
+            int cx = room[0] + room[2] / 2, cy = room[1] + room[3] / 2;
+            require(visited[cy * width + cx],
+                    label + " has an unreachable chamber " + i);
+        }
+        int walkable = 0;
+        for (byte tile : map) if (tile != 0) walkable++;
+        require(tail == walkable, label + " contains disconnected walkable floor sections");
     }
 
     private static void verifiesSharedGeneratorScalesForAndroid() {
