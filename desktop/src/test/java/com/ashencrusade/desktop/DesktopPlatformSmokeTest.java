@@ -47,6 +47,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedProjectileMotion();
         verifiesSharedTileCollision();
         verifiesAndroidStyleActorRendering();
+        verifiesWindowsVfxAndLighting();
         verifiesDesktopGameLaunchAndRender();
         System.out.println("Desktop platform smoke checks passed.");
     }
@@ -586,6 +587,47 @@ public final class DesktopPlatformSmokeTest {
             for (int x = 0; x < frame.getWidth(); x++)
                 if ((frame.getRGB(x, y) >>> 24) != 0) painted++;
         require(painted > 12000, "Android-style hero, enemy and NPC renderer produced too few pixels");
+    }
+
+    private static void verifiesWindowsVfxAndLighting() {
+        BufferedImage frame = new BufferedImage(640, 480, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = frame.createGraphics();
+        try {
+            GameEntities.Enemy boss = new GameEntities.Enemy();
+            boss.type = EnemyBrain.BOSS;
+            boss.x = 340f; boss.y = 230f; boss.r = 40f;
+            boss.hp = 500f; boss.maxHp = 750f; boss.bossPhase = 2; boss.aggro = true;
+            java.util.List<GameEntities.Enemy> enemies = new java.util.ArrayList<>();
+            enemies.add(boss);
+
+            GameEntities.PlayerProjectile friendly = new GameEntities.PlayerProjectile();
+            friendly.x = 270f; friendly.y = 230f; friendly.vx = 260f; friendly.vy = 0f;
+            friendly.kind = 0;
+            java.util.List<GameEntities.PlayerProjectile> playerShots = new java.util.ArrayList<>();
+            playerShots.add(friendly);
+
+            GameEntities.Projectile hostile = new GameEntities.Projectile();
+            hostile.x = 390f; hostile.y = 250f; hostile.vx = -220f; hostile.vy = 30f;
+            java.util.List<GameEntities.Projectile> enemyShots = new java.util.ArrayList<>();
+            enemyShots.add(hostile);
+
+            DesktopLootSystem.Drop legendary = new DesktopLootSystem.Drop();
+            legendary.kind = 2; legendary.x = 180f; legendary.y = 180f;
+            legendary.item = new DesktopLootSystem.Item(); legendary.item.rarity = 3;
+            java.util.List<DesktopLootSystem.Drop> drops = new java.util.ArrayList<>();
+            drops.add(legendary);
+
+            DesktopVfxRenderer.drawWorld(g, 640, 480, 0f, 0f, 3.2f, true, 5,
+                    300f, 260f, enemies, playerShots, enemyShots, drops);
+        } finally {
+            g.dispose();
+        }
+        int painted = 0;
+        for (int y = 0; y < frame.getHeight(); y++)
+            for (int x = 0; x < frame.getWidth(); x++)
+                if ((frame.getRGB(x, y) >>> 24) != 0) painted++;
+        require(painted > 5000,
+                "Windows VFX renderer did not paint enough lighting, glows, motes and projectile effects");
     }
 
     private static void verifiesDesktopGameLaunchAndRender() {

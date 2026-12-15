@@ -937,14 +937,6 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead)
             DesktopActorRenderer.drawEnemy(g, enemy, elapsed, cameraX, cameraY);
-        for (GameEntities.PlayerProjectile shot : playerShots) {
-            g.setColor(new Color(110, 190, 255));
-            g.fill(new Ellipse2D.Float(shot.x - cameraX - 4, shot.y - cameraY - 4, 8, 8));
-        }
-        for (GameEntities.Projectile shot : enemyShots) {
-            g.setColor(new Color(235, 95, 65));
-            g.fill(new Ellipse2D.Float(shot.x - cameraX - 4, shot.y - cameraY - 4, 8, 8));
-        }
         if (companion.hired()) {
             float cx = companion.x() - cameraX, cy = companion.y() - cameraY;
             DesktopActorRenderer.drawCompanion(g, cx, cy, companion.type(), elapsed, aimX, aimY);
@@ -953,6 +945,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         float attackProgress = attackAnimTimer > 0f ? 1f - attackAnimTimer / 0.22f : -1f;
         DesktopActorRenderer.drawHero(g, px, py, character.heroClass(), heroFacingX, heroFacingY,
                 elapsed, heroWalking, attackProgress, dashTime > 0f, hitFlash > 0f, invulnerable > 0f);
+        DesktopVfxRenderer.drawWorld(g, width, height, cameraX, cameraY, elapsed, inTown, floor,
+                playerX, playerY, enemies, playerShots, enemyShots, loot.drops());
     }
 
     private void drawHud(Graphics2D g) {
