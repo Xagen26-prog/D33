@@ -1129,6 +1129,8 @@ public final class DesktopPlatformSmokeTest {
         game.update(1f / 60f);
         require(game.isPlaying(), "Choosing a Windows hero did not start the campaign");
         require(game.selectedHeroClass() == 1, "Windows hero selection did not preserve the chosen mage class");
+        require(DesktopGame.initialCampaignResource() == 0f,
+                "Fresh Windows campaigns must start with Android's empty resource bar");
         require(Math.abs(game.experienceThreshold() - 60f) < 0.0001f,
                 "Fresh Windows campaign must start with Android's 60 XP threshold");
         BufferedImage frame = new BufferedImage(960, 540, BufferedImage.TYPE_INT_ARGB);
