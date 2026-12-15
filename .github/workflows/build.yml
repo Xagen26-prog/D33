@@ -73,7 +73,7 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Compile Windows desktop platform module
-        run: gradle :desktop:clean :desktop:build --no-daemon
+        run: gradle :desktop:clean :desktop:build :desktop:check --no-daemon
 
       - name: Upload desktop platform JAR
         uses: actions/upload-artifact@v4
