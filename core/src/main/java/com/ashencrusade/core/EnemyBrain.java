@@ -49,7 +49,7 @@ public final class EnemyBrain {
                 cooldown = 2f;
             }
         } else if (distance > enemyRadius + playerRadius + 4f) {
-            moveX = 1f;
+            forward = 1f;
         } else if (attackCooldown <= 0f) {
             melee = true;
             cooldown = type == BOSS ? 0.9f : 1.1f;
