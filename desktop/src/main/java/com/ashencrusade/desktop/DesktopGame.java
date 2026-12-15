@@ -845,12 +845,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.drawString("Ресурс: " + (int) resource + "/" + (int) maxResource, 28, 164);
         if (inTown) {
             g.drawString("EMBERFALL — WASD движение | F — поговорить / открыть портал", 28, 140);
+            g.drawString("H — класс | S — специализация | T — таланты | I — инвентарь", 28, 164);
             g.drawString("Орск: кузнец   Вейла: ювелир   Дросс: наёмники   Элоуэн: история", 28, height - 24);
         } else {
             g.drawString(progression.biomeName(floor) + "   |   " + progression.questName()
                     + " (" + progression.questProgress() + "/" + progression.questTarget() + ")", 28, 140);
             g.drawString("Q Навык 1 [" + (int) skillCooldown + "с]   E Навык 2 [" + (int) dashCooldown
-                    + "с]   R Лечение [" + (int) healCooldown + "с]   P Зелье", 28, height - 24);
+                    + "с]   R Лечение [" + (int) healCooldown + "с]   P Зелье   C — награды", 28, height - 24);
         }
         if (waveBanner > 0f) {
             g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(new Color(245, 200, 125));
