@@ -1438,6 +1438,10 @@ final class Renderer {
                 ty += 17 * d;
                 text(c, g.uniqueLine(it), dx + 10 * d, ty, 11 * d, 0xFFFFB45C, 1f, false);
             }
+            if (it.setId >= 0) {
+                ty += 17 * d;
+                text(c, g.setLine(it), dx + 10 * d, ty, 10.5f * d, 0xFFFFD36A, 1f, false);
+            }
             for (int k = 0; k < it.sockets && k < 2; k++) {
                 ty += 16 * d;
                 if (it.gem[k] > 0) {
