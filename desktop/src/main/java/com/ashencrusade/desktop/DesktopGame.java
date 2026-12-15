@@ -1155,7 +1155,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             }
         }
         if (inTown) drawTown(g, cameraX, cameraY);
-        else drawDungeonPortal(g, cameraX, cameraY, elapsed);
+        else { drawDungeonPortal(g, cameraX, cameraY, elapsed); drawDungeonStairs(g, cameraX, cameraY, elapsed); }
         for (DesktopLootSystem.Drop drop : loot.drops()) {
             float sx = drop.x - cameraX, sy = drop.y - cameraY;
             if (drop.kind == 0) g.setColor(new Color(235, 190, 65));
@@ -1181,6 +1181,23 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         DesktopVfxRenderer.drawWorld(g, width, height, cameraX, cameraY, elapsed, inTown, floor,
                 playerX, playerY, enemies, playerShots, enemyShots, loot.drops());
         floatingTexts.draw(g, cameraX, cameraY);
+    }
+
+    private void drawDungeonStairs(Graphics2D g,float cameraX,float cameraY,float time) {
+        if (stairsX < 0 || stairsY < 0) return;
+        float x=stairsX-cameraX,y=stairsY-cameraY;
+        float pulse=1f+0.08f*(float)Math.sin(time*4.2f);
+        Color glow=stairsActive?new Color(72,185,255,190):new Color(210,80,62,170);
+        Graphics2D p=(Graphics2D)g.create();
+        try {
+            p.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            p.setColor(new Color(glow.getRed(),glow.getGreen(),glow.getBlue(),38));
+            p.fill(new Ellipse2D.Float(x-34*pulse,y-22*pulse,68*pulse,44*pulse));
+            p.setStroke(new BasicStroke(4f));p.setColor(glow);
+            p.draw(new Ellipse2D.Float(x-18*pulse,y-24*pulse,36*pulse,48*pulse));
+            p.setStroke(new BasicStroke(2f));p.drawLine((int)(x-10),(int)y,(int)(x+10),(int)y);
+            p.drawLine((int)x,(int)(y-10),(int)x,(int)(y+10));
+        } finally { p.dispose(); }
     }
 
     private static final float DUNGEON_PORTAL_X = 26.5f * TILE;
@@ -1256,6 +1273,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 m.fillRect(x0 + x * tile, y0 + y * tile, tile, tile);
             }
             if (!inTown) {
+                int stairTileX = Math.max(0, Math.min(MAP_W - 1, (int) (stairsX / TILE)));
+                int stairTileY = Math.max(0, Math.min(MAP_H - 1, (int) (stairsY / TILE)));
+                if (stairsX >= 0 && seen[stairTileY * MAP_W + stairTileX]) {
+                    m.setColor(stairsActive ? new Color(90,190,255) : new Color(220,90,70));
+                    m.fillOval(x0 + Math.round(stairsX / TILE * tile) - 3,
+                            y0 + Math.round(stairsY / TILE * tile) - 3, 7, 7);
+                }
                 int portalTileX = Math.max(0, Math.min(MAP_W - 1, (int) (DUNGEON_PORTAL_X / TILE)));
                 int portalTileY = Math.max(0, Math.min(MAP_H - 1, (int) (DUNGEON_PORTAL_Y / TILE)));
                 if (seen[portalTileY * MAP_W + portalTileX]) {
@@ -1304,7 +1328,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             g.drawString(progression.biomeName(floor) + "   |   " + progression.questName()
                     + " (" + progression.questProgress() + "/" + progression.questTarget() + ")", 28, 140);
             g.drawString("Q Навык 1 [" + (int) skillCooldown + "с]   E Навык 2 [" + (int) dashCooldown
-                    + "с]   R Лечение [" + (int) healCooldown + "с]   P Зелье   C — достижения", 28, height - 24);
+                    + "с]   R Лечение [" + (int) healCooldown + "с]   P Зелье   G — портал в город   C — достижения", 28, height - 24);
+            if (townChannel > 0f) {
+                int barW=190;g.setColor(new Color(15,20,30,210));g.fillRoundRect(width/2-barW/2,height-52,barW,14,7,7);
+                g.setColor(new Color(95,165,255));g.fillRoundRect(width/2-barW/2,height-52,(int)(barW*(1f-townChannel/townPortalChannelSeconds())),14,7,7);
+                centered(g,"ОТКРЫТИЕ ПОРТАЛА",height-58,12,new Color(175,210,255));
+            }
         }
         if (audio != null) {
             g.setFont(new Font("Dialog", Font.BOLD, 11));
