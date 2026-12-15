@@ -1,9 +1,6 @@
 package com.ashencrusade.desktop;
 
-/**
- * Platform-neutral progression state mirrored from the Android campaign:
- * sequential quests, eight achievements, and the four dungeon biomes.
- */
+/** Android-parity campaign quests and automatically rewarded achievements. */
 public final class DesktopProgression {
     public static final int QUEST_KILLS = 0;
     public static final int QUEST_DEPTH = 1;
@@ -11,7 +8,17 @@ public final class DesktopProgression {
     public static final int QUEST_COUNT = 3;
     public static final int ACHIEVEMENT_COUNT = 8;
 
-    private static final int[] ACHIEVEMENT_TARGETS = {100, 10, 5, 20, 20, 10, 4, 3};
+    private static final int[] ACHIEVEMENT_TARGETS = {50, 10, 3, 10, 10, 3, 4, 3};
+    private static final int[] ACHIEVEMENT_REWARDS = {100, 150, 250, 200, 150, 250, 300, 150};
+    private static final String[] ACHIEVEMENT_NAMES = {
+            "Истребитель", "Охотник на элиту", "Падение Стражей", "Покоритель глубин",
+            "Опытный герой", "Коллекционер реликтов", "Собиратель комплекта", "Выполняющий поручения"
+    };
+    private static final String[] ACHIEVEMENT_DESCRIPTIONS = {
+            "Победить 50 врагов", "Победить 10 элитных врагов", "Победить 3 боссов",
+            "Достичь 10 этажа", "Достичь 10 уровня", "Найти 3 легендарных предмета",
+            "Надеть 4 части одного комплекта", "Завершить 3 задания"
+    };
     private static final String[] BIOMES = {
             "Забытые катакомбы", "Чёрный лес", "Ледяные склепы", "Пепельные пустоши"
     };
@@ -19,6 +26,7 @@ public final class DesktopProgression {
     private int questId;
     private int questProgress;
     private int questsCompleted;
+    private int pendingAchievementGold;
     private final int[] achievementProgress = new int[ACHIEVEMENT_COUNT];
     private final boolean[] achievementClaimed = new boolean[ACHIEVEMENT_COUNT];
 
@@ -26,6 +34,7 @@ public final class DesktopProgression {
         questId = 0;
         questProgress = 0;
         questsCompleted = 0;
+        pendingAchievementGold = 0;
         for (int i = 0; i < ACHIEVEMENT_COUNT; i++) {
             achievementProgress[i] = 0;
             achievementClaimed[i] = false;
@@ -58,41 +67,47 @@ public final class DesktopProgression {
     public int questId() { return questId; }
     public int questProgress() { return questProgress; }
     public int questsCompleted() { return questsCompleted; }
-    public int achievementProgress(int index) { return achievementProgress[index]; }
-    public boolean achievementClaimed(int index) { return achievementClaimed[index]; }
-    public int achievementTarget(int index) { return ACHIEVEMENT_TARGETS[index]; }
+    public int achievementProgress(int index) { checkAchievement(index); return achievementProgress[index]; }
+    public boolean achievementClaimed(int index) { checkAchievement(index); return achievementClaimed[index]; }
+    public int achievementTarget(int index) { checkAchievement(index); return ACHIEVEMENT_TARGETS[index]; }
+    public int achievementReward(int index) { checkAchievement(index); return ACHIEVEMENT_REWARDS[index]; }
+    public String achievementName(int index) { checkAchievement(index); return ACHIEVEMENT_NAMES[index]; }
+    public String achievementDescription(int index) { checkAchievement(index); return ACHIEVEMENT_DESCRIPTIONS[index]; }
 
-    /** Returns the gold reward earned by completing the current quest, or zero. */
+    /** Returns quest gold; achievement gold is collected separately with takePendingAchievementGold(). */
     public int onKill(boolean boss, boolean elite, int level) {
-        increaseAchievement(0, 1);
-        if (elite) increaseAchievement(1, 1);
-        if (boss) increaseAchievement(2, 1);
+        updateAchievement(0, achievementProgress[0] + 1);
+        if (elite) updateAchievement(1, achievementProgress[1] + 1);
+        if (boss) updateAchievement(2, achievementProgress[2] + 1);
         if (questId == QUEST_KILLS) return advanceQuest(1, 100 + level * 20);
         if (questId == QUEST_BOSS && boss) return advanceQuest(1, 100 + level * 20);
         return 0;
     }
 
-    /** Returns the gold reward earned by reaching this floor, or zero. */
     public int onFloorReached(int floor, int level) {
-        setAchievementAtLeast(3, floor);
+        updateAchievement(3, floor);
         if (questId == QUEST_DEPTH && floor >= 5) return advanceQuest(5, 100 + level * 20);
         return 0;
     }
 
-    public void onLevelReached(int level) { setAchievementAtLeast(4, level); }
-    public void onLegendaryFound() { increaseAchievement(5, 1); }
-    public void onSetPieceEquipped(int pieces) { setAchievementAtLeast(6, pieces); }
+    public void onLevelReached(int level) { updateAchievement(4, level); }
+    public void onLegendaryFound() { updateAchievement(5, achievementProgress[5] + 1); }
+    public void onSetPieceEquipped(int pieces) { updateAchievement(6, pieces); }
+    public void onQuestRewardClaimed() { updateAchievement(7, questsCompleted); }
 
-    public void onQuestRewardClaimed() {
-        setAchievementAtLeast(7, questsCompleted);
+    /** Gold from achievements is granted automatically when a target is reached. */
+    public int takePendingAchievementGold() {
+        int reward = pendingAchievementGold;
+        pendingAchievementGold = 0;
+        return reward;
     }
 
-    /** Claims an achievement once and returns its gold reward; zero means unavailable. */
+    /** Legacy manual claim path for old saves; normally the achievement is already auto-claimed. */
     public int claimAchievement(int index) {
         checkAchievement(index);
         if (achievementClaimed[index] || achievementProgress[index] < ACHIEVEMENT_TARGETS[index]) return 0;
         achievementClaimed[index] = true;
-        return 50 + index * 25;
+        return ACHIEVEMENT_REWARDS[index];
     }
 
     private int advanceQuest(int amount, int reward) {
@@ -105,14 +120,13 @@ public final class DesktopProgression {
         return reward;
     }
 
-    private void setAchievementAtLeast(int index, int value) {
+    private void updateAchievement(int index, int value) {
         achievementProgress[index] = Math.max(achievementProgress[index],
                 Math.min(ACHIEVEMENT_TARGETS[index], Math.max(0, value)));
-    }
-
-    private void increaseAchievement(int index, int amount) {
-        achievementProgress[index] = Math.min(ACHIEVEMENT_TARGETS[index],
-                achievementProgress[index] + Math.max(0, amount));
+        if (!achievementClaimed[index] && achievementProgress[index] >= ACHIEVEMENT_TARGETS[index]) {
+            achievementClaimed[index] = true;
+            pendingAchievementGold += ACHIEVEMENT_REWARDS[index];
+        }
     }
 
     public void save(DesktopSaveStore store) {
@@ -129,12 +143,18 @@ public final class DesktopProgression {
         questId = clamp(store.getInt("desktop-progression-quest", 0), 0, QUEST_COUNT);
         questProgress = Math.max(0, store.getInt("desktop-progression-quest-progress", 0));
         questsCompleted = Math.max(0, store.getInt("desktop-progression-quests-completed", 0));
+        pendingAchievementGold = 0;
         if (questId < QUEST_COUNT) questProgress = Math.min(questProgress, questTarget());
         else questProgress = 0;
         for (int i = 0; i < ACHIEVEMENT_COUNT; i++) {
             achievementProgress[i] = clamp(store.getInt("desktop-progression-ach-" + i, 0),
                     0, ACHIEVEMENT_TARGETS[i]);
             achievementClaimed[i] = store.getBoolean("desktop-progression-ach-claimed-" + i, false);
+            // Recover older saves that reached a target before automatic rewards were added.
+            if (!achievementClaimed[i] && achievementProgress[i] >= ACHIEVEMENT_TARGETS[i]) {
+                achievementClaimed[i] = true;
+                pendingAchievementGold += ACHIEVEMENT_REWARDS[i];
+            }
         }
     }
 
