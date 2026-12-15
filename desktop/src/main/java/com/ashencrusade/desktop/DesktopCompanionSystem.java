@@ -25,6 +25,7 @@ public final class DesktopCompanionSystem {
         type=newType;rank=0;attackCooldown=.5f;healCooldown=3f;return true;
     }
     public boolean train(int gold){if(type<0||rank>=5||gold<trainCost())return false;rank++;return true;}
+    public void place(float px,float py){x=px-30f;y=py;}
     public void dismiss(){type=-1;rank=0;}
     public void reset(){dismiss();x=0;y=0;}
     public void save(DesktopSaveStore store){store.putInt("desktop-companion-type",type);store.putInt("desktop-companion-rank",rank);}
