@@ -468,6 +468,19 @@ final class Renderer {
                 c.drawCircle(l.x, l.y + b, 6, fill);
                 fill.setColor(0xFFFFEE90);
                 c.drawCircle(l.x - 2, l.y + b - 2, 2.5f, fill);
+            } else if (l.kind == 3) {
+                shadow(c, l.x, l.y + 5, 16);
+                fill.setColor(0xFF49301F);
+                rect.set(l.x - 15, l.y - 10 + b, l.x + 15, l.y + 11 + b);
+                c.drawRoundRect(rect, 4, 4, fill);
+                fill.setColor(0xFFB77B2D);
+                rect.set(l.x - 16, l.y - 4 + b, l.x + 16, l.y + 1 + b);
+                c.drawRect(rect, fill);
+                fill.setColor(0xFFFFD978);
+                c.drawRect(l.x - 2, l.y - 5 + b, l.x + 2, l.y + 3 + b, fill);
+                stroke.setColor(0xFFFFD978);
+                stroke.setStrokeWidth(1.5f);
+                c.drawRoundRect(l.x - 16, l.y - 11 + b, l.x + 16, l.y + 12 + b, 4, 4, stroke);
             } else if (l.kind == 1) {
                 fill.setColor(0xFF7A0E0E);
                 c.drawCircle(l.x, l.y + b, 9, fill);

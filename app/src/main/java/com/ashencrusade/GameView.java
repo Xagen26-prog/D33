@@ -560,6 +560,13 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                         (4 + rnd.nextInt(5)) * s, null);
             }
         }
+        // The central chamber is a guaranteed treasure room on every floor.
+        if (rooms.size() > 2) {
+            int[] treasureRoom = rooms.get(2);
+            float chestX = (treasureRoom[0] + treasureRoom[2] * 0.5f) * TS;
+            float chestY = (treasureRoom[1] + treasureRoom[3] * 0.5f) * TS;
+            dropLoot(3, chestX, chestY, 0, null);
+        }
         // starting breather: a health orb next to the entrance
         dropLoot(1, px + 90, py, 0, null);
 
@@ -1521,6 +1528,13 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                     hp = Math.min(maxHp, hp + heal);
                     snd.play(SoundEngine.POTION);
                     addText(px, py - 30, "+" + (int) heal, 0xFFFF5555, 16);
+                } else if (l.kind == 3) {
+                    float scale = 1f + (floor - 1) * 0.25f;
+                    dropLoot(0, l.x, l.y, (25 + rnd.nextInt(26)) * scale, null);
+                    dropLoot(2, l.x, l.y, 0, makeItem(1, 1));
+                    bannerText = "СОКРОВИЩНИЦА ОТКРЫТА!";
+                    bannerT = 2.2f;
+                    snd.play(SoundEngine.ITEM);
                 } else {
                     pickItem(l.item);
                 }
