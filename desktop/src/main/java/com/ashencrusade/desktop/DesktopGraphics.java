@@ -88,6 +88,82 @@ final class DesktopGraphics {
         return result;
     }
 
+    /**
+     * Adds architectural relief to the exposed dungeon wall face. These are
+     * purely visual details; they never alter the collision grid.
+     */
+    void drawDungeonArchitecture(Graphics2D g, int tx, int ty, int sx, int sy, int size, int biome) {
+        int h = hash(tx, ty);
+        Color stone = biome == 1 ? new Color(91, 125, 83, 190)
+                : biome == 2 ? new Color(115, 157, 184, 195)
+                : biome == 3 ? new Color(142, 83, 61, 190)
+                : new Color(117, 105, 128, 190);
+        Color highlight = biome == 1 ? new Color(157, 187, 124, 170)
+                : biome == 2 ? new Color(194, 224, 239, 175)
+                : biome == 3 ? new Color(208, 126, 78, 165)
+                : new Color(183, 166, 192, 165);
+        Graphics2D a = (Graphics2D) g.create();
+        try {
+            a.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            // A continuous carved cornice makes the wall read as a structure.
+            a.setColor(new Color(8, 7, 12, 125));
+            a.fillRect(sx + 1, sy + 3, size - 2, 5);
+            a.setColor(stone);
+            a.fillRect(sx + 2, sy + 4, size - 4, 3);
+            a.setColor(highlight);
+            a.drawLine(sx + 3, sy + 4, sx + size - 4, sy + 4);
+            switch (Math.floorMod(h, 7)) {
+                case 0:
+                case 1:
+                    // Recessed stone pilaster with a broad capital and foot.
+                    a.setColor(new Color(7, 6, 11, 135));
+                    a.fillRoundRect(sx + 7, sy + 7, 34, 39, 5, 5);
+                    a.setColor(stone);
+                    a.fillRoundRect(sx + 11, sy + 8, 26, 37, 4, 4);
+                    a.setColor(highlight);
+                    a.fillRect(sx + 13, sy + 10, 3, 32);
+                    a.fillRect(sx + 8, sy + 8, 32, 4);
+                    a.fillRect(sx + 8, sy + 41, 32, 4);
+                    break;
+                case 2:
+                    // Old iron chain and a small wall anchor.
+                    a.setColor(new Color(25, 28, 31, 205));
+                    a.setStroke(new BasicStroke(2f));
+                    a.drawOval(sx + 21, sy + 8, 7, 9);
+                    a.drawLine(sx + 24, sy + 17, sx + 24, sy + 35);
+                    a.drawOval(sx + 21, sy + 28, 7, 9);
+                    a.setColor(highlight);
+                    a.drawLine(sx + 17, sy + 8, sx + 31, sy + 8);
+                    break;
+                case 3:
+                    // Carved arch-stone motif with a worn central keystone.
+                    a.setColor(new Color(12, 10, 15, 145));
+                    a.drawArc(sx + 7, sy + 5, 34, 34, 0, 180);
+                    a.setColor(highlight);
+                    a.drawArc(sx + 9, sy + 7, 30, 30, 0, 180);
+                    a.fillPolygon(new int[]{sx + 21, sx + 27, sx + 24},
+                            new int[]{sy + 7, sy + 7, sy + 14}, 3);
+                    break;
+                case 4:
+                    // Mossy or frost-bitten seams, depending on the region.
+                    a.setColor(new Color(highlight.getRed(), highlight.getGreen(), highlight.getBlue(), 95));
+                    a.fillOval(sx + 6, sy + 27, 15, 8);
+                    a.fillOval(sx + 14, sy + 32, 19, 7);
+                    a.drawLine(sx + 9, sy + 28, sx + 18, sy + 25);
+                    break;
+                default:
+                    a.setColor(new Color(8, 7, 12, 90));
+                    a.drawLine(sx + 7, sy + 16, sx + 17, sy + 23);
+                    a.drawLine(sx + 17, sy + 23, sx + 13, sy + 37);
+                    a.setColor(highlight);
+                    a.drawLine(sx + 8, sy + 15, sx + 18, sy + 22);
+                    break;
+            }
+        } finally {
+            a.dispose();
+        }
+    }
+
     void drawDungeonDetail(Graphics2D g, int tx, int ty, int sx, int sy, int size) {
         int h = hash(tx, ty);
         Graphics2D detail = (Graphics2D) g.create();
