@@ -109,6 +109,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     boolean hasSave;
 
     final float[] tmp = new float[2];
+    final float[] moveInput = new float[2];
 
     // dungeon
     byte[] tiles = new byte[N * N];
@@ -1045,13 +1046,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             }
         }
 
-        float mx = joyDx, my = joyDy;
-        float ml = (float) Math.sqrt(mx * mx + my * my);
-        if (ml > 1f) {
-            mx /= ml;
-            my /= ml;
-            ml = 1f;
-        }
+        float ml = GameMath.normalizeVector(joyDx, joyDy, 1f, moveInput);
+        float mx = moveInput[0], my = moveInput[1];
         moving = ml > 0.12f;
         if (moving && atkAnim <= 0) {
             faceX = mx / ml;
