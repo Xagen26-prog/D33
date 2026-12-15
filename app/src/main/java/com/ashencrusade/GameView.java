@@ -71,7 +71,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     // ---------- classes ----------
     static class Item {
-        int slot, rarity, nAff, plus, sockets;
+        int slot, rarity, nAff, plus, sockets, uniqueEffect = -1;
         int[] gem = new int[2];
         float val;
         int[] affT = new int[3];
@@ -356,6 +356,15 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                     default: ls += it.affV[a]; break;
                 }
             }
+            if (it.uniqueEffect >= 0) {
+                switch (it.uniqueEffect) {
+                    case 0: dmgPct += 12f; break;
+                    case 1: hpB += CLASS_HP[cls] * 0.18f; break;
+                    case 2: spd += 8f; break;
+                    case 3: ls += 2.5f; break;
+                    default: break;
+                }
+            }
             for (int g = 0; g < it.sockets && g < 2; g++) {
                 int code = it.gem[g];
                 if (code <= 0) continue;
@@ -393,7 +402,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         b.append(it.slot).append('|').append(it.rarity).append('|').append(it.val).append('|').append(it.nAff);
         for (int i = 0; i < 3; i++) b.append('|').append(it.affT[i]).append('|').append(it.affV[i]);
         b.append('|').append(it.plus).append('|').append(it.sockets).append('|').append(it.gem[0]).append('|').append(it.gem[1]);
-        b.append('|').append(it.name);
+        b.append('|').append(it.name).append('|').append(it.uniqueEffect);
         return b.toString();
     }
 
@@ -416,9 +425,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 it.gem[0] = Integer.parseInt(p[12]);
                 it.gem[1] = Integer.parseInt(p[13]);
                 it.name = p[14];
+                if (p.length >= 16) it.uniqueEffect = Integer.parseInt(p[15]);
             } else {
                 it.name = p[10];
             }
+            if (it.rarity == 3 && it.uniqueEffect < 0) it.uniqueEffect = Math.floorMod(it.name.hashCode(), 4);
             return it;
         } catch (Exception e) {
             return null;
@@ -1346,7 +1357,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         int orbs = boss ? 3 : (rnd.nextFloat() < 0.14f ? 1 : 0);
         for (int i = 0; i < orbs; i++) dropLoot(1, e.x, e.y, 0, null);
         if (boss) {
-            dropLoot(2, e.x, e.y, 0, makeItem(2, 1));
+            dropLoot(2, e.x, e.y, 0, makeItem(3, 1));
             dropLoot(2, e.x, e.y, 0, makeItem(2, 1));
             stairsActive = true;
             bannerText = "THE WAY DOWN OPENS";
@@ -1424,7 +1435,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         }
         String[] nouns = it.slot == 0 ? WEAPON_NOUN[cls] : SLOT_NOUN[it.slot];
         String nm = PREFIX[rnd.nextInt(PREFIX.length)] + " " + nouns[rnd.nextInt(nouns.length)];
-        if (it.rarity == 3) nm += " of Cinders";
+        if (it.rarity == 3) {
+            it.uniqueEffect = rnd.nextInt(4);
+            String[] relics = {", Emberheart", ", Titan's Oath", ", Windrunner", ", Siphon Soul"};
+            nm += relics[it.uniqueEffect];
+        }
         it.name = nm;
         it.sockets = it.rarity == 3 ? 2 : (it.rarity == 2 ? (rnd.nextFloat() < 0.3f ? 2 : 1)
                 : (it.rarity == 1 && rnd.nextFloat() < 0.3f ? 1 : 0));
