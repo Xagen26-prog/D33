@@ -35,7 +35,7 @@ public final class DesktopCompanionSystem {
                              Collision collision) {
         List<Hit> hits=new ArrayList<>();
         if(type<0)return hits;
-        attackCooldown=Math.max(0,attackCooldown-dt);healCooldown=Math.max(0,healCooldown-dt);
+        attackCooldown=Math.max(0,attackCooldown-dt);
         float dx=px-x,dy=py-y,playerDistance=(float)Math.sqrt(dx*dx+dy*dy);
         if(playerDistance>700f){x=px-30f;y=py;playerDistance=30f;}
         float range=type==0?280f:(type==1?480f:420f);
