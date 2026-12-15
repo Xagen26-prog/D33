@@ -24,6 +24,7 @@ public final class DesktopPlatformSmokeTest {
     public static void main(String[] args) throws Exception {
         verifiesInputAndFocusHandling();
         verifiesPersistentPreferences();
+        verifiesDesktopCampaignProgression();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
         verifiesSharedDirectionMath();
@@ -82,6 +83,48 @@ public final class DesktopPlatformSmokeTest {
         node.remove(key + "-float");
         node.remove(key + "-bool");
         node.flush();
+    }
+
+    private static void verifiesDesktopCampaignProgression() {
+        DesktopProgression progression = new DesktopProgression();
+        require(progression.biomeId(1) == 0 && progression.biomeId(5) == 0,
+                "Catacomb floor range failed");
+        require(progression.biomeId(6) == 1 && progression.biomeId(10) == 1,
+                "Black Forest floor range failed");
+        require(progression.biomeId(11) == 2 && progression.biomeId(15) == 2,
+                "Ice Crypt floor range failed");
+        require(progression.biomeId(16) == 3, "Ash Wastes floor range failed");
+
+        int questReward = 0;
+        for (int i = 0; i < 15; i++) questReward += progression.onKill(false, false, 1);
+        require(questReward == 120 && progression.questId() == DesktopProgression.QUEST_DEPTH,
+                "First sequential quest did not complete");
+        require(progression.onFloorReached(5, 1) == 120
+                        && progression.questId() == DesktopProgression.QUEST_BOSS,
+                "Depth quest did not complete");
+        require(progression.onKill(true, false, 1) == 120
+                        && progression.questId() == DesktopProgression.QUEST_COUNT
+                        && progression.questsCompleted() == 3,
+                "Boss quest did not complete");
+
+        for (int i = 0; i < 100; i++) progression.onKill(false, false, 1);
+        require(progression.claimAchievement(0) == 50,
+                "Kill achievement reward was not claimable");
+        require(progression.claimAchievement(0) == 0,
+                "Achievement reward was claimable more than once");
+
+        DesktopSaveStore store = new DesktopSaveStore();
+        progression.save(store);
+        store.flush();
+        DesktopProgression restored = new DesktopProgression();
+        restored.load(store);
+        require(restored.questsCompleted() == 3
+                        && restored.achievementClaimed(0)
+                        && restored.achievementProgress(0) == 100,
+                "Campaign progression did not persist");
+        restored.reset();
+        restored.save(store);
+        store.flush();
     }
 
     private static void verifiesSharedGameMath() {
