@@ -222,7 +222,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             movePlayer(aim[0] * 220f * dt * 4f, aim[1] * 220f * dt * 4f);
             dashCooldown = 3.2f;
         } else if (moveLength > 0f) {
-            float moveBonus = 1f + loot.stats(character.heroClass(), level, 120f).movePercent / 100f;\n            movePlayer(direction[0] * 210f * moveBonus * dt, direction[1] * 210f * moveBonus * dt);
+            float moveBonus = 1f + loot.stats(character.heroClass(), level, 120f).movePercent / 100f;
+            movePlayer(direction[0] * 210f * moveBonus * dt, direction[1] * 210f * moveBonus * dt);
         }
 
         float[] aim = aimDirection();
@@ -425,7 +426,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             boolean hit = false;
             for (GameEntities.Enemy enemy : enemies) {
                 if (!enemy.dead && ProjectileMotion.overlaps(shot.x, shot.y, enemy.x, enemy.y, enemy.r + 5f)) {
-                    DesktopLootSystem.Stats gear = loot.stats(character.heroClass(), level, 120f);\n                    damageEnemy(enemy, (20f + level * 3f + gear.damage) * (1f + gear.damagePercent / 100f));
+                    DesktopLootSystem.Stats gear = loot.stats(character.heroClass(), level, 120f);
+                    damageEnemy(enemy, (20f + level * 3f + gear.damage) * (1f + gear.damagePercent / 100f));
                     hit = true; break;
                 }
             }
