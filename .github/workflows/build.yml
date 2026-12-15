@@ -1,8 +1,11 @@
-name: Build APK
+name: Build Android APKs
 
 on:
   push:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -18,11 +21,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build debug and optimized release APKs
+        run: gradle assembleDebug assembleRelease --no-daemon
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
         with:
           name: AshenCrusade-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload optimized release APK (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: AshenCrusade-release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
