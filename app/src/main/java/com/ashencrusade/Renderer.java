@@ -44,6 +44,7 @@ final class Renderer {
     final RectF rectI = new RectF();
 
     Bitmap heroAtlas;
+    Bitmap enemyAtlas;
     final Paint spritePaint = new Paint();
     final Rect spriteSrc = new Rect();
     final RectF spriteDst = new RectF();
@@ -62,8 +63,10 @@ final class Renderer {
         spritePaint.setFilterBitmap(false);
         try {
             heroAtlas = BitmapFactory.decodeStream(g.getContext().getAssets().open("sprites/hero_knight.png"));
+            enemyAtlas = BitmapFactory.decodeStream(g.getContext().getAssets().open("sprites/enemy_atlas.png"));
         } catch (Exception ignored) {
             heroAtlas = null;
+            enemyAtlas = null;
         }
         textP.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
         stroke.setStyle(Paint.Style.STROKE);
@@ -1209,6 +1212,24 @@ final class Renderer {
                 stroke.setStrokeWidth(2.5f);
                 c.drawCircle(x, y, r + 22f + (0.75f - e.bossWarn) * 28f, stroke);
             }
+        }
+        if (enemyAtlas != null) {
+            int row = Math.max(0, Math.min(3, e.type));
+            int frame = e.aggro ? (((int) (time * 7f + e.x * 0.03f)) & 3) : 0;
+            spriteSrc.set(frame * 32, row * 32, frame * 32 + 32, row * 32 + 32);
+            float bobSprite = (float) Math.sin(time * 8 + x) * 1.5f;
+            spriteDst.set(x - r * 1.55f, y - r * 2.15f + bobSprite, x + r * 1.55f, y + r * 0.85f + bobSprite);
+            if (flash) { spritePaint.setAlpha(175); } else { spritePaint.setAlpha(255); }
+            c.drawBitmap(enemyAtlas, spriteSrc, spriteDst, spritePaint);
+            spritePaint.setAlpha(255);
+            if (e.type != GameView.T_BOSS && e.hp < e.maxHp) {
+                float w = r * 2.2f;
+                fill.setColor(0xAA000000);
+                c.drawRect(x - w / 2 - 1, y - r * 2.3f - 1, x + w / 2 + 1, y - r * 2.3f + 5, fill);
+                fill.setColor(0xFFCC2222);
+                c.drawRect(x - w / 2, y - r * 2.3f, x - w / 2 + w * Math.max(0, e.hp / e.maxHp), y - r * 2.3f + 4, fill);
+            }
+            return;
         }
         float bob = (float) Math.sin(time * 8 + x) * 1.5f;
         boolean walk = e.aggro;
