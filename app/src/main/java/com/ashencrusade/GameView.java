@@ -736,7 +736,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     boolean inCircle(float x, float y, float cx, float cy, float r) {
         float dx = x - cx, dy = y - cy;
-        return dx * dx + dy * dy <= r * r;
+        return GameMath.distanceSquared(x, y, cx, cy) <= r * r;
     }
 
     boolean hit(float x, float y, float l, float t, float w, float h) {
@@ -1068,7 +1068,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                     Enemy e = enemies.get(i);
                     if (e.dead || e.dashId == dashCount) continue;
                     float dx = e.x - px, dy = e.y - py;
-                    if (dx * dx + dy * dy < (e.r + PR + 12) * (e.r + PR + 12)) {
+                    if (GameMath.distanceSquared(e.x, e.y, px, py) < (e.r + PR + 12) * (e.r + PR + 12)) {
                         e.dashId = dashCount;
                         hitEnemy(e, dashMult, 300f, false);
                     }
@@ -1106,7 +1106,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
         if (stairsActive) {
             float dx = px - stairsX, dy = py - stairsY;
-            if (dx * dx + dy * dy < 40 * 40) nextFloor();
+            if (GameMath.distanceSquared(px, py, stairsX, stairsY) < 40 * 40) nextFloor();
         }
         for (int i = enemies.size() - 1; i >= 0; i--) if (enemies.get(i).dead) enemies.remove(i);
     }
@@ -1117,7 +1117,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             for (int x = cx - 6; x <= cx + 6; x++) {
                 if (x < 0 || y < 0 || x >= N || y >= N) continue;
                 float dx = x - cx, dy = y - cy;
-                if (dx * dx + dy * dy <= 38) seen[y * N + x] = true;
+                if (GameMath.distanceSquared(x, y, cx, cy) <= 38) seen[y * N + x] = true;
             }
         }
     }
@@ -1271,7 +1271,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             Enemy e = enemies.get(i);
             if (e.dead) continue;
             float dx = e.x - px, dy = e.y - py;
-            if (dx * dx + dy * dy < (radius + e.r) * (radius + e.r)) hitEnemy(e, mult, 420f, false);
+            if (GameMath.distanceSquared(e.x, e.y, px, py) < (radius + e.r) * (radius + e.r)) hitEnemy(e, mult, 420f, false);
         }
         int col = cls == 0 ? 0xFFFFB347 : 0xFF70B8FF;
         for (int i = 0; i < 36; i++) {
@@ -1338,7 +1338,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             Enemy e = enemies.get(i);
             if (e.dead) continue;
             float dx = e.x - px, dy = e.y - py;
-            float dd = dx * dx + dy * dy;
+            float dd = GameMath.distanceSquared(e.x, e.y, px, py);
             if (dd < bd && lineOfSight(px, py, e.x, e.y)) {
                 bd = dd;
                 best = e;
@@ -1932,7 +1932,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         int near = -1;
         for (int i = 0; i < 4; i++) {
             float dx = px - npcPos[i][0], dy = py - npcPos[i][1];
-            if (dx * dx + dy * dy < 80f * 80f) near = i;
+            if (GameMath.distanceSquared(px, py, npcPos[i][0], npcPos[i][1]) < 80f * 80f) near = i;
         }
         if (near >= 0) {
             if (near != lastNpc) {
@@ -1944,12 +1944,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             boolean far = true;
             for (int i = 0; i < 4; i++) {
                 float dx = px - npcPos[i][0], dy = py - npcPos[i][1];
-                if (dx * dx + dy * dy < 130f * 130f) far = false;
+                if (GameMath.distanceSquared(px, py, npcPos[i][0], npcPos[i][1]) < 130f * 130f) far = false;
             }
             if (far) lastNpc = -1;
         }
         float dx = px - portalX, dy = py - portalY;
-        float dd = dx * dx + dy * dy;
+        float dd = GameMath.distanceSquared(px, py, portalX, portalY);
         if (dd < 52f * 52f) {
             if (portalArmed) {
                 portalArmed = false;
@@ -2035,9 +2035,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             Enemy e = enemies.get(i);
             if (e.dead) continue;
             float dx = e.x - compX, dy = e.y - compY;
-            float dd = dx * dx + dy * dy;
+            float dd = GameMath.distanceSquared(e.x, e.y, compX, compY);
             float qx = e.x - px, qy = e.y - py;
-            if (dd < bd && qx * qx + qy * qy < 560f * 560f && lineOfSight(compX, compY, e.x, e.y)) {
+            if (dd < bd && GameMath.distanceSquared(e.x, e.y, px, py) < 560f * 560f && lineOfSight(compX, compY, e.x, e.y)) {
                 bd = dd;
                 t = e;
             }
