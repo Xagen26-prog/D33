@@ -82,6 +82,16 @@ jobs:
           if (!(Test-Path "desktop/build/package/AshenCrusade/AshenCrusade.exe")) { throw "Windows launcher EXE was not created" }
           Compress-Archive -Path "desktop/build/package/AshenCrusade" -DestinationPath "desktop/build/AshenCrusade-Windows.zip" -Force
 
+      - name: Verify packaged Windows launcher starts
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "desktop/build/package/AshenCrusade/AshenCrusade.exe"
+          $process = Start-Process -FilePath $exe.Path -PassThru
+          Start-Sleep -Seconds 5
+          $process.Refresh()
+          if ($process.HasExited) { throw "AshenCrusade.exe exited during startup" }
+          Stop-Process -Id $process.Id -Force
+
       - name: Upload playable Windows build
         uses: actions/upload-artifact@v4
         with:
