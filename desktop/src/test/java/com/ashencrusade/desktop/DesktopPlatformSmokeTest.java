@@ -1,0 +1,70 @@
+package com.ashencrusade.desktop;
+
+import java.awt.Canvas;
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.util.UUID;
+import java.util.prefs.Preferences;
+
+/** Dependency-free smoke checks for the desktop platform adapters. */
+public final class DesktopPlatformSmokeTest {
+    private DesktopPlatformSmokeTest() { }
+
+    public static void main(String[] args) throws Exception {
+        verifiesInputAndFocusHandling();
+        verifiesPersistentPreferences();
+        System.out.println("Desktop platform smoke checks passed.");
+    }
+
+    private static void verifiesInputAndFocusHandling() {
+        Canvas canvas = new Canvas();
+        DesktopInput input = new DesktopInput();
+        input.attach(canvas);
+
+        input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_W, 'w'));
+        require(input.isKeyDown(KeyEvent.VK_W), "W key press was not recorded");
+
+        input.mousePressed(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED,
+                System.currentTimeMillis(), 0, 123, 234, 1, false, MouseEvent.BUTTON1));
+        require(input.isMouseDown(MouseEvent.BUTTON1), "Mouse press was not recorded");
+        require(input.mouseX() == 123 && input.mouseY() == 234, "Mouse coordinates are incorrect");
+
+        input.focusLost(new FocusEvent(canvas, FocusEvent.FOCUS_LOST));
+        require(!input.isKeyDown(KeyEvent.VK_W), "Held key survived focus loss");
+        require(!input.isMouseDown(MouseEvent.BUTTON1), "Held mouse button survived focus loss");
+
+        input.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_W, 'w'));
+        input.mouseReleased(new MouseEvent(canvas, MouseEvent.MOUSE_RELEASED,
+                System.currentTimeMillis(), 0, 123, 234, 1, false, MouseEvent.BUTTON1));
+    }
+
+    private static void verifiesPersistentPreferences() throws Exception {
+        String key = "platform-smoke-" + UUID.randomUUID();
+        DesktopSaveStore store = new DesktopSaveStore();
+        store.putString(key, "ashen");
+        store.putInt(key + "-int", 42);
+        store.putFloat(key + "-float", 1.25f);
+        store.putBoolean(key + "-bool", true);
+        store.flush();
+
+        require("ashen".equals(store.getString(key, "")), "String preference did not round-trip");
+        require(store.getInt(key + "-int", -1) == 42, "Integer preference did not round-trip");
+        require(Math.abs(store.getFloat(key + "-float", 0f) - 1.25f) < 0.0001f,
+                "Float preference did not round-trip");
+        require(store.getBoolean(key + "-bool", false), "Boolean preference did not round-trip");
+
+        Preferences node = Preferences.userRoot().node("com/ashencrusade/game");
+        node.remove(key);
+        node.remove(key + "-int");
+        node.remove(key + "-float");
+        node.remove(key + "-bool");
+        node.flush();
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
