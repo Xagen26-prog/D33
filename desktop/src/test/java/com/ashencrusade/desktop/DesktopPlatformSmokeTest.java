@@ -222,6 +222,9 @@ public final class DesktopPlatformSmokeTest {
     private static void verifiesSharedCombatFormulas() {
         require(Math.abs(GameCombat.outgoingDamage(100f, 1.5f, 1f, 2f) - 300f) < 0.0001f,
                 "Shared critical damage formula failed");
+        require(Math.abs(GameCombat.outgoingDamage(100f, 1f, 0.9f, 1f) - 90f) < 0.0001f
+                        && Math.abs(GameCombat.outgoingDamage(100f, 1f, 1.1f, 1f) - 110f) < 0.0001f,
+                "Android damage variance boundaries failed");
         require(Math.abs(GameCombat.damageAfterArmor(100f, 60f) - 50f) < 0.0001f,
                 "Shared armor mitigation formula failed");
     }
