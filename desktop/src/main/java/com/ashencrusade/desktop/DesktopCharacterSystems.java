@@ -119,13 +119,13 @@ public final class DesktopCharacterSystems {
     }
 
     public void grantGem(int type, int tier, int amount) {
-        check(type, GEM_TYPES); check(tier, GEM_TIERS);
+        check(type, GEM_TYPES); check(tier, GEM_TIER_COUNT);
         int index = type * GEM_TIER_COUNT + tier;
         gemCounts[index] = Math.min(999, gemCounts[index] + Math.max(0, amount));
     }
 
     public int gemCount(int type, int tier) {
-        check(type, GEM_TYPES); check(tier, GEM_TIERS);
+        check(type, GEM_TYPES); check(tier, GEM_TIER_COUNT);
         return gemCounts[type * GEM_TIER_COUNT + tier];
     }
 
