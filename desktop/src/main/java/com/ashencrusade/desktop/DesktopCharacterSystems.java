@@ -10,13 +10,36 @@ import java.util.Arrays;
 public final class DesktopCharacterSystems {
     public static final int HERO_WARRIOR = 0, HERO_MAGE = 1, HERO_RANGER = 2;
     public static final int HERO_COUNT = 3, SPEC_COUNT = 3, TALENT_COUNT = 12;
+    public static final int MOD_DAMAGE = 0, MOD_ARMOR = 1, MOD_HEALTH = 2, MOD_MOVE = 3,
+            MOD_ATTACK_SPEED = 4, MOD_COOLDOWN = 5, MOD_CRIT = 6, MOD_LIFESTEAL = 7,
+            MOD_SKILL = 8, MOD_RESOURCE = 9, MOD_GOLD = 10, MOD_XP = 11,
+            MOD_COMPANION = 12, MOD_COUNT = 13;
     public static final int INVENTORY_SIZE = 24, EQUIPMENT_SLOTS = 6, GEM_TYPES = 4, GEM_TIER_COUNT = 3;
 
+    public static final String[] HERO_NAMES = {"Воин", "Маг", "Ловчий"};
     public static final String[][] SPECIALIZATIONS = {
             {"Берсерк", "Страж", "Полководец"},
             {"Маг углей", "Ткач бури", "Хранитель тумана"},
             {"Меткий стрелок", "Застрельщик", "Повелитель зверей"}
     };
+    private static final float[][][] SPECIALIZATION_MODIFIERS = new float[HERO_COUNT][SPEC_COUNT][MOD_COUNT];
+    static {
+        setSpec(0, 0, MOD_DAMAGE, 18, MOD_ATTACK_SPEED, 15, MOD_CRIT, 5, MOD_RESOURCE, 30);
+        setSpec(0, 1, MOD_ARMOR, 50, MOD_HEALTH, 25, MOD_LIFESTEAL, 2, MOD_SKILL, 10);
+        setSpec(0, 2, MOD_COOLDOWN, 30, MOD_MOVE, 8, MOD_SKILL, 25, MOD_DAMAGE, 8);
+        setSpec(1, 0, MOD_DAMAGE, 20, MOD_SKILL, 25, MOD_CRIT, 5);
+        setSpec(1, 1, MOD_ATTACK_SPEED, 20, MOD_COOLDOWN, 15, MOD_RESOURCE, 40, MOD_MOVE, 5);
+        setSpec(1, 2, MOD_HEALTH, 30, MOD_LIFESTEAL, 3, MOD_ARMOR, 30, MOD_RESOURCE, 20);
+        setSpec(2, 0, MOD_CRIT, 12, MOD_DAMAGE, 15, MOD_SKILL, 10);
+        setSpec(2, 1, MOD_ATTACK_SPEED, 25, MOD_MOVE, 12, MOD_COOLDOWN, 10);
+        setSpec(2, 2, MOD_COMPANION, 60, MOD_DAMAGE, 8, MOD_HEALTH, 10, MOD_XP, 10);
+    }
+
+    private static void setSpec(int hero, int spec, float... pairs) {
+        for (int i = 0; i + 1 < pairs.length; i += 2)
+            SPECIALIZATION_MODIFIERS[hero][spec][(int) pairs[i]] = pairs[i + 1];
+    }
+
     public static final String[] TALENT_BRANCHES = {"Атака", "Защита", "Поддержка"};
     public static final String[] TALENT_NAMES = {
             "Жестокость", "Меткость", "Проворство", "Казнь",
@@ -60,6 +83,21 @@ public final class DesktopCharacterSystems {
     public int equippedItem(int slot) { check(slot, EQUIPMENT_SLOTS); return equipment[slot]; }
     public int companion() { return companion; }
 
+    /** Effective Android-parity modifiers from the chosen specialization and purchased talents. */
+    public float[] modifiers() {
+        float[] result = specializationModifiers(heroClass, specialization);
+        for (int i = 0; i < TALENT_COUNT; i++) {
+            result[TALENT_MODIFIERS[i]] += TALENT_VALUES[i] * talentRanks[i];
+        }
+        return result;
+    }
+
+    public static float[] specializationModifiers(int hero, int spec) {
+        check(hero, HERO_COUNT);
+        check(spec, SPEC_COUNT);
+        return Arrays.copyOf(SPECIALIZATION_MODIFIERS[hero][spec], MOD_COUNT);
+    }
+
     public boolean chooseHero(int hero) {
         if (hero < 0 || hero >= HERO_COUNT) return false;
         heroClass = hero;
@@ -82,7 +120,7 @@ public final class DesktopCharacterSystems {
         int spent = 0;
         for (int rank : talentRanks) spent += rank;
         int required = (id % 4) * 2;
-        if (talentRanks[id] >= 3 || Math.max(0, level - 1 - spent) <= 0 || spent < required) return false;
+        if (talentRanks[id] >= 3 || talentPoints <= 0 || Math.max(0, level - 1 - spent) <= 0 || spent < required) return false;
         talentRanks[id]++;
         talentPoints--;
         return true;
