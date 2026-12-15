@@ -66,7 +66,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private int dashCount;
     private float invulnerable, hitFlash, waveBanner = 2.5f, elapsed;
     private boolean previousMouse, previousQ, previousE, previousP, previousRSkill, previousEnter, previousEscape, previousC, previousInventory, previousTalent;
-    private float aimX = 1f, aimY;
+    private float aimX = 1f, aimY, heroFacingX = 1f, heroFacingY, attackAnimTimer;
+    private boolean heroWalking;
     private String banner = "ПЕПЕЛЬНЫЕ КАТАКОМБЫ";
 
     public DesktopGame(DesktopInput input, DesktopSaveStore saves) {
@@ -277,6 +278,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         invulnerable = Math.max(0f, invulnerable - dt);
         hitFlash = Math.max(0f, hitFlash - dt);
         waveBanner = Math.max(0f, waveBanner - dt);
+        attackAnimTimer = Math.max(0f, attackAnimTimer - dt);
 
         float dx = (down(java.awt.event.KeyEvent.VK_D, java.awt.event.KeyEvent.VK_RIGHT) ? 1f : 0f)
                 - (down(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_LEFT) ? 1f : 0f);
@@ -284,6 +286,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 - (down(java.awt.event.KeyEvent.VK_W, java.awt.event.KeyEvent.VK_UP) ? 1f : 0f);
         float[] direction = new float[2];
         float moveLength = GameMath.normalizeVector(dx, dy, 1f, direction);
+        heroWalking = moveLength > 0f && dashTime <= 0f;
         if (dash && dashCooldown <= 0f) activateClassDash();
         if (dashTime > 0f) updateClassDash(dt);
         else if (moveLength > 0f) {
@@ -294,6 +297,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
 
         if (inTown) {
+            float[] townAim = aimDirection();
+            heroFacingX = aimX = townAim[0]; heroFacingY = aimY = townAim[1];
             updateTown(interact);
             updateCompanion(dt);
             return;
@@ -307,7 +312,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
         float[] aim = aimDirection();
         aimX = aim[0]; aimY = aim[1];
+        heroFacingX = aimX; heroFacingY = aimY;
         if (fire && attackCooldown <= 0f) {
+            attackAnimTimer = 0.22f;
             DesktopLootSystem.Stats attackStats = currentStats();
             if (character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR) {
                 float baseDamage = playerBaseDamage(attackStats);
@@ -676,9 +683,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     enemy.r, PLAYER_R, enemy.atkCd, wakeDistance, sight);
             if (decision.wake) enemy.aggro = true;
             float mx = 0f, my = 0f;
+            float[] dir = new float[2];
+            GameMath.normalizeDirection(dx, dy, dir);
+            enemy.fx = dir[0]; enemy.fy = dir[1];
             if (decision.forward != 0f || decision.strafe != 0f) {
-                float[] dir = new float[2];
-                GameMath.normalizeDirection(dx, dy, dir);
                 mx = dir[0] * decision.forward - dir[1] * decision.strafe;
                 my = dir[1] * decision.forward + dir[0] * decision.strafe;
             }
@@ -928,19 +936,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             }
             g.fill(new Ellipse2D.Float(sx-6,sy-6,12,12));
         }
-        for (GameEntities.Enemy enemy : enemies) if (!enemy.dead) {
-            float x = enemy.x - cameraX, y = enemy.y - cameraY;
-            g.setColor(enemy.hitFlash > 0f ? Color.WHITE
-                    : (enemy.type == EnemyBrain.BOSS ? new Color(155, 65, 45)
-                    : (enemy.elite ? new Color(190, 145, 55)
-                    : (enemy.type == EnemyBrain.ARCHER ? new Color(170, 125, 70) : new Color(135, 75, 85)))));
-            g.fill(new Ellipse2D.Float(x - enemy.r, y - enemy.r, enemy.r * 2, enemy.r * 2));
-            g.setColor(Color.BLACK); g.draw(new Ellipse2D.Float(x - enemy.r, y - enemy.r, enemy.r * 2, enemy.r * 2));
-            float barW = enemy.r * 2f;
-            g.setColor(new Color(50, 20, 20)); g.fillRect((int) (x - enemy.r), (int) (y - enemy.r - 9), (int) barW, 4);
-            g.setColor(new Color(210, 65, 55)); g.fillRect((int) (x - enemy.r), (int) (y - enemy.r - 9),
-                    (int) (barW * Math.max(0f, enemy.hp / enemy.maxHp)), 4);
-        }
+        for (GameEntities.Enemy enemy : enemies) if (!enemy.dead)
+            DesktopActorRenderer.drawEnemy(g, enemy, elapsed, cameraX, cameraY);
         for (GameEntities.PlayerProjectile shot : playerShots) {
             g.setColor(new Color(110, 190, 255));
             g.fill(new Ellipse2D.Float(shot.x - cameraX - 4, shot.y - cameraY - 4, 8, 8));
@@ -951,15 +948,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
         if (companion.hired()) {
             float cx = companion.x() - cameraX, cy = companion.y() - cameraY;
-            g.setColor(companion.type() == 0 ? new Color(160,180,215) : (companion.type() == 1 ? new Color(120,190,115) : new Color(190,155,220)));
-            g.fill(new Ellipse2D.Float(cx-11,cy-11,22,22));
-            g.setColor(new Color(245,245,250));g.draw(new Ellipse2D.Float(cx-11,cy-11,22,22));
+            DesktopActorRenderer.drawCompanion(g, cx, cy, companion.type(), elapsed, aimX, aimY);
         }
         float px = playerX - cameraX, py = playerY - cameraY;
-        g.setColor(hitFlash > 0f ? Color.WHITE : new Color(90, 160, 220));
-        g.fill(new Ellipse2D.Float(px - PLAYER_R, py - PLAYER_R, PLAYER_R * 2, PLAYER_R * 2));
-        g.setColor(new Color(225, 235, 250)); g.setStroke(new BasicStroke(3f));
-        g.drawLine((int) px, (int) py, (int) (px + aimX * 24), (int) (py + aimY * 24));
+        float attackProgress = attackAnimTimer > 0f ? 1f - attackAnimTimer / 0.22f : -1f;
+        DesktopActorRenderer.drawHero(g, px, py, character.heroClass(), heroFacingX, heroFacingY,
+                elapsed, heroWalking, attackProgress, dashTime > 0f, hitFlash > 0f, invulnerable > 0f);
     }
 
     private void drawHud(Graphics2D g) {
@@ -1186,15 +1180,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         for (int i = 0; i < DesktopTownSystem.NPC_COUNT; i++) {
             float nx = DesktopTownSystem.npcX(i, MAP_W, TILE) - cameraX;
             float ny = DesktopTownSystem.npcY(i, MAP_H, TILE) - cameraY;
-            Color npcColor = i == 0 ? new Color(205, 145, 85)
-                    : i == 1 ? new Color(115, 175, 220)
-                    : i == 2 ? new Color(170, 185, 125) : new Color(190, 155, 210);
-            g.setColor(new Color(15, 17, 22, 210));
-            g.fill(new Ellipse2D.Float(nx - 17, ny - 17, 34, 34));
-            g.setColor(npcColor);
-            g.fill(new Ellipse2D.Float(nx - 12, ny - 12, 24, 24));
-            g.setColor(Color.WHITE);
-            g.drawString(DesktopTownSystem.SHORT_NAMES[i], nx - 27, ny - 22);
+            DesktopActorRenderer.drawNpc(g, i, nx, ny, elapsed);
+            g.setColor(new Color(255, 235, 190));
+            g.drawString(DesktopTownSystem.SHORT_NAMES[i], nx - 27, ny - 34);
         }
     }
 
