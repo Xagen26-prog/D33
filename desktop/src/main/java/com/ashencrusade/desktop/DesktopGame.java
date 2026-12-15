@@ -58,7 +58,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final List<GameEntities.Projectile> enemyShots = new ArrayList<>();
 
     private int width = 1280, height = 720;
-    private int state; // 0 title, 1 playing, 2 game over, 3 paused
+    private int state; // 0 title, 1 playing, 2 game over, 3 paused, 4 hero selection
+    private int previousClassKey;
     private int floor = 1, level = 1, kills, potions = 3, gold;
     private float xp, nextXp = INITIAL_XP_THRESHOLD, deathTimer;
     static final float INITIAL_XP_THRESHOLD = 60f;
@@ -84,7 +85,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private float dashTime, dashDx, dashDy, dashSpeed, dashDamageMultiplier;
     private int dashCount;
     private float invulnerable, hitFlash, hurtFlash, shakeTimer, waveBanner = 2.5f, elapsed;
-    private boolean previousMouse, previousRightMouse, previousQ, previousE, previousP, previousRSkill, previousEnter, previousEscape, previousC, previousInventory, previousTalent, previousMute, previousTownPortal;
+    private boolean previousMouse, previousRightMouse, previousQ, previousE, previousP, previousRSkill, previousEnter, previousEscape, previousC, previousInventory, previousTalent, previousMute, previousTownPortal, previousNewGame;
     private float aimX = 1f, aimY, heroFacingX = 1f, heroFacingY, attackAnimTimer;
     private boolean heroWalking;
     private String banner = "ПЕПЕЛЬНЫЕ КАТАКОМБЫ";
@@ -101,6 +102,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     public boolean isPlaying() { return state == 1; }
+    boolean isSelectingHero() { return state == 4; }
+    int selectedHeroClass() { return character.heroClass(); }
     float experienceThreshold() { return nextXp; }
     void setAudio(DesktopAudio audio) {
         this.audio = audio;
@@ -141,8 +144,36 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
         boolean hudAction = state == 1 && characterPanel == 0 && mouse && !previousMouse
                 && handleHudClick(input.mouseX(), input.mouseY());
+        boolean newGameKey = input.isKeyDown(java.awt.event.KeyEvent.VK_N);
         if (state == 0) {
-            if ((enter && !previousEnter) || (mouse && !previousMouse)) startGame();
+            if (newGameKey && !previousNewGame) {
+                state = 4;
+            } else if (enter && !previousEnter) {
+                if (saves.getBoolean("desktop-campaign-started", false)) startGame(true, -1);
+                else state = 4;
+            } else if (mouse && !previousMouse) {
+                int centerY = height / 2;
+                if (saves.getBoolean("desktop-campaign-started", false)) {
+                    if (input.mouseY() >= centerY + 18 && input.mouseY() <= centerY + 62)
+                        startGame(true, -1);
+                    else if (input.mouseY() >= centerY + 70 && input.mouseY() <= centerY + 114)
+                        state = 4;
+                } else {
+                    state = 4;
+                }
+            }
+        } else if (state == 4) {
+            int classKey = input.isKeyDown(java.awt.event.KeyEvent.VK_1) ? 1
+                    : (input.isKeyDown(java.awt.event.KeyEvent.VK_2) ? 2
+                    : (input.isKeyDown(java.awt.event.KeyEvent.VK_3) ? 3 : 0));
+            if (classKey != 0 && classKey != previousClassKey) startGame(false, classKey - 1);
+            else if (mouse && !previousMouse) {
+                int selected = heroCardAt(input.mouseX(), input.mouseY());
+                if (selected >= 0) startGame(false, selected);
+            } else if (escape && !previousEscape) {
+                state = 0;
+            }
+            previousClassKey = classKey;
         } else if (state == 2) {
             if (deathTimer >= 1.2f && ((enter && !previousEnter) || (mouse && !previousMouse))) returnToTownAfterDeath();
         } else if (escape && !previousEscape) {
@@ -191,6 +222,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             if (characterPanel == 3) updateCompanionPanelHotkeys();
         }
 
+        previousNewGame = newGameKey;
         previousMouse = mouse;
         previousRightMouse = rightMouse;
         previousQ = q;
@@ -217,8 +249,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private int inputWidth() { return width; }
     private int inputHeight() { return height; }
 
-    private void startGame() {
-        boolean resume = saves.getBoolean("desktop-campaign-started", false);
+    private void startGame(boolean resume, int selectedHero) {
         if (resume) {
             floor = Math.max(1, saves.getInt("desktop-campaign-floor", 1));
             level = Math.max(1, saves.getInt("desktop-campaign-level", 1));
@@ -240,6 +271,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             maxHp = 120; hp = maxHp; resource = maxResource;
             progression.reset();
             character.reset();
+            character.chooseHero(Math.max(0, Math.min(DesktopCharacterSystems.HERO_COUNT - 1, selectedHero)));
             loot.reset();
             companion.reset();
         }
@@ -250,7 +282,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         playerShots.clear(); enemyShots.clear(); enemies.clear();
         generateTown();
         state = 1;
-        characterPanel = resume ? 0 : 6;
+        characterPanel = 0;
         banner = "EMBERFALL — ГОРОД-УБЕЖИЩЕ";
         waveBanner = 2.5f;
         saveCampaign();
@@ -1133,7 +1165,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         width = Math.max(1, w); height = Math.max(1, h);
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setColor(new Color(10, 12, 17)); g.fillRect(0, 0, width, height);
-        if (state == 0) { drawTitle(g, "ASHEN CRUSADE", "Нажми ENTER или кликни, чтобы начать"); return; }
+        if (state == 0) {
+            boolean hasSave = saves.getBoolean("desktop-campaign-started", false);
+            drawTitle(g, "ASHEN CRUSADE", hasSave
+                    ? "ENTER — продолжить   |   N — новый герой"
+                    : "ENTER — выбрать героя");
+            return;
+        }
+        if (state == 4) { drawHeroSelection(g); return; }
         if (state == 2) { drawDeathScreen(g); return; }
         drawWorld(g);
         DesktopHitFeedback.drawHurtFlash(g, width, height, hurtFlash);
@@ -1147,9 +1186,16 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void drawTitle(Graphics2D g, String title, String subtitle) {
         centered(g, title, height / 2 - 50, 42, new Color(225, 180, 105));
         centered(g, subtitle, height / 2 + 12, 18, Color.WHITE);
-        centered(g, "WASD или ПКМ — движение   ЛКМ — атака   Q — волна   E — рывок   P — зелье   ESC — пауза",
-                height / 2 + 66, 14, new Color(190, 195, 205));
-        centered(g, "Лучший этаж: " + saves.getInt("desktop-best-floor", 1), height / 2 + 102, 14,
+        boolean hasSave = saves.getBoolean("desktop-campaign-started", false);
+        if (hasSave) {
+            drawTitleButton(g, "ПРОДОЛЖИТЬ", height / 2 + 42, new Color(112, 137, 92));
+            drawTitleButton(g, "НОВАЯ ИГРА", height / 2 + 94, new Color(145, 105, 66));
+        } else {
+            drawTitleButton(g, "ВЫБРАТЬ ГЕРОЯ", height / 2 + 56, new Color(145, 105, 66));
+        }
+        centered(g, "WASD / ПКМ — движение   ЛКМ — атака   ESC — пауза",
+                height / 2 + 148, 14, new Color(190, 195, 205));
+        centered(g, "Лучший этаж: " + saves.getInt("desktop-best-floor", 1), height / 2 + 178, 14,
                 new Color(160, 170, 185));
         if (audio != null) {
             String soundStatus = audio.status();
@@ -1157,6 +1203,90 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             centered(g, soundStatus, height / 2 + 142, 12,
                     audio.isAvailable() ? new Color(130, 220, 150) : new Color(255, 150, 125));
         }
+    }
+
+    private void drawTitleButton(Graphics2D g, String label, int centerY, Color accent) {
+        int buttonW = Math.min(300, width - 80), buttonH = 38;
+        int x = (width - buttonW) / 2, y = centerY - buttonH / 2;
+        g.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 42));
+        g.fillRoundRect(x, y, buttonW, buttonH, 12, 12);
+        g.setColor(accent);
+        g.drawRoundRect(x, y, buttonW, buttonH, 12, 12);
+        g.setFont(new Font("Dialog", Font.BOLD, 15));
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString(label, x + (buttonW - fm.stringWidth(label)) / 2,
+                y + (buttonH + fm.getAscent() - fm.getDescent()) / 2);
+    }
+
+    private int heroCardAt(int mouseX, int mouseY) {
+        int gap = 18;
+        int cardW = Math.min(250, (width - 100 - gap * 2) / 3);
+        int cardH = Math.min(270, height - 190);
+        int totalW = cardW * 3 + gap * 2;
+        int left = (width - totalW) / 2;
+        int top = (height - cardH) / 2 + 12;
+        if (mouseY < top || mouseY > top + cardH) return -1;
+        for (int i = 0; i < DesktopCharacterSystems.HERO_COUNT; i++) {
+            int x = left + i * (cardW + gap);
+            if (mouseX >= x && mouseX <= x + cardW) return i;
+        }
+        return -1;
+    }
+
+    private void drawHeroSelection(Graphics2D g) {
+        g.setColor(new Color(8, 10, 16)); g.fillRect(0, 0, width, height);
+        centered(g, "ВЫБЕРИ ГЕРОЯ", height / 2 - 170, 32, new Color(225, 180, 105));
+        centered(g, "Кликни по карточке или нажми 1, 2, 3", height / 2 - 135, 16,
+                new Color(205, 210, 220));
+        String[] descriptions = {
+                "Ближний бой • высокая стойкость",
+                "Магия • мощные дальние атаки",
+                "Ловкость • быстрые атаки издали"
+        };
+        Color[] accents = {new Color(204, 151, 77), new Color(104, 158, 220), new Color(119, 181, 120)};
+        int gap = 18;
+        int cardW = Math.min(250, (width - 100 - gap * 2) / 3);
+        int cardH = Math.min(270, height - 190);
+        int totalW = cardW * 3 + gap * 2;
+        int left = (width - totalW) / 2;
+        int top = (height - cardH) / 2 + 12;
+        for (int i = 0; i < DesktopCharacterSystems.HERO_COUNT; i++) {
+            int x = left + i * (cardW + gap);
+            g.setColor(new Color(20, 24, 34));
+            g.fillRoundRect(x, top, cardW, cardH, 18, 18);
+            g.setColor(accents[i]);
+            g.setStroke(new BasicStroke(2f));
+            g.drawRoundRect(x, top, cardW, cardH, 18, 18);
+            g.setFont(new Font("Dialog", Font.BOLD, 23));
+            String name = DesktopCharacterSystems.HERO_NAMES[i];
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(name, x + (cardW - fm.stringWidth(name)) / 2, top + 55);
+            g.setFont(new Font("Dialog", Font.PLAIN, 15));
+            fm = g.getFontMetrics();
+            String number = "КЛАСС " + (i + 1);
+            g.drawString(number, x + (cardW - fm.stringWidth(number)) / 2, top + 95);
+            drawCenteredWrapped(g, descriptions[i], x + cardW / 2, top + 145, cardW - 28, 20);
+            g.setFont(new Font("Dialog", Font.BOLD, 16));
+            String choose = "ВЫБРАТЬ";
+            fm = g.getFontMetrics();
+            g.drawString(choose, x + (cardW - fm.stringWidth(choose)) / 2, top + cardH - 32);
+        }
+        centered(g, "ESC — назад", height - 28, 13, new Color(160, 170, 185));
+    }
+
+    private void drawCenteredWrapped(Graphics2D g, String text, int centerX, int y, int maxWidth, int lineHeight) {
+        String[] words = text.split(" ");
+        String line = "";
+        int lineY = y;
+        for (String word : words) {
+            String candidate = line.isEmpty() ? word : line + " " + word;
+            if (g.getFontMetrics().stringWidth(candidate) > maxWidth && !line.isEmpty()) {
+                centered(g, line, lineY, g.getFont().getSize(), new Color(205, 210, 220));
+                line = word;
+                lineY += lineHeight;
+            } else line = candidate;
+        }
+        if (!line.isEmpty()) centered(g, line, lineY, g.getFont().getSize(), new Color(205, 210, 220));
     }
 
     private void drawWorld(Graphics2D g) {
