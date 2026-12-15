@@ -50,6 +50,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesWindowsVfxAndLighting();
         verifiesDungeonTorchesAnimate();
         verifiesBiomePalettesDiffer();
+        verifiesDungeonArchitectureRelief();
         verifiesDesktopCombatParticles();
         verifiesWindowsDamageFeedback();
         verifiesWindowsFloatingCombatText();
@@ -656,6 +657,25 @@ public final class DesktopPlatformSmokeTest {
                 if ((frame.getRGB(x, y) >>> 24) != 0) painted++;
         require(painted > 5000,
                 "Windows VFX renderer did not paint enough lighting, glows, motes and projectile effects");
+    }
+
+    private static void verifiesDungeonArchitectureRelief() {
+        DesktopGraphics graphics = new DesktopGraphics();
+        BufferedImage image = new BufferedImage(48, 48, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        try {
+            graphics.drawDungeonArchitecture(g, 17, 22, 0, 0, 48, 0);
+        } finally { g.dispose(); }
+        int visible = 0;
+        for (int y = 0; y < 48; y++) for (int x = 0; x < 48; x++)
+            if ((image.getRGB(x, y) >>> 24) != 0) visible++;
+        require(visible > 80, "Dungeon wall architecture did not render visible relief");
+        BufferedImage ice = new BufferedImage(48, 48, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D ig = ice.createGraphics();
+        try { graphics.drawDungeonArchitecture(ig, 17, 22, 0, 0, 48, 2); }
+        finally { ig.dispose(); }
+        require(image.getRGB(15, 12) != ice.getRGB(15, 12),
+                "Dungeon wall relief did not use biome-specific materials");
     }
 
     private static void verifiesBiomePalettesDiffer() {
