@@ -32,6 +32,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesAndroidParityMapExploration();
         verifiesAndroidParitySoundBank();
         verifiesAndroidParityInventoryActions();
+        verifiesAndroidParityGenericItemCrafting();
         verifiesAndroidParityTalentReset();
         verifiesDesktopTownSystem();
         verifiesLegendarySetBonuses();
@@ -68,6 +69,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesWindowsFloatingCombatText();
         verifiesDesktopDungeonPathfinding();
         verifiesDesktopGameLaunchAndRender();
+        verifiesDesktopInventoryPanelRenders();
         System.out.println("Desktop platform smoke checks passed.");
     }
 
@@ -185,6 +187,19 @@ public final class DesktopPlatformSmokeTest {
         require(loot.equipped(item.slot) == item, "Equipped item did not reach its matching slot");
         require(loot.unequipEquipment(item.slot), "Equipped item could not be returned to the backpack");
         require(loot.equipped(item.slot) == null, "Unequipped slot was not cleared");
+    }
+
+    private static void verifiesAndroidParityGenericItemCrafting() {
+        DesktopLootSystem loot = new DesktopLootSystem();
+        DesktopLootSystem.Item item = loot.makeItem(3, 0, 5, DesktopCharacterSystems.HERO_MAGE);
+        int upgrade = loot.upgradeItem(item, 100000);
+        require(upgrade > 0 && item.plus == 1, "Selected backpack item could not be upgraded");
+        int reforge = loot.reforgeItem(item, 100000, 5, 5);
+        require(reforge > 0 && item.affixCount == 3, "Selected backpack item could not be reforged");
+        loot.cycleGemTier();
+        int gem = loot.socketGem(item, 2, 100000);
+        require(gem > 0 && !loot.gemSummary(item).isEmpty(), "Selected backpack item could not receive a gem");
+        require(loot.removeGem(item), "Gem could not be removed from a selected backpack item");
     }
 
     private static void verifiesAndroidParityTalentReset() {
@@ -923,6 +938,27 @@ public final class DesktopPlatformSmokeTest {
         } finally {
             graphics.dispose();
         }
+    }
+
+    private static void verifiesDesktopInventoryPanelRenders() {
+        Canvas canvas = new Canvas();
+        DesktopInput input = new DesktopInput();
+        input.attach(canvas);
+        DesktopGame game = new DesktopGame(input, new DesktopSaveStore());
+        input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
+        game.update(1f / 60f);
+        input.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
+        input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_I, 'I'));
+        game.update(1f / 60f);
+        BufferedImage frame = new BufferedImage(960, 540, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = frame.createGraphics();
+        try { game.render(graphics, frame.getWidth(), frame.getHeight()); }
+        finally { graphics.dispose(); }
+        input.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_I, 'I'));
     }
 
     private static void verifiesDesktopCombatParticles() {
