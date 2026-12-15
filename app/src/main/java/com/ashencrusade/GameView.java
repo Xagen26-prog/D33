@@ -84,7 +84,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         float x, y, hp, maxHp, speed, dmg, r, atkCd, hitFlash, kx, ky, fx = 1, fy = 0;
         float t1, t2, xp;
         int dashId = -1;
-        boolean dead, aggro;
+        int eliteAffix;
+        boolean dead, aggro, elite;
     }
 
     static class Proj {
@@ -137,6 +138,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     float stairsX, stairsY;
     boolean stairsActive, bossFloor;
     int floor = 1, bestFloor = 1;
+    int questId, questProgress, questCompletions;
 
     // player
     int cls;
@@ -293,6 +295,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         gold = 0;
         kills = 0;
         floor = 1;
+        questId = questProgress = questCompletions = 0;
         bestFloor = 1;
         for (int i = 0; i < equip.length; i++) equip[i] = null;
         for (int i = 0; i < bag.length; i++) bag[i] = null;
@@ -432,6 +435,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             ed.putInt("floor", floor);
             ed.putInt("best", bestFloor);
             ed.putInt("kills", kills);
+            ed.putInt("questId", questId);
+            ed.putInt("questProgress", questProgress);
+            ed.putInt("questCompletions", questCompletions);
             ed.putInt("spec", spec);
             ed.putInt("ct", compType);
             ed.putInt("cr", compRank);
@@ -456,6 +462,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             floor = Math.max(1, prefs.getInt("floor", 1));
             bestFloor = Math.max(floor, prefs.getInt("best", 1));
             kills = prefs.getInt("kills", 0);
+            questId = clampI(prefs.getInt("questId", 0), 0, 2);
+            questProgress = Math.max(0, prefs.getInt("questProgress", 0));
+            questCompletions = Math.max(0, prefs.getInt("questCompletions", 0));
             spec = clampI(prefs.getInt("spec", 0), 0, 2);
             compType = clampI(prefs.getInt("ct", -1), -1, 2);
             compRank = clampI(prefs.getInt("cr", 0), 0, 5);
@@ -596,6 +605,13 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             default:
                 e.hp = 40 * s; e.speed = 105; e.dmg = 9 * s; e.r = 16; e.xp = 12;
                 break;
+        }
+        if (type != T_BOSS && floor >= 3 && rnd.nextFloat() < 0.10f) {
+            e.elite = true;
+            e.eliteAffix = rnd.nextInt(3);
+            if (e.eliteAffix == 0) { e.hp *= 1.75f; e.dmg *= 1.12f; }
+            else if (e.eliteAffix == 1) { e.speed *= 1.38f; e.dmg *= 1.18f; }
+            else { e.hp *= 1.30f; e.dmg *= 1.45f; }
         }
         e.maxHp = e.hp;
         e.atkCd = 0.5f + rnd.nextFloat();
@@ -1057,10 +1073,43 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     void nextFloor() {
         floor++;
+        questOnFloor(floor);
         if (floor > bestFloor) bestFloor = floor;
         hp = Math.min(maxHp, hp + maxHp * 0.3f);
         snd.play(SoundEngine.STAIRS);
         genFloor();
+        saveGame();
+    }
+
+    String questTitle() {
+        if (questId == 0) return "Истребление: победите 15 врагов";
+        if (questId == 1) return "Исследование: достигните 5 этажа";
+        return "Охота: победите босса";
+    }
+
+    int questTarget() { return questId == 0 ? 15 : (questId == 1 ? 5 : 1); }
+
+    void questOnKill(boolean boss) {
+        if (questId == 0) questProgress++;
+        else if (questId == 2 && boss) questProgress = 1;
+        if (questProgress >= questTarget()) completeQuest();
+    }
+
+    void questOnFloor(int reachedFloor) {
+        if (questId == 1) {
+            questProgress = Math.max(questProgress, reachedFloor);
+            if (questProgress >= questTarget()) completeQuest();
+        }
+    }
+
+    void completeQuest() {
+        int reward = 100 + level * 20;
+        gold += reward;
+        questCompletions++;
+        addText(px, py - 56, "Задание выполнено! +" + reward + " золота", 0xFFFFD24A, 17);
+        snd.play(SoundEngine.LEVEL);
+        questId = (questId + 1) % 3;
+        questProgress = 0;
         saveGame();
     }
 
@@ -1258,6 +1307,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     void killEnemy(Enemy e) {
         e.dead = true;
         kills++;
+        questOnKill(e.type == T_BOSS);
         if (cls == 0) res = Math.min(maxRes, res + 4 * resGain);
         gainXp(e.xp);
         for (int i = 0; i < 14; i++) addPart(e.x, e.y, 0xFFC9C2A8, 1, 200, 4);
@@ -1265,6 +1315,10 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         boolean boss = e.type == T_BOSS;
         int coins = boss ? 12 : (rnd.nextFloat() < 0.7f ? 1 : 0);
         for (int i = 0; i < coins; i++) dropLoot(0, e.x, e.y, (3 + rnd.nextInt(5)) * s, null);
+        if (e.elite) {
+            dropLoot(0, e.x, e.y, (18 + rnd.nextInt(18)) * s, null);
+            if (rnd.nextFloat() < 0.35f) dropLoot(2, e.x, e.y, 0, makeItem(1, 1));
+        }
         int orbs = boss ? 3 : (rnd.nextFloat() < 0.14f ? 1 : 0);
         for (int i = 0; i < orbs; i++) dropLoot(1, e.x, e.y, 0, null);
         if (boss) {
