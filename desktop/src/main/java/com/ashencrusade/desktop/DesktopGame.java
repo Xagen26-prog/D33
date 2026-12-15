@@ -48,7 +48,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final DesktopCompanionSystem companion = new DesktopCompanionSystem();
     private int previousCompanionKey, previousSpecializationChoice, previousHeroChoice;
     private boolean previousK;
-    private int previousEquipKey, selectedGearSlot;
+    private int previousEquipKey, selectedGearSlot, bagPage, previousBagPageKey;
     private boolean previousU, previousR, previousJ, previousM, previousZ, previousX, previousV, previousB;
     private int characterPanel;
     private boolean inTown;
@@ -518,10 +518,18 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void updateEquipmentHotkeys() {
+        int pageKey = input.isKeyDown(java.awt.event.KeyEvent.VK_PAGE_UP) ? -1
+                : (input.isKeyDown(java.awt.event.KeyEvent.VK_PAGE_DOWN) ? 1 : 0);
+        if (pageKey != 0 && pageKey != previousBagPageKey) {
+            bagPage = (bagPage + (pageKey < 0 ? 3 : 1)) % 4;
+            banner = "СТРАНИЦА РЮКЗАКА: " + (bagPage + 1) + "/4";
+            waveBanner = 1f;
+        }
+        previousBagPageKey = pageKey;
         int key = 0;
         for (int i = 0; i < 6; i++) if (input.isKeyDown(java.awt.event.KeyEvent.VK_1 + i)) { key = i + 1; break; }
         if (key != 0 && key != previousEquipKey) {
-            if (loot.equipBagItem(key - 1)) { recalculateGearStats(); saveCampaign(); }
+            if (loot.equipBagItem(bagPage * 6 + key - 1)) { recalculateGearStats(); saveCampaign(); }
         }
         previousEquipKey = key;
     }
@@ -842,7 +850,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setColor(Color.WHITE); g.setFont(new Font("Dialog", Font.PLAIN, 13));
         g.drawString("Этаж " + floor + "   Уровень " + level + "   Опыт " + xp + "/" + nextXp, 28, 84);
         g.drawString("Убийства: " + kills + "   Зелья: " + potions + "   Золото: " + gold, 28, 116);
-        g.drawString("Ресурс: " + (int) resource + "/" + (int) maxResource, 28, 164);
+        g.drawString("Ресурс: " + (int) resource + "/" + (int) maxResource, 28, 188);
         if (inTown) {
             g.drawString("EMBERFALL — WASD движение | F — поговорить / открыть портал", 28, 140);
             g.drawString("H — класс | S — специализация | T — таланты | I — инвентарь", 28, 164);
@@ -935,8 +943,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 DesktopLootSystem.Item worn = loot.equipped(i);
                 g.drawString((i + 1) + ". " + (worn == null ? "Пусто" : worn.name + " +" + worn.plus + " [" + worn.rarityName() + "]") + (selectedGearSlot == i ? "  <" : ""), x + 34, y + 140 + i * 25);
             }
-            g.drawString("Рюкзак (1–6: надеть предмет):", x + 24, y + 296);
-            for (int i = 0; i < 6; i++) { DesktopLootSystem.Item item = loot.bagItem(i); g.drawString((i+1) + ". " + (item == null ? "Пусто" : item.name + " [" + item.rarityName() + "]"), x + 34 + (i%2)*250, y + 322 + (i/2)*22); }
+            g.drawString("Рюкзак — страница " + (bagPage + 1) + "/4 (PgUp/PgDn), 1–6: надеть:", x + 24, y + 296);
+            for (int i = 0; i < 6; i++) {
+                DesktopLootSystem.Item item = loot.bagItem(bagPage * 6 + i);
+                String itemText = item == null ? "Пусто" : item.name + " [" + item.rarityName() + "]";
+                if (itemText.length() > 28) itemText = itemText.substring(0, 25) + "...";
+                g.drawString((i + 1) + ". " + itemText, x + 34 + (i % 2) * 250, y + 322 + (i / 2) * 22);
+            }
             g.drawString("F1–F6 выбрать слот | U улучшить | R перековать | J выбрать уровень камня", x + 24, y + panelH - 42);
             g.drawString("Z/X/V/B вставить камень | M снять | I закрыть", x + 24, y + panelH - 24);
         } else if (characterPanel == 6) {
