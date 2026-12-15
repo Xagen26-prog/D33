@@ -51,6 +51,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesWindowsVfxAndLighting();
         verifiesDungeonTorchesAnimate();
         verifiesBiomePalettesDiffer();
+        verifiesDistinctBiomeDungeonLayouts();
         verifiesSharedGeneratorScalesForAndroid();
         verifiesDungeonArchitectureRelief();
         verifiesDungeonPortalIsVisible();
