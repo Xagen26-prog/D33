@@ -1343,7 +1343,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 g.drawString((i + 1) + ". " + (worn == null ? "Пусто" : worn.name + " +" + worn.plus + " [" + worn.rarityName() + "]") + (selectedGearSlot == i ? "  <" : ""), x + 34, y + 140 + i * 25);
             }
             g.drawString("Рюкзак — страница " + (bagPage + 1) + "/4 (PgUp/PgDn), 1–6: надеть:", x + 24, y + 278);
-            DesktopLootSystem.Item selected = loot.bagItem(selectedBagSlot);
+            DesktopLootSystem.Item selected = selectedBagSlot >= 0 ? loot.bagItem(selectedBagSlot) : null;
             String selectedText = selected == null ? "Выбери предмет мышью или клавишами 1–6" : "Выбран: " + selected.name + " [" + selected.rarityName() + "]";
             if (selectedText.length() > 68) selectedText = selectedText.substring(0, 65) + "...";
             g.drawString(selectedText, x + 24, y + 300);
@@ -1354,7 +1354,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 g.drawString((i + 1) + ". " + itemText, x + 34 + (i % 2) * 250, y + 322 + (i / 2) * 22);
             }
             g.drawString("F1–F6 выбрать слот | U улучшить | R перековать | J выбрать уровень камня", x + 24, y + panelH - 42);
-            g.drawString("Z/X/V/B вставить камень | M снять | I закрыть", x + 24, y + panelH - 24);
+            g.drawString("Z/X/V/B вставить камень | M снять | I закрыть", x + 24, y + panelH - 42);
+            g.drawString("ENTER надеть | DELETE продать | BACKSPACE снять выбранный слот", x + 24, y + panelH - 22);
         } else if (characterPanel == 6) {
             String[] classes = {"ВОИН — ближний бой, ярость за попадания", "МАГ — энергия постепенно восстанавливается", "ЛОВЧИЙ — скорость и спутники"};
             g.drawString("Выберите класс персонажа:", x + 24, y + 72);
