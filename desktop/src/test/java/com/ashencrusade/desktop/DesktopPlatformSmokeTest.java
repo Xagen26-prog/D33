@@ -29,6 +29,8 @@ public final class DesktopPlatformSmokeTest {
         verifiesPersistentPreferences();
         verifiesDesktopCampaignProgression();
         verifiesAndroidParityPortalFloorSelection();
+        verifiesAndroidParityMapExploration();
+        verifiesAndroidParitySoundBank();
         verifiesAndroidParityInventoryActions();
         verifiesAndroidParityTalentReset();
         verifiesDesktopTownSystem();
@@ -143,6 +145,26 @@ public final class DesktopPlatformSmokeTest {
         node.remove(key + "-float");
         node.remove(key + "-bool");
         node.flush();
+    }
+
+    private static void verifiesAndroidParityMapExploration() {
+        boolean[] explored = new boolean[48 * 48];
+        DesktopGame.revealMap(explored, 48, 48, 24, 24);
+        require(explored[24 * 48 + 24], "Player tile must be revealed");
+        require(explored[24 * 48 + 30], "Tiles within the Android reveal radius must be visible");
+        require(!explored[24 * 48 + 31], "Tiles outside the Android reveal radius must remain hidden");
+        require(!explored[0], "Distant map corners must remain unexplored");
+    }
+
+    private static void verifiesAndroidParitySoundBank() {
+        require(DesktopAudio.SOUND_COUNT == 14, "Windows sound bank must expose all Android effect types");
+        boolean[] frequencies = new boolean[2401];
+        for (int i = 0; i < DesktopAudio.SOUND_COUNT; i++) {
+            int frequency = Math.round(DesktopAudio.effectFrequency(i));
+            require(!frequencies[frequency], "Sound effects must have distinct frequency profiles");
+            frequencies[frequency] = true;
+            require(DesktopAudio.effectDuration(i) > 0, "Sound effect duration must be positive");
+        }
     }
 
     private static void verifiesAndroidParityPortalFloorSelection() {
