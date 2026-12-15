@@ -29,6 +29,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesDesktopTownSystem();
         verifiesLegendarySetBonuses();
         verifiesAndroidLootDropParity();
+        verifiesAndroidReforgeBestFloorParity();
         verifiesBruteEnemyParity();
         verifiesBossSpawnStatParity();
         verifiesAndroidExperienceCurve();
@@ -504,6 +505,15 @@ public final class DesktopPlatformSmokeTest {
                 "Boss did not guarantee one legendary and one rare-or-better item");
         require(loot.takeLegendaryDropCount() == legendary,
                 "Legendary drop tracking did not count generated loot");
+    }
+
+    private static void verifiesAndroidReforgeBestFloorParity() {
+        require(Math.abs(DesktopLootSystem.reforgeGrowthMultiplier(2, 5) - 1.48f) < 0.001f,
+                "Reforge health and armor affixes must scale from the best reached floor");
+        require(Math.abs(DesktopLootSystem.reforgeGrowthMultiplier(7, 5) - 1.72f) < 0.001f,
+                "Reforge growth must use the current floor when it exceeds best floor");
+        require(Math.abs(DesktopLootSystem.reforgeGrowthMultiplier(1, 1) - 1f) < 0.001f,
+                "Reforge growth must remain at its base value on floor one");
     }
 
     private static String encodedSetItem(int slot, int setId) {
