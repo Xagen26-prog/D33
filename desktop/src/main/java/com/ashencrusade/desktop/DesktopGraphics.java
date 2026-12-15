@@ -23,6 +23,9 @@ final class DesktopGraphics {
     private final BufferedImage[] wallFace = new BufferedImage[4];
     private final BufferedImage[] wallTop = new BufferedImage[3];
     private final BufferedImage[] glow = new BufferedImage[5];
+    private final BufferedImage[][] biomeFloor = new BufferedImage[4][8];
+    private final BufferedImage[][] biomeWallFace = new BufferedImage[4][4];
+    private final BufferedImage[][] biomeWallTop = new BufferedImage[4][3];
     private final BufferedImage shadow;
 
     DesktopGraphics() {
@@ -30,6 +33,17 @@ final class DesktopGraphics {
         for (int i = 0; i < cobble.length; i++) cobble[i] = makeCobble(i);
         for (int i = 0; i < wallFace.length; i++) wallFace[i] = makeWallFace(i);
         for (int i = 0; i < wallTop.length; i++) wallTop[i] = makeWallTop(i);
+        Color[] biomeTints = {
+                new Color(138, 116, 164), // Forgotten catacombs: violet stone
+                new Color(84, 142, 91),   // Black forest: moss and deep green
+                new Color(91, 157, 211),  // Frozen crypts: glacial blue
+                new Color(174, 91, 58)    // Ashen wastes: scorched rust
+        };
+        for (int biome = 0; biome < 4; biome++) {
+            for (int i = 0; i < floor.length; i++) biomeFloor[biome][i] = tint(floor[i], biomeTints[biome], 76);
+            for (int i = 0; i < wallFace.length; i++) biomeWallFace[biome][i] = tint(wallFace[i], biomeTints[biome], 92);
+            for (int i = 0; i < wallTop.length; i++) biomeWallTop[biome][i] = tint(wallTop[i], biomeTints[biome], 84);
+        }
         glow[0] = makeGlow(new Color(255, 160, 60));
         glow[1] = makeGlow(new Color(110, 170, 255));
         glow[2] = makeGlow(new Color(255, 60, 40));
@@ -40,20 +54,38 @@ final class DesktopGraphics {
 
     void drawTile(Graphics2D g, byte tile, boolean town, int tx, int ty,
                   byte[] map, int mapWidth, int mapHeight, int sx, int sy, int size) {
+        drawTile(g, tile, town, tx, ty, map, mapWidth, mapHeight, sx, sy, size, 0);
+    }
+
+    void drawTile(Graphics2D g, byte tile, boolean town, int tx, int ty,
+                  byte[] map, int mapWidth, int mapHeight, int sx, int sy, int size, int biome) {
         int h = hash(tx, ty);
+        int palette = Math.max(0, Math.min(3, biome));
         BufferedImage texture;
         if (tile != 0) {
             if (town) {
                 int variant = Math.floorMod(h, 7) == 0 ? 4 + ((h >>> 4) & 1) : (h & 3);
                 texture = cobble[variant];
             } else {
-                texture = floor[h & 7];
+                texture = biomeFloor[palette][h & 7];
             }
         } else {
             boolean below = ty + 1 < mapHeight && map[(ty + 1) * mapWidth + tx] != 0;
-            texture = below ? wallFace[h & 3] : wallTop[Math.floorMod(h, wallTop.length)];
+            texture = below ? biomeWallFace[palette][h & 3]
+                    : biomeWallTop[palette][Math.floorMod(h, wallTop.length)];
         }
         g.drawImage(texture, sx, sy, size + 1, size + 1, null);
+    }
+
+    private static BufferedImage tint(BufferedImage source, Color color, int alpha) {
+        BufferedImage result = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = result.createGraphics();
+        g.drawImage(source, 0, 0, null);
+        g.setComposite(AlphaComposite.SrcAtop);
+        g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha));
+        g.fillRect(0, 0, result.getWidth(), result.getHeight());
+        g.dispose();
+        return result;
     }
 
     void drawDungeonDetail(Graphics2D g, int tx, int ty, int sx, int sy, int size) {
