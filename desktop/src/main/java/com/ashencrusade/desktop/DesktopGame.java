@@ -705,7 +705,6 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             } else if (decision.rangedAttack) {
                 enemy.atkCd = decision.nextAttackCooldown;
                 GameEntities.Projectile shot = new GameEntities.Projectile();
-                float[] dir = new float[2];
                 GameMath.normalizeDirection(dx, dy, dir);
                 shot.x = enemy.x; shot.y = enemy.y;
                 float projectileSpeed = enemyProjectileSpeed(enemy.type);
