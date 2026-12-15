@@ -49,6 +49,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesAndroidStyleActorRendering();
         verifiesWindowsVfxAndLighting();
         verifiesDesktopCombatParticles();
+        verifiesWindowsDamageFeedback();
         verifiesDesktopGameLaunchAndRender();
         System.out.println("Desktop platform smoke checks passed.");
     }
@@ -647,6 +648,34 @@ public final class DesktopPlatformSmokeTest {
                 if ((frame.getRGB(x, y) >>> 24) != 0) painted++;
         require(painted > 5000,
                 "Windows VFX renderer did not paint enough lighting, glows, motes and projectile effects");
+    }
+
+    private static void verifiesWindowsDamageFeedback() {
+        float offsetX = DesktopHitFeedback.cameraOffset(0.18f, 0.25f, 0);
+        float offsetY = DesktopHitFeedback.cameraOffset(0.18f, 0.25f, 1);
+        require(Math.abs(offsetX) <= 8.001f && Math.abs(offsetY) <= 8.001f,
+                "Windows camera shake exceeded its bounded amplitude");
+        require(DesktopHitFeedback.cameraOffset(0f, 0.25f, 0) == 0f,
+                "Windows camera shake continued after its timer expired");
+        BufferedImage frame = new BufferedImage(80, 60, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = frame.createGraphics();
+        try {
+            DesktopHitFeedback.drawHurtFlash(graphics, 80, 60, 0.18f);
+        } finally {
+            graphics.dispose();
+        }
+        int center = frame.getRGB(40, 30);
+        require((center >>> 24) > 0 && ((center >> 16) & 0xFF) > ((center >> 8) & 0xFF),
+                "Windows damage flash did not render a visible red overlay");
+        BufferedImage clear = new BufferedImage(80, 60, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D clearGraphics = clear.createGraphics();
+        try {
+            DesktopHitFeedback.drawHurtFlash(clearGraphics, 80, 60, 0f);
+        } finally {
+            clearGraphics.dispose();
+        }
+        require(clear.getRGB(40, 30) == 0,
+                "Windows damage overlay remained visible after its timer expired");
     }
 
     private static void verifiesDesktopGameLaunchAndRender() {
