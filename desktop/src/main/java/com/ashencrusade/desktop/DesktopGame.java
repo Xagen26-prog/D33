@@ -650,6 +650,14 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 || TileMapCollision.isSolidAt(map, MAP_W, MAP_H, TILE, x + radius, y + radius);
     }
 
+    static float enemyWakeDistance(int enemyType) {
+        return enemyType == EnemyBrain.BOSS ? 520f : 380f;
+    }
+
+    static float enemyProjectileSpeed(int enemyType) {
+        return enemyType == EnemyBrain.ARCHER ? 330f : 260f;
+    }
+
     private void updateEnemies(float dt) {
         List<GameEntities.Enemy> summoned = new ArrayList<>();
         for (GameEntities.Enemy enemy : enemies) {
@@ -658,10 +666,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             enemy.atkCd -= dt;
             float dx = playerX - enemy.x, dy = playerY - enemy.y;
             float distance = (float) Math.sqrt(dx * dx + dy * dy);
-            boolean sight = TileMapCollision.hasLineOfSight(map, MAP_W, MAP_H, TILE,
-                    enemy.x, enemy.y, playerX, playerY, 20f);
+            float wakeDistance = enemyWakeDistance(enemy.type);
+            boolean needsSight = (!enemy.aggro && distance < wakeDistance)
+                    || (enemy.type == EnemyBrain.ARCHER && enemy.atkCd <= 0f && distance < 520f);
+            boolean sight = needsSight && TileMapCollision.hasLineOfSight(map, MAP_W, MAP_H, TILE,
+                    enemy.x, enemy.y, playerX, playerY, 24f);
             EnemyBrain.Decision decision = EnemyBrain.decide(enemy.type, enemy.aggro, distance,
-                    enemy.r, PLAYER_R, enemy.atkCd, enemy.type == EnemyBrain.BOSS ? 620f : 440f, sight);
+                    enemy.r, PLAYER_R, enemy.atkCd, wakeDistance, sight);
             if (decision.wake) enemy.aggro = true;
             float mx = 0f, my = 0f;
             if (decision.forward != 0f || decision.strafe != 0f) {
@@ -670,8 +681,10 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 mx = dir[0] * decision.forward - dir[1] * decision.strafe;
                 my = dir[1] * decision.forward + dir[0] * decision.strafe;
             }
-            float nx = enemy.x + (mx * enemy.speed + enemy.kx) * dt;
-            float ny = enemy.y + (my * enemy.speed + enemy.ky) * dt;
+            float enemySpeed = enemy.speed;
+            if (enemy.type == EnemyBrain.BOSS && enemy.hp < enemy.maxHp * 0.5f) enemySpeed *= 1.3f;
+            float nx = enemy.x + (mx * enemySpeed + enemy.kx) * dt;
+            float ny = enemy.y + (my * enemySpeed + enemy.ky) * dt;
             if (!isBlocked(nx, enemy.y, enemy.r * 0.65f)) enemy.x = nx;
             if (!isBlocked(enemy.x, ny, enemy.r * 0.65f)) enemy.y = ny;
             float knockbackDamping = Math.min(1f, 9f * dt);
@@ -686,7 +699,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 float[] dir = new float[2];
                 GameMath.normalizeDirection(dx, dy, dir);
                 shot.x = enemy.x; shot.y = enemy.y;
-                shot.vx = dir[0] * 260f; shot.vy = dir[1] * 260f;
+                float projectileSpeed = enemyProjectileSpeed(enemy.type);
+                shot.vx = dir[0] * projectileSpeed; shot.vy = dir[1] * projectileSpeed;
                 shot.dmg = enemy.dmg; shot.life = 2.5f;
                 enemyShots.add(shot);
             }

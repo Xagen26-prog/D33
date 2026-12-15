@@ -34,6 +34,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesAndroidExperienceCurve();
         verifiesAndroidRangerVolleyTargeting();
         verifiesAndroidMeleeKnockback();
+        verifiesAndroidEnemyDetectionAndRangedSpeed();
         verifiesSpecializationAndTalentModifiers();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
@@ -187,6 +188,23 @@ public final class DesktopPlatformSmokeTest {
         DesktopGame.applyKnockback(boss, 0f, 0f, 420f);
         require(Math.abs(boss.kx - 63f) < 0.0001f,
                 "Boss knockback resistance did not match Android");
+    }
+
+    private static void verifiesAndroidEnemyDetectionAndRangedSpeed() {
+        require(DesktopGame.enemyWakeDistance(EnemyBrain.MELEE) == 380f,
+                "Normal enemy wake radius must match Android");
+        require(DesktopGame.enemyWakeDistance(EnemyBrain.ARCHER) == 380f,
+                "Archer wake radius must match Android");
+        require(DesktopGame.enemyWakeDistance(EnemyBrain.BOSS) == 520f,
+                "Boss wake radius must match Android");
+        EnemyBrain.Decision outsideMeleeWake = EnemyBrain.decide(EnemyBrain.MELEE,
+                false, 400f, 16f, 14f, 0f, DesktopGame.enemyWakeDistance(EnemyBrain.MELEE), true);
+        require(!outsideMeleeWake.wake, "Normal enemy woke outside Android detection radius");
+        EnemyBrain.Decision insideBossWake = EnemyBrain.decide(EnemyBrain.BOSS,
+                false, 500f, 40f, 14f, 0f, DesktopGame.enemyWakeDistance(EnemyBrain.BOSS), true);
+        require(insideBossWake.wake, "Boss did not wake inside Android detection radius");
+        require(DesktopGame.enemyProjectileSpeed(EnemyBrain.ARCHER) == 330f,
+                "Archer projectile speed must match Android");
     }
 
     private static void verifiesSharedGameMath() {
