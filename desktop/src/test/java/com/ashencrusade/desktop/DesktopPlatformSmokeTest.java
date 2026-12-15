@@ -200,7 +200,7 @@ public final class DesktopPlatformSmokeTest {
         require(TileMapCollision.isSolidAt(tiles, width, height, tileSize, -1f, 5f),
                 "Out-of-bounds tile was not treated as solid");
         require(!TileMapCollision.hasLineOfSight(
-                        tiles, width, height, tileSize, 5f, 15f, 65f, 15f, 24f),
+                        tiles, width, height, tileSize, 5f, 25f, 65f, 25f, 24f),
                 "Blocked line of sight was not detected");
         require(TileMapCollision.hasLineOfSight(
                         tiles, width, height, tileSize, 5f, 5f, 65f, 5f, 24f),
