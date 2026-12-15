@@ -134,8 +134,9 @@ public final class DesktopPlatformSmokeTest {
                 "Automatically claimed achievement paid out twice");
 
         DesktopProgression achievements = new DesktopProgression();
-        for (int i = 0; i < 50; i++) achievements.onKill(i < 3, i < 10, 1);
+        for (int i = 0; i < 15; i++) achievements.onKill(false, i < 10, 1);
         achievements.onFloorReached(10, 1);
+        for (int i = 15; i < 50; i++) achievements.onKill(i < 18, false, 1);
         achievements.onLevelReached(10);
         achievements.onLegendaryFound();
         achievements.onLegendaryFound();
