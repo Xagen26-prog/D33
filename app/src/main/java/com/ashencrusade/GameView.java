@@ -71,7 +71,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     // ---------- classes ----------
     static class Item {
-        int slot, rarity, nAff, plus, sockets, uniqueEffect = -1;
+        int slot, rarity, nAff, plus, sockets, uniqueEffect = -1, setId = -1;
         int[] gem = new int[2];
         float val;
         int[] affT = new int[3];
@@ -336,9 +336,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         for (int i = 0; i < 12; i++) if (talent[i] > 0) mod[Defs.T_MOD[i]] += Defs.T_VAL[i] * talent[i];
         float dmgPct = mod[Defs.M_DMG], spd = mod[Defs.M_MOVE], hpB = 0, arm = 0;
         float ls = mod[Defs.M_LS], crit = mod[Defs.M_CRIT], wd = 0;
+        int[] setCount = new int[4];
         for (int i = 0; i < equip.length; i++) {
             Item it = equip[i];
             if (it == null) continue;
+            if (it.setId >= 0 && it.setId < setCount.length) setCount[it.setId]++;
             switch (it.slot) {
                 case 0: wd += it.val; break;
                 case 1:
@@ -378,6 +380,15 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 }
             }
         }
+        // Legendary set bonuses: 2 pieces unlock a minor bonus, 4 pieces a major one.
+        if (setCount[0] >= 2) dmgPct += 8f;
+        if (setCount[0] >= 4) mod[Defs.M_SKILL] += 15f;
+        if (setCount[1] >= 2) hpB += CLASS_HP[cls] * 0.12f;
+        if (setCount[1] >= 4) arm += 10f;
+        if (setCount[2] >= 2) spd += 6f;
+        if (setCount[2] >= 4) mod[Defs.M_ASPD] += 10f;
+        if (setCount[3] >= 2) ls += 1.5f;
+        if (setCount[3] >= 4) ls += 3f;
         dmgTotal = (CLASS_DMG[cls] + (level - 1) * 2.2f + wd) * (1f + dmgPct / 100f);
         armor = arm * (1f + mod[Defs.M_ARM] / 100f);
         critBonus = crit;
@@ -402,7 +413,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         b.append(it.slot).append('|').append(it.rarity).append('|').append(it.val).append('|').append(it.nAff);
         for (int i = 0; i < 3; i++) b.append('|').append(it.affT[i]).append('|').append(it.affV[i]);
         b.append('|').append(it.plus).append('|').append(it.sockets).append('|').append(it.gem[0]).append('|').append(it.gem[1]);
-        b.append('|').append(it.name).append('|').append(it.uniqueEffect);
+        b.append('|').append(it.name).append('|').append(it.uniqueEffect).append('|').append(it.setId);
         return b.toString();
     }
 
@@ -426,10 +437,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 it.gem[1] = Integer.parseInt(p[13]);
                 it.name = p[14];
                 if (p.length >= 16) it.uniqueEffect = Integer.parseInt(p[15]);
+                if (p.length >= 17) it.setId = Integer.parseInt(p[16]);
             } else {
                 it.name = p[10];
             }
             if (it.rarity == 3 && it.uniqueEffect < 0) it.uniqueEffect = Math.floorMod(it.name.hashCode(), 4);
+            if (it.rarity == 3 && it.setId < 0) it.setId = it.uniqueEffect;
             return it;
         } catch (Exception e) {
             return null;
@@ -1437,6 +1450,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         String nm = PREFIX[rnd.nextInt(PREFIX.length)] + " " + nouns[rnd.nextInt(nouns.length)];
         if (it.rarity == 3) {
             it.uniqueEffect = rnd.nextInt(4);
+            it.setId = it.uniqueEffect;
             String[] relics = {", Сердце углей", ", Клятва титана", ", Ветрокрыл", ", Похититель душ"};
             nm += relics[it.uniqueEffect];
         }
@@ -1444,6 +1458,14 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         it.sockets = it.rarity == 3 ? 2 : (it.rarity == 2 ? (rnd.nextFloat() < 0.3f ? 2 : 1)
                 : (it.rarity == 1 && rnd.nextFloat() < 0.3f ? 1 : 0));
         return it;
+    }
+
+    String setLine(Item it) {
+        if (it == null || it.setId < 0 || it.setId > 3) return "";
+        String[] names = {"Сердце углей", "Клятва титана", "Ветрокрыл", "Похититель душ"};
+        int count = 0;
+        for (Item worn : equip) if (worn != null && worn.setId == it.setId) count++;
+        return "Комплект " + names[it.setId] + " — надето " + count + "/4 (2 и 4 части дают бонусы)";
     }
 
     String uniqueLine(Item it) {
