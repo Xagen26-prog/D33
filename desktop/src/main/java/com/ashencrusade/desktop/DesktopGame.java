@@ -292,41 +292,59 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         map[(y + 1) * MAP_W + x + 1] = WALL;
     }
 
+    static int roomEnemyCount(int floor,int randomRoll) {
+        return Math.min(8, 3 + Math.max(1,floor) / 3 + Math.max(0,Math.min(2,randomRoll)));
+    }
+
+    static int roomEnemyType(int biome,int floor,float roll) {
+        if (biome == 0) {
+            if (floor >= 3 && roll < 0.18f) return EnemyBrain.BRUTE;
+            if (floor >= 2 && roll < 0.45f) return EnemyBrain.ARCHER;
+        } else if (biome == 1) {
+            if (roll < 0.24f) return EnemyBrain.ARCHER;
+            if (roll < 0.43f) return EnemyBrain.BRUTE;
+        } else if (biome == 2) {
+            if (roll < 0.32f) return EnemyBrain.BRUTE;
+            if (roll < 0.52f) return EnemyBrain.ARCHER;
+        } else {
+            if (roll < 0.38f) return EnemyBrain.BRUTE;
+            if (roll < 0.68f) return EnemyBrain.ARCHER;
+        }
+        return EnemyBrain.MELEE;
+    }
+
+    private void spawnEnemyInRoom(int type,int[] room) {
+        int rx=Math.max(1,room[2]-2), ry=Math.max(1,room[3]-2);
+        float x=(room[0]+1+random.nextInt(rx))*TILE+TILE*0.5f;
+        float y=(room[1]+1+random.nextInt(ry))*TILE+TILE*0.5f;
+        spawnEnemyAt(type,false,x,y);
+    }
+
     private void spawnWave() {
         enemies.clear();
-        int count = 4 + Math.min(12, floor * 2);
-        for (int i = 0; i < count; i++) {
-            float roll = random.nextFloat();
-            int type = EnemyBrain.MELEE;
-            int biome = floor <= 5 ? 0 : (floor <= 10 ? 1 : (floor <= 15 ? 2 : 3));
-            if (biome == 0) {
-                if (floor >= 3 && roll < 0.18f) type = EnemyBrain.BRUTE;
-                else if (floor >= 2 && roll < 0.45f) type = EnemyBrain.ARCHER;
-            } else if (biome == 1) {
-                if (roll < 0.24f) type = EnemyBrain.ARCHER;
-                else if (roll < 0.43f) type = EnemyBrain.BRUTE;
-            } else if (biome == 2) {
-                if (roll < 0.32f) type = EnemyBrain.BRUTE;
-                else if (roll < 0.52f) type = EnemyBrain.ARCHER;
-            } else {
-                if (roll < 0.38f) type = EnemyBrain.BRUTE;
-                else if (roll < 0.68f) type = EnemyBrain.ARCHER;
+        loot.clearFloorDrops();
+        int biome=progression.biomeId(floor);
+        float scale=1f+(floor-1)*0.25f;
+        for(int roomIndex=1;roomIndex<dungeonRooms.length;roomIndex++) {
+            int[] room=dungeonRooms[roomIndex];
+            boolean lastRoom=roomIndex==dungeonRooms.length-1;
+            if(lastRoom && bossFloor) {
+                if(audio!=null)audio.play(DesktopAudio.BOSS);
+                spawnEnemyAt(EnemyBrain.BOSS,true,stairsX-60f,stairsY-40f);
+                for(int i=0;i<4;i++)spawnEnemyInRoom(EnemyBrain.MELEE,room);
+                continue;
             }
-            spawnEnemy(type, false);
-        }
-        if (bossFloor) {
-            if (audio != null) audio.play(DesktopAudio.BOSS);
-            spawnEnemyAt(EnemyBrain.BOSS, true, stairsX - 60f, stairsY - 40f);
-            for (int i = 0; i < 4; i++) {
-                float angle = (float) (i * Math.PI * 0.5);
-                spawnEnemyAt(EnemyBrain.MELEE, false, stairsX + (float) Math.cos(angle) * 70f,
-                        stairsY + (float) Math.sin(angle) * 70f);
+            int count=roomEnemyCount(floor,random.nextInt(3));
+            for(int i=0;i<count;i++)spawnEnemyInRoom(roomEnemyType(biome,floor,random.nextFloat()),room);
+            for(int i=0;i<2;i++) {
+                float x=(room[0]+1+random.nextInt(Math.max(1,room[2]-2)))*TILE+TILE*0.5f;
+                float y=(room[1]+1+random.nextInt(Math.max(1,room[3]-2)))*TILE+TILE*0.5f;
+                loot.dropGold(x,y,(4+random.nextInt(5))*scale);
             }
-            banner = "БОСС: СТРАЖ ПЕПЛА";
-        } else {
-            banner = "ВОЛНА ВРАГОВ";
         }
-        waveBanner = 2.2f;
+        loot.dropHealthOrb(playerX+90f,playerY);
+        banner=bossFloor?"БОСС: СТРАЖ ПЕПЛА":"ВОЛНА ВРАГОВ";
+        waveBanner=2.2f;
     }
 
     private void spawnEnemy(int type, boolean boss) {

@@ -82,6 +82,10 @@ public final class DesktopLootSystem {
         }
     }
 
+    public void clearFloorDrops() { drops.clear(); }
+    public void dropGold(float x,float y,float amount) { addDrop(0,x,y,amount,null); }
+    public void dropHealthOrb(float x,float y) { addDrop(1,x,y,0,null); }
+
     private void addDrop(int kind,float x,float y,float amount,Item item) {
         Drop d=new Drop(); d.kind=kind; d.x=x+(random.nextFloat()-.5f)*40f; d.y=y+(random.nextFloat()-.5f)*40f;
         d.amount=amount; d.item=item; drops.add(d);

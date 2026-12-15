@@ -30,6 +30,8 @@ public final class DesktopPlatformSmokeTest {
         verifiesDesktopCampaignProgression();
         verifiesAndroidParityPortalFloorSelection();
         verifiesAndroidParityStairGating();
+        verifiesAndroidRoomEnemyDistribution();
+        verifiesAndroidRoomLootDrops();
         verifiesAndroidTownPortalChannel();
         verifiesAndroidParityMapExploration();
         verifiesAndroidParitySoundBank();
@@ -162,6 +164,27 @@ public final class DesktopPlatformSmokeTest {
     private static void verifiesAndroidTownPortalChannel() {
         require(Math.abs(DesktopGame.townPortalChannelSeconds() - 2.5f) < 0.0001f,
                 "Town portal channel must match Android's 2.5 seconds");
+    }
+
+    private static void verifiesAndroidRoomEnemyDistribution() {
+        require(DesktopGame.roomEnemyCount(1,0)==3,"Floor 1 room should start with 3 enemies");
+        require(DesktopGame.roomEnemyCount(6,2)==7,"Room enemy count must scale with floor depth");
+        require(DesktopGame.roomEnemyCount(30,2)==8,"Room enemy count must be capped at 8");
+        require(DesktopGame.roomEnemyType(0,1,0.10f)==EnemyBrain.MELEE,
+                "Early catacomb floors should not spawn archers or brutes yet");
+        require(DesktopGame.roomEnemyType(0,3,0.10f)==EnemyBrain.BRUTE,
+                "Catacomb brute threshold was not preserved");
+        require(DesktopGame.roomEnemyType(1,1,0.20f)==EnemyBrain.ARCHER,
+                "Forest biome archer threshold was not preserved");
+    }
+
+    private static void verifiesAndroidRoomLootDrops() {
+        DesktopLootSystem loot = new DesktopLootSystem();
+        loot.dropGold(100,120,7);
+        loot.dropHealthOrb(140,160);
+        require(loot.drops().size()==2,"Room gold and entrance health orb must be spawned");
+        loot.clearFloorDrops();
+        require(loot.drops().isEmpty(),"Floor transition must clear previous floor drops");
     }
 
     private static void verifiesAndroidParityMapExploration() {
