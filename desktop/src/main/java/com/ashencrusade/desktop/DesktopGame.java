@@ -446,7 +446,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         movePlayer(dashDx * dashSpeed * dt, dashDy * dashSpeed * dt);
         if (dashDamageMultiplier <= 0f) return;
         DesktopLootSystem.Stats stats = currentStats();
-        float damage = playerBaseDamage(stats) * dashDamageMultiplier * stats.skillPower;
+        float damage = playerBaseDamage(stats) * dashDamageMultiplier;
         for (GameEntities.Enemy enemy : enemies) {
             if (enemy.dead || enemy.dashId == dashCount) continue;
             float radius = enemy.r + PLAYER_R + 12f;
@@ -801,7 +801,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (enemy.dead) return;
         DesktopLootSystem.Stats combatStats = currentStats();
         float criticalMultiplier = random.nextFloat() < Math.max(0f, Math.min(0.75f, (5f + combatStats.crit) / 100f)) ? 2f : 1f;
-        float dealt = GameCombat.outgoingDamage(damage, 1f, 0.92f + random.nextFloat() * 0.16f, criticalMultiplier);
+        float dealt = GameCombat.outgoingDamage(damage, 1f, 0.9f + random.nextFloat() * 0.2f, criticalMultiplier);
         enemy.hp -= dealt;
         if (combatStats.lifeSteal > 0f) hp = Math.min(maxHp, hp + dealt * combatStats.lifeSteal / 100f);
         if (generateResource && character.heroClass() == DesktopCharacterSystems.HERO_WARRIOR) {
