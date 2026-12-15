@@ -663,7 +663,7 @@ public final class DesktopPlatformSmokeTest {
     private static void verifiesDungeonPortalIsVisible() {
         BufferedImage image = new BufferedImage(120, 120, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
-        try { DesktopGame.drawDungeonPortal(g, 0f, 0f, 1.25f); }
+        try { DesktopGame.drawDungeonPortal(g, 26.5f * 48f - 60f, 24.5f * 48f - 60f, 1.25f); }
         finally { g.dispose(); }
         int visible = 0;
         for (int y = 0; y < 120; y++) for (int x = 0; x < 120; x++)
