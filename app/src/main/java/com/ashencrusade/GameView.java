@@ -15,6 +15,8 @@ import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 
+import com.ashencrusade.core.GameMath;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -518,7 +520,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     static int clampI(int v, int lo, int hi) {
-        return v < lo ? lo : (v > hi ? hi : v);
+        return GameMath.clampInt(v, lo, hi);
     }
 
     // ---------- dungeon generation ----------
