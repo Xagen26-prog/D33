@@ -861,7 +861,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.drawString("Ресурс: " + (int) resource + "/" + (int) maxResource, 28, 188);
         if (inTown) {
             g.drawString("EMBERFALL — WASD движение | F — поговорить / открыть портал", 28, 140);
-            g.drawString("H — класс | S — специализация | T — таланты | I — инвентарь", 28, 164);
+            g.drawString("H — класс | S — специализация | T — таланты | I — инвентарь | C — достижения", 28, 164);
             g.drawString("Орск: кузнец   Вейла: ювелир   Дросс: наёмники   Элоуэн: история", 28, height - 24);
         } else {
             g.drawString(progression.biomeName(floor) + "   |   " + progression.questName()
