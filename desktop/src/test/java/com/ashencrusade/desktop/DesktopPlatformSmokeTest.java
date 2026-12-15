@@ -149,11 +149,20 @@ public final class DesktopPlatformSmokeTest {
         DesktopInput windowInput = DesktopWindow.bindInput(canvas, gameInput);
         require(windowInput == gameInput, "Window created a different input object from the game");
 
-        DesktopGame game = new DesktopGame(gameInput, new DesktopSaveStore());
+        DesktopSaveStore saves = new DesktopSaveStore();
+        saves.putBoolean("desktop-campaign-started", false);
+        DesktopGame game = new DesktopGame(gameInput, saves);
         windowInput.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
                 System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
         game.update(1f / 60f);
-        require(game.isPlaying(), "Enter from the window input did not start the game");
+        require(game.isSelectingHero(), "Enter from the window input did not open hero selection");
+        windowInput.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
+        game.update(1f / 60f);
+        windowInput.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_1, '1'));
+        game.update(1f / 60f);
+        require(game.isPlaying(), "Choosing a hero from the window input did not start the game");
         windowInput.clear();
     }
 
@@ -1090,32 +1099,55 @@ public final class DesktopPlatformSmokeTest {
         Canvas canvas = new Canvas();
         DesktopInput input = new DesktopInput();
         input.attach(canvas);
-        DesktopGame game = new DesktopGame(input, new DesktopSaveStore());
+        DesktopSaveStore saves = new DesktopSaveStore();
+        saves.putBoolean("desktop-campaign-started", false);
+        DesktopGame game = new DesktopGame(input, saves);
         input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
                 System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
         game.update(1f / 60f);
-        require(game.isPlaying(), "Desktop game did not leave the title screen");
+        require(game.isSelectingHero(), "Fresh Windows campaign must open hero selection before gameplay");
+        BufferedImage selection = new BufferedImage(960, 540, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D selectionGraphics = selection.createGraphics();
+        try { game.render(selectionGraphics, selection.getWidth(), selection.getHeight()); }
+        finally { selectionGraphics.dispose(); }
+        int visible = 0;
+        for (int y = 0; y < selection.getHeight(); y++) for (int x = 0; x < selection.getWidth(); x++)
+            if ((selection.getRGB(x, y) >>> 24) != 0) visible++;
+        require(visible > 960 * 540 / 2, "Windows hero selection screen did not render");
+
+        input.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
+        game.update(1f / 60f);
+        input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_2, '2'));
+        game.update(1f / 60f);
+        require(game.isPlaying(), "Choosing a Windows hero did not start the campaign");
+        require(game.selectedHeroClass() == 1, "Windows hero selection did not preserve the chosen mage class");
         require(Math.abs(game.experienceThreshold() - 60f) < 0.0001f,
                 "Fresh Windows campaign must start with Android's 60 XP threshold");
         BufferedImage frame = new BufferedImage(960, 540, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = frame.createGraphics();
-        try {
-            game.render(graphics, frame.getWidth(), frame.getHeight());
-        } finally {
-            graphics.dispose();
-        }
+        try { game.render(graphics, frame.getWidth(), frame.getHeight()); }
+        finally { graphics.dispose(); }
     }
 
     private static void verifiesDesktopInventoryPanelRenders() {
         Canvas canvas = new Canvas();
         DesktopInput input = new DesktopInput();
         input.attach(canvas);
-        DesktopGame game = new DesktopGame(input, new DesktopSaveStore());
+        DesktopSaveStore saves = new DesktopSaveStore();
+        saves.putBoolean("desktop-campaign-started", false);
+        DesktopGame game = new DesktopGame(input, saves);
         input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
                 System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
         game.update(1f / 60f);
         input.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
                 System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
+        input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_1, '1'));
+        game.update(1f / 60f);
+        input.keyReleased(new KeyEvent(canvas, KeyEvent.KEY_RELEASED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_1, '1'));
         input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
                 System.currentTimeMillis(), 0, KeyEvent.VK_I, 'I'));
         game.update(1f / 60f);
