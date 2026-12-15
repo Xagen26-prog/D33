@@ -6,6 +6,7 @@ import com.ashencrusade.core.EnemyBrain;
 import com.ashencrusade.core.BossBrain;
 import com.ashencrusade.core.ProjectileMotion;
 import com.ashencrusade.core.GameEntities;
+import com.ashencrusade.core.TileMapCollision;
 
 import java.awt.Canvas;
 import java.awt.event.FocusEvent;
@@ -29,6 +30,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesSharedEnemyBrain();
         verifiesSharedBossBrain();
         verifiesSharedProjectileMotion();
+        verifiesSharedTileCollision();
         System.out.println("Desktop platform smoke checks passed.");
     }
 
@@ -180,6 +182,29 @@ public final class DesktopPlatformSmokeTest {
                 "Projectile overlap test failed");
         require(!ProjectileMotion.overlaps(0f, 0f, 3f, 4f, 5f),
                 "Projectile overlap boundary failed");
+    }
+
+
+    private static void verifiesSharedTileCollision() {
+        int width = 7;
+        int height = 5;
+        float tileSize = 10f;
+        byte[] tiles = new byte[width * height];
+        java.util.Arrays.fill(tiles, (byte) 1);
+        tiles[2 * width + 3] = 3;
+
+        require(!TileMapCollision.isSolidAt(tiles, width, height, tileSize, 15f, 15f),
+                "Open tile was treated as solid");
+        require(TileMapCollision.isSolidAt(tiles, width, height, tileSize, 35f, 25f),
+                "Solid tile was not detected");
+        require(TileMapCollision.isSolidAt(tiles, width, height, tileSize, -1f, 5f),
+                "Out-of-bounds tile was not treated as solid");
+        require(!TileMapCollision.hasLineOfSight(
+                        tiles, width, height, tileSize, 5f, 15f, 65f, 15f, 24f),
+                "Blocked line of sight was not detected");
+        require(TileMapCollision.hasLineOfSight(
+                        tiles, width, height, tileSize, 5f, 5f, 65f, 5f, 24f),
+                "Clear line of sight was rejected");
     }
 
     private static void require(boolean condition, String message) {
