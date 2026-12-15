@@ -53,7 +53,7 @@ public final class DesktopProgression {
         if (questId == QUEST_KILLS) return "Уничтожить 15 противников";
         if (questId == QUEST_DEPTH) return "Достичь 5-го этажа";
         if (questId == QUEST_BOSS) return "Победить босса";
-        return "Все задания выполнены";
+        return "Уничтожить 15 противников";
     }
 
     public int questTarget() {
@@ -112,7 +112,8 @@ public final class DesktopProgression {
     private int advanceQuest(int amount, int reward) {
         questProgress += amount;
         if (questProgress < questTarget()) return 0;
-        questId++;
+        // Android rotates the three campaign contracts indefinitely.
+        questId = (questId + 1) % QUEST_COUNT;
         questProgress = 0;
         questsCompleted++;
         onQuestRewardClaimed();
@@ -139,7 +140,10 @@ public final class DesktopProgression {
     }
 
     public void load(DesktopSaveStore store) {
-        questId = clamp(store.getInt("desktop-progression-quest", 0), 0, QUEST_COUNT);
+        // Older Windows builds stored QUEST_COUNT after the final contract.
+        // Normalize that legacy terminal value to the first repeating contract,
+        // matching Android's (questId + 1) % 3 progression.
+        questId = clamp(store.getInt("desktop-progression-quest", 0), 0, QUEST_COUNT - 1);
         questProgress = Math.max(0, store.getInt("desktop-progression-quest-progress", 0));
         questsCompleted = Math.max(0, store.getInt("desktop-progression-quests-completed", 0));
         pendingAchievementGold = 0;
