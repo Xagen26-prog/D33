@@ -1691,6 +1691,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         characterPanel = 0;
         playerX = DesktopTownSystem.spawnX(MAP_W, TILE);
         playerY = DesktopTownSystem.spawnY(MAP_H, TILE);
+        companion.place(playerX, playerY);
         enemies.clear();
         playerShots.clear();
         enemyShots.clear();
