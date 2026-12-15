@@ -28,6 +28,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesDesktopCampaignProgression();
         verifiesDesktopTownSystem();
         verifiesLegendarySetBonuses();
+        verifiesSpecializationAndTalentModifiers();
         verifiesSharedGameMath();
         verifiesSharedInputVectorMath();
         verifiesSharedDirectionMath();
@@ -359,6 +360,37 @@ public final class DesktopPlatformSmokeTest {
 
     private static String encodedSetItem(int slot, int setId) {
         return slot + "|3|0|0|0|0|0|0|0|0|0|0|0|0|Set test|" + setId + "|" + setId;
+    }
+
+
+    private static void verifiesSpecializationAndTalentModifiers() {
+        DesktopCharacterSystems character = new DesktopCharacterSystems();
+        require(character.chooseHero(1), "Mage class selection failed");
+        require(character.chooseSpecialization(0), "Cinder Mage specialization selection failed");
+        character.grantTalentPoints(1);
+        require(character.upgradeTalent(0, 2), "First offense talent purchase failed");
+        float[] mage = character.modifiers();
+        require(Math.abs(mage[DesktopCharacterSystems.MOD_DAMAGE] - 24f) < 0.001f,
+                "Specialization and Brutality talent damage did not stack");
+        require(Math.abs(mage[DesktopCharacterSystems.MOD_SKILL] - 25f) < 0.001f
+                        && Math.abs(mage[DesktopCharacterSystems.MOD_CRIT] - 5f) < 0.001f,
+                "Mage specialization skill or critical modifiers failed");
+        require(!character.upgradeTalent(0, 2),
+                "Talent was upgraded without an unspent talent point");
+
+        DesktopLootSystem loot = new DesktopLootSystem();
+        DesktopLootSystem.Stats mageStats = loot.stats(1, 2, 120f, mage);
+        require(Math.abs(mageStats.damagePercent - 24f) < 0.001f
+                        && Math.abs(mageStats.skillPower - 1.25f) < 0.001f
+                        && Math.abs(mageStats.crit - 5f) < 0.001f,
+                "Specialization modifiers were not applied to combat stats");
+
+        require(character.chooseHero(2), "Ranger class selection failed");
+        require(character.chooseSpecialization(2), "Beastbond specialization selection failed");
+        float[] ranger = character.modifiers();
+        require(Math.abs(ranger[DesktopCharacterSystems.MOD_COMPANION] - 60f) < 0.001f
+                        && Math.abs(ranger[DesktopCharacterSystems.MOD_XP] - 10f) < 0.001f,
+                "Beastbond companion or experience modifiers failed");
     }
 
     private static void verifiesDesktopGameLaunchAndRender() {
