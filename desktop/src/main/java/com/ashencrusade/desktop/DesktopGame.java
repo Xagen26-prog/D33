@@ -39,6 +39,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private final byte[] map = new byte[MAP_W * MAP_H];
     private final List<GameEntities.Enemy> enemies = new ArrayList<>();
     private final DesktopParticleSystem particles = new DesktopParticleSystem();
+    private final DesktopFloatingTextSystem floatingTexts = new DesktopFloatingTextSystem();
     private final List<GameEntities.PlayerProjectile> playerShots = new ArrayList<>();
     private final List<GameEntities.Projectile> enemyShots = new ArrayList<>();
 
@@ -88,6 +89,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     @Override public void update(float dt) {
         elapsed += dt;
         particles.update(dt);
+        floatingTexts.update(dt);
         width = Math.max(1, inputWidth());
         height = Math.max(1, inputHeight());
 
@@ -842,6 +844,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         float criticalMultiplier = random.nextFloat() < Math.max(0f, Math.min(0.75f, (5f + combatStats.crit) / 100f)) ? 2f : 1f;
         float dealt = GameCombat.outgoingDamage(damage, 1f, 0.9f + random.nextFloat() * 0.2f, criticalMultiplier);
         enemy.hp -= dealt;
+        floatingTexts.add(enemy.x, enemy.y - enemy.r - 8f, String.valueOf(Math.round(dealt)),
+                criticalMultiplier > 1f ? 0xFFFFD36A : 0xFFF3E7D2,
+                criticalMultiplier > 1f ? 19f : 15f);
         particles.burst(enemy.x, enemy.y, enemy.type == EnemyBrain.ARCHER ? 0xFF72B86A : 0xFFB64A42,
                 4, 125f, 3f, random);
         if (combatStats.lifeSteal > 0f) hp = Math.min(maxHp, hp + dealt * combatStats.lifeSteal / 100f);
@@ -889,7 +894,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private void hurtPlayer(float damage) {
         if (invulnerable > 0f || state != 1) return;
-        hp -= GameCombat.damageAfterArmor(damage, 12f + level * 1.5f + currentStats().armor);
+        float received = GameCombat.damageAfterArmor(damage, 12f + level * 1.5f + currentStats().armor);
+        hp -= received;
+        floatingTexts.add(playerX, playerY - 38f, "-" + Math.round(received), 0xFFFF6262, 17f);
         invulnerable = 0.55f;
         hitFlash = 0.18f;
         hurtFlash = 0.18f;
@@ -964,6 +971,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         particles.draw(g, cameraX, cameraY);
         DesktopVfxRenderer.drawWorld(g, width, height, cameraX, cameraY, elapsed, inTown, floor,
                 playerX, playerY, enemies, playerShots, enemyShots, loot.drops());
+        floatingTexts.draw(g, cameraX, cameraY);
     }
 
     private void drawHud(Graphics2D g) {
