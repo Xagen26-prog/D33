@@ -1013,7 +1013,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         for (int y = minY; y <= maxY; y++) for (int x = minX; x <= maxX; x++) {
             int sx = Math.round(x * TILE - cameraX), sy = Math.round(y * TILE - cameraY);
             byte tile = map[y * MAP_W + x];
-            graphics.drawTile(g, tile, inTown, x, y, map, MAP_W, MAP_H, sx, sy, (int) TILE);
+            graphics.drawTile(g, tile, inTown, x, y, map, MAP_W, MAP_H, sx, sy, (int) TILE,
+                    inTown ? 0 : progression.biomeId(floor));
             if (!inTown && tile != WALL) graphics.drawDungeonDetail(g, x, y, sx, sy, (int) TILE);
         }
         if (inTown) drawTown(g, cameraX, cameraY);
