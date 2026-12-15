@@ -14,7 +14,6 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -27,7 +26,7 @@ import java.util.Random;
 public final class DesktopGame implements DesktopGameLoop.Game {
     private static final int MAP_W = 48, MAP_H = 48;
     private static final float TILE = 48f, PLAYER_R = 14f;
-    private static final int FLOOR = 1, WALL = 0, ROCK = 3;
+    private static final byte FLOOR = 1, WALL = 0, ROCK = 3;
 
     private final DesktopInput input;
     private final DesktopSaveStore saves;
