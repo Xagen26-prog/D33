@@ -347,10 +347,15 @@ public final class DesktopPlatformSmokeTest {
                         && progression.questId() == DesktopProgression.QUEST_BOSS,
                 "Depth quest did not complete");
         require(progression.onKill(true, false, 1) == 120
-                        && progression.questId() == DesktopProgression.QUEST_COUNT
+                        && progression.questId() == DesktopProgression.QUEST_KILLS
                         && progression.questsCompleted() == 3,
-                "Boss quest did not complete");
+                "Boss quest did not return to the first repeating Android quest");
 
+        // The Windows campaign must continue rotating contracts after the first cycle.
+        for (int i = 0; i < 15; i++) progression.onKill(false, false, 1);
+        require(progression.questId() == DesktopProgression.QUEST_DEPTH
+                        && progression.questsCompleted() == 4,
+                "Windows quests stopped repeating after the first full cycle");
         for (int i = 0; i < 100; i++) progression.onKill(false, false, 1);
         require(progression.takePendingAchievementGold() == 250,
                 "Automatic kill and quest achievement rewards were incorrect");
@@ -376,7 +381,7 @@ public final class DesktopPlatformSmokeTest {
         store.flush();
         DesktopProgression restored = new DesktopProgression();
         restored.load(store);
-        require(restored.questsCompleted() == 3
+        require(restored.questsCompleted() == 4
                         && restored.achievementClaimed(0)
                         && restored.achievementProgress(0) == 50,
                 "Campaign progression did not persist");
