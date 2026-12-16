@@ -2308,23 +2308,66 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void drawTown(Graphics2D g, float cameraX, float cameraY) {
-        float portalX = DesktopTownSystem.portalX(MAP_W, TILE) - cameraX;
-        float portalY = DesktopTownSystem.portalY(MAP_H, TILE) - cameraY;
-        g.setColor(new Color(75, 135, 205, 80));
-        g.fill(new Ellipse2D.Float(portalX - 30, portalY - 30, 60, 60));
-        g.setColor(new Color(115, 190, 255));
-        g.setStroke(new BasicStroke(3f));
-        g.draw(new Ellipse2D.Float(portalX - 23, portalY - 23, 46, 46));
-        g.setColor(new Color(205, 225, 255));
-        g.drawString("ПОРТАЛ", portalX - 26, portalY - 38);
-
-        for (int i = 0; i < DesktopTownSystem.NPC_COUNT; i++) {
-            float nx = DesktopTownSystem.npcX(i, MAP_W, TILE) - cameraX;
-            float ny = DesktopTownSystem.npcY(i, MAP_H, TILE) - cameraY;
-            DesktopActorRenderer.drawNpc(g, i, nx, ny, elapsed);
-            g.setColor(new Color(255, 235, 190));
-            g.drawString(DesktopTownSystem.SHORT_NAMES[i], nx - 27, ny - 34);
+        java.awt.Composite originalComposite=g.getComposite();
+        java.awt.Stroke originalStroke=g.getStroke();
+        float portalX=DesktopTownSystem.portalX(MAP_W,TILE)-cameraX;
+        float portalY=DesktopTownSystem.portalY(MAP_H,TILE)-cameraY;
+        float pulse=(float)(Math.sin(elapsed*3.2f)*0.5f+0.5f);
+        g.setColor(new Color(55,105,185,55+(int)(pulse*35)));
+        g.fill(new Ellipse2D.Float(portalX-48-pulse*4,portalY-48-pulse*4,96+pulse*8,96+pulse*8));
+        g.setStroke(new BasicStroke(2.2f));
+        for(int ring=0;ring<3;ring++){
+            float radius=40-ring*10;
+            int alpha=150-ring*28;
+            g.setColor(new Color(100+ring*30,165+ring*20,245,alpha));
+            int start=(int)(elapsed*(ring%2==0?55:-42)+ring*95);
+            g.drawArc(Math.round(portalX-radius),Math.round(portalY-radius),
+                    Math.round(radius*2),Math.round(radius*2),start,235);
+            g.drawArc(Math.round(portalX-radius),Math.round(portalY-radius),
+                    Math.round(radius*2),Math.round(radius*2),start+180,95);
         }
+        g.setColor(new Color(220,238,255,190));
+        g.fill(new Ellipse2D.Float(portalX-5,portalY-5,10,10));
+        g.setFont(new Font("Dialog",Font.BOLD,12));
+        g.setColor(new Color(170,215,255));
+        String portalLabel="ПОРТАЛ В ПОДЗЕМЕЛЬЕ";
+        g.drawString(portalLabel,portalX-g.getFontMetrics().stringWidth(portalLabel)/2f,portalY-57);
+
+        String[] roles={"Кузнец • улучшение снаряжения","Ювелир • камни и свойства",
+                "Наёмники • спутник отряда","Мудрец • история мира"};
+        Color[] accents={new Color(220,165,105),new Color(170,145,225),
+                new Color(120,185,225),new Color(135,195,155)};
+        for(int i=0;i<DesktopTownSystem.NPC_COUNT;i++){
+            float nx=DesktopTownSystem.npcX(i,MAP_W,TILE)-cameraX;
+            float ny=DesktopTownSystem.npcY(i,MAP_H,TILE)-cameraY;
+            float bob=(float)Math.sin(elapsed*2+i)*1.5f;
+            g.setColor(new Color(accents[i].getRed(),accents[i].getGreen(),accents[i].getBlue(),35));
+            g.fill(new Ellipse2D.Float(nx-28,ny-22+bob,56,44));
+            DesktopActorRenderer.drawNpc(g,i,nx,ny,elapsed);
+            int markerY=Math.round(ny-59+bob);
+            java.awt.Polygon marker=new java.awt.Polygon(new int[]{Math.round(nx),Math.round(nx+6),Math.round(nx),Math.round(nx-6)},
+                    new int[]{markerY-8,markerY,markerY+8,markerY},4);
+            g.setColor(new Color(255,205,70,210));
+            g.fillPolygon(marker);
+            g.setColor(new Color(255,245,190,220));
+            g.drawPolygon(marker);
+            float dx=playerX-(nx+cameraX),dy=playerY-(ny+cameraY);
+            float distance=(float)Math.sqrt(dx*dx+dy*dy);
+            if(distance<260){
+                float alpha=Math.max(0,Math.min(1,(260-distance)/100f));
+                g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER,alpha));
+                g.setFont(new Font("Dialog",Font.BOLD,12));
+                g.setColor(new Color(255,225,155));
+                String name=DesktopTownSystem.SHORT_NAMES[i];
+                g.drawString(name,nx-g.getFontMetrics().stringWidth(name)/2f,ny+35);
+                g.setFont(new Font("Dialog",Font.PLAIN,10));
+                g.setColor(new Color(210,218,230));
+                g.drawString(roles[i],nx-g.getFontMetrics().stringWidth(roles[i])/2f,ny+49);
+                g.setComposite(originalComposite);
+            }
+        }
+        g.setStroke(originalStroke);
+        g.setComposite(originalComposite);
     }
 
 
