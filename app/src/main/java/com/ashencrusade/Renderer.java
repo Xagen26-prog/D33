@@ -849,24 +849,6 @@ final class Renderer {
         CharacterForge.Appearance forge = CharacterForge.generate(
                 CharacterForge.equipmentSeed(g.appearanceSeed ^ (cl * 0x9E3779B97F4A7C15L),
                         gearVisualKeys, gearRarities), cl, CharacterForge.RARE);
-        if (cl == 0 && heroAtlas != null) {
-            shadow(c, x, y + 14, 24);
-            int direction = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0);
-            int frame = walking ? (((int) (time * 8f)) & 3) : 0;
-            spriteSrc.set(frame * 32, direction * 32, frame * 32 + 32, direction * 32 + 32);
-            spriteDst.set(x - 24, y - 40 + bob, x + 24, y + 8 + bob);
-            c.drawBitmap(heroAtlas, spriteSrc, spriteDst, spritePaint);
-            float weaponAngle = swing >= 0 ? ang + (-1.1f + 2.2f * swing) : ang + 0.55f;
-            float bx = x + (float) Math.cos(weaponAngle) * 17f;
-            float by = y - 6 + bob + (float) Math.sin(weaponAngle) * 17f;
-            float ex = x + (float) Math.cos(weaponAngle) * 47f;
-            float ey = y - 6 + bob + (float) Math.sin(weaponAngle) * 47f;
-            stroke.setColor(0xFF49301E); stroke.setStrokeWidth(5f); c.drawLine(bx, by, ex, ey, stroke);
-            stroke.setColor(0xFFD8B878); stroke.setStrokeWidth(2.5f); c.drawLine(bx, by, ex, ey, stroke);
-            drawForgeDetails(c, x, y, fx, fy, bob, forge, gearVisualKeys, gearRarities);
-            if (dash) { fill.setColor(0x55B0C4FF); c.drawCircle(x - fx * 20, y - fy * 20, 16, fill); }
-            return;
-        }
         shadow(c, x, y + 14, 24);
         float step = walking ? (float) Math.sin(time * 14) : 0f;
         // legs and boots
@@ -917,16 +899,28 @@ final class Renderer {
         path.close();
         if (cl != 1) c.drawPath(path, fill);
 
-        // torso
+        // Human silhouette: articulated arms, shaped torso and separate legs.
         int body = cl == 0 ? 0xFF8F9BB3 : (cl == 1 ? 0xFF3A4FA0 : 0xFF5B7A3C);
+        int outline = cl == 0 ? 0xFF4A5368 : (cl == 1 ? 0xFF1E2A66 : 0xFF3A5226);
+        float armY = y - 10 + bob;
+        stroke.setColor(0xFF241E20);
+        stroke.setStrokeWidth(8f);
+        stroke.setStrokeCap(Paint.Cap.ROUND);
+        c.drawLine(x - 11, armY, x - 17 - fx * 3, y + 1 + bob - fy * 3, stroke);
+        c.drawLine(x + 11, armY, x + 17 + fx * 3, y + 1 + bob + fy * 3, stroke);
+        stroke.setColor(body);
+        stroke.setStrokeWidth(5.5f);
+        c.drawLine(x - 11, armY, x - 17 - fx * 3, y + 1 + bob - fy * 3, stroke);
+        c.drawLine(x + 11, armY, x + 17 + fx * 3, y + 1 + bob + fy * 3, stroke);
         fill.setColor(body);
-        c.drawCircle(x, y - 6 + bob, 16, fill);
+        float torsoHalf = cl == 0 ? 13f : (cl == 1 ? 11f : 10f);
+        rect.set(x - torsoHalf, y - 19 + bob, x + torsoHalf, y + 8 + bob);
+        c.drawRoundRect(rect, cl == 1 ? 5f : 4f, cl == 1 ? 5f : 4f, fill);
+        stroke.setColor(outline);
+        stroke.setStrokeWidth(2f);
+        c.drawRoundRect(rect, cl == 1 ? 5f : 4f, cl == 1 ? 5f : 4f, stroke);
         fill.setColor(0x30000000);
-        rect.set(x - 16, y - 6 + bob, x + 16, y + 10 + bob);
-        c.drawArc(rect, 0, 180, true, fill);
-        stroke.setColor(cl == 0 ? 0xFF4A5368 : (cl == 1 ? 0xFF1E2A66 : 0xFF3A5226));
-        stroke.setStrokeWidth(2.5f);
-        c.drawCircle(x, y - 6 + bob, 16, stroke);
+        c.drawRect(x - torsoHalf + 3, y - 1 + bob, x + torsoHalf - 3, y + 6 + bob, fill);
         // belt
         stroke.setColor(0xFF2A1C14);
         stroke.setStrokeWidth(3);
@@ -1122,6 +1116,8 @@ final class Renderer {
             if (key == 0) continue;
             int color = 0xFF000000 | (key & 0x00FFFFFF);
             int rarity = rarities != null && slot < rarities.length ? rarities[slot] : 0;
+            int trim = rarity >= CharacterForge.LEGENDARY ? 0xFFFFD66B
+                    : rarity >= CharacterForge.EPIC ? 0xFFB88CFF : 0xFFB7C7D8;
             fill.setColor(color);
             stroke.setColor(rarity >= CharacterForge.LEGENDARY ? 0xFFFFD66B
                     : rarity >= CharacterForge.EPIC ? 0xFFB88CFF : 0xFFB7C7D8);
