@@ -12,6 +12,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.view.MotionEvent;
+import android.util.Log;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 
@@ -178,6 +179,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     int joyId = -1, atkId = -1;
     float joyCx, joyCy, joyDx, joyDy;
     volatile boolean atkHeld, want1, want2, want3;
+    boolean updateErrorLogged, renderErrorLogged;
 
     final Comparator<Enemy> byY = new Comparator<Enemy>() {
         @Override
@@ -255,19 +257,54 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             float dt = (now - last) / 1e9f;
             last = now;
             if (dt > 0.05f) dt = 0.05f;
-            update(dt);
+            try {
+                update(dt);
+            } catch (RuntimeException | LinkageError error) {
+                if (!updateErrorLogged) {
+                    updateErrorLogged = true;
+                    Log.e("AshenCrusade", "Game update failed; keeping activity alive", error);
+                }
+                state = STATE_CLASS;
+                stateT = 1f;
+            }
             Canvas c = null;
             try {
                 c = lock();
-                if (c != null && W > 0) renderer.render(c);
+                if (c != null && W > 0) {
+                    try {
+                        renderer.render(c);
+                    } catch (RuntimeException | LinkageError error) {
+                        if (!renderErrorLogged) {
+                            renderErrorLogged = true;
+                            Log.e("AshenCrusade", "Game rendering failed; keeping activity alive", error);
+                        }
+                        c.drawColor(Color.rgb(16, 13, 22));
+                        Paint diagnostic = new Paint(Paint.ANTI_ALIAS_FLAG);
+                        diagnostic.setColor(Color.WHITE);
+                        diagnostic.setTextSize(18f * d);
+                        c.drawText("Ashen Crusade - rendering error", 20f * d, 40f * d, diagnostic);
+                        diagnostic.setTextSize(12f * d);
+                        c.drawText("Open Android logcat: AshenCrusade", 20f * d, 64f * d, diagnostic);
+                    }
+                }
+            } catch (RuntimeException | LinkageError error) {
+                if (!renderErrorLogged) {
+                    renderErrorLogged = true;
+                    Log.e("AshenCrusade", "Surface drawing failed", error);
+                }
             } finally {
-                if (c != null) holder.unlockCanvasAndPost(c);
+                if (c != null) {
+                    try { holder.unlockCanvasAndPost(c); }
+                    catch (RuntimeException ignored) { }
+                }
             }
             long el = (System.nanoTime() - now) / 1000000L;
             if (el < 16) {
                 try {
                     Thread.sleep(16 - el);
                 } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                    return;
                 }
             }
         }
@@ -780,12 +817,18 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             if (stateT < 0.25f) return;
             for (int i = 0; i < 3; i++) {
                 if (hit(x, y, cardCx(i) - cardW() / 2, cardT(), cardW(), cardH())) {
-                    snd.play(SoundEngine.LEVEL);
-                    resetGame(i);
-                    genTown();
-                    saveGame();
-                    state = STATE_PLAY;
-                    stateT = 0;
+                    try {
+                        snd.play(SoundEngine.LEVEL);
+                        resetGame(i);
+                        genTown();
+                        saveGame();
+                        state = STATE_PLAY;
+                        stateT = 0;
+                    } catch (RuntimeException | LinkageError error) {
+                        Log.e("AshenCrusade", "Starting campaign for class " + i + " failed", error);
+                        state = STATE_CLASS;
+                        stateT = 1f;
+                    }
                     return;
                 }
             }
