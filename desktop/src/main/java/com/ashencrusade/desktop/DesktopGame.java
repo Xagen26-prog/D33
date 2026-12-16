@@ -766,10 +766,12 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             g.setColor(new Color(20,25,36));g.fillRoundRect(cx,cardY,cardW,112,12,12);
             g.setColor(selected?new Color(245,205,125):colors[i]);g.setStroke(new BasicStroke(selected?2.5f:1.2f));
             g.drawRoundRect(cx,cardY,cardW,112,12,12);
-            g.setColor(colors[i]);g.fillOval(cx+cardW/2-18,cardY+12,36,36);
-            g.setColor(new Color(15,20,29));g.setFont(new Font("Dialog",Font.BOLD,18));
-            String emblem=i==0?"Щ":(i==1?"Л":"✚");
-            int ew=g.getFontMetrics().stringWidth(emblem);g.drawString(emblem,cx+(cardW-ew)/2,cardY+38);
+            float portraitX=cx+cardW/2f,portraitY=cardY+43;
+            g.setColor(new Color(colors[i].getRed(),colors[i].getGreen(),colors[i].getBlue(),32));
+            g.fillOval(Math.round(portraitX-34),cardY+3,68,76);
+            DesktopActorRenderer.drawCompanion(g,portraitX,portraitY,i,elapsed,1f,0f);
+            g.setColor(colors[i]);g.setStroke(new BasicStroke(1.2f));
+            g.drawOval(Math.round(portraitX-29),cardY+8,58,66);
             g.setFont(new Font("Dialog",Font.BOLD,13));g.setColor(Color.WHITE);
             int nw=g.getFontMetrics().stringWidth(names[i]);g.drawString(names[i],cx+(cardW-nw)/2,cardY+66);
             g.setFont(new Font("Dialog",Font.PLAIN,11));g.setColor(new Color(190,200,215));
