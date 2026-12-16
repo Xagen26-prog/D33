@@ -73,6 +73,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesDungeonTorchesAnimate();
         verifiesBiomePalettesDiffer();
         verifiesDistinctBiomeDungeonLayouts();
+        verifiesBiomeTopologyProfiles();
         verifiesRandomizedDungeonSeeds();
         verifiesOrganicDungeonChambers();
         verifiesSharedGeneratorScalesForAndroid();
@@ -1251,6 +1252,38 @@ public final class DesktopPlatformSmokeTest {
             int differences = 0;
             for (int i = 0; i < maps[a].length; i++) if (maps[a][i] != maps[b][i]) differences++;
             require(differences > 80, "Biome layouts " + a + " and " + b + " are too similar");
+        }
+    }
+
+    private static void verifiesBiomeTopologyProfiles() {
+        int width = 48, height = 48;
+        long[] pairDifferences = new long[6];
+        int pair = 0;
+        for (int a = 0; a < 4; a++) {
+            for (int b = a + 1; b < 4; b++) pairDifferences[pair++] = 0L;
+        }
+        for (long seedIndex = 0; seedIndex < 24; seedIndex++) {
+            long seed = 0xA5EEDL + seedIndex * 104729L;
+            byte[][] maps = new byte[4][width * height];
+            for (int biome = 0; biome < 4; biome++) {
+                BiomeMapGenerator.generate(maps[biome], width, height, biome, seed);
+                int[][] rooms = BiomeMapGenerator.rooms(width, height, biome, seed);
+                verifiesAllSeededRoomsAreConnected(maps[biome], width, height, rooms,
+                        "biome topology " + biome + " seed " + seedIndex);
+            }
+            pair = 0;
+            for (int a = 0; a < 4; a++) {
+                for (int b = a + 1; b < 4; b++) {
+                    int differences = 0;
+                    for (int i = 0; i < maps[a].length; i++)
+                        if (maps[a][i] != maps[b][i]) differences++;
+                    pairDifferences[pair++] += differences;
+                }
+            }
+        }
+        for (int i = 0; i < pairDifferences.length; i++) {
+            require(pairDifferences[i] > 24L * 80L,
+                    "Biome topology profiles " + i + " did not produce sufficiently distinct maps");
         }
     }
 

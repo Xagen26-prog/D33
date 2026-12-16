@@ -127,7 +127,10 @@ public final class BiomeMapGenerator {
         // A central hub is kept open for the map marker, and optional loops add
         // alternate routes instead of forcing every dungeon into a single corridor.
         carveRoom(tiles, 20, 20, 27, 27);
-        int loopCount = 1 + random.nextInt(3);
+        int loopCount = b == 1 ? 2 + random.nextInt(3)
+                : b == 2 ? 1 + random.nextInt(2)
+                : b == 3 ? 2 + random.nextInt(3)
+                : 1 + random.nextInt(3);
         for (int i = 0; i < loopCount; i++) {
             int firstRoom = random.nextInt(ROOM_COUNT - 2);
             int secondRoom = firstRoom + 2 + random.nextInt(ROOM_COUNT - firstRoom - 2);
@@ -154,13 +157,17 @@ public final class BiomeMapGenerator {
     }
 
     private static void carveSideChambers(byte[] map, int[][] rooms, Random random, int biome) {
-        int annexCount = 1 + random.nextInt(3);
+        int annexCount = biome == 1 ? 2 + random.nextInt(3)
+                : biome == 2 ? 1 + random.nextInt(2)
+                : biome == 3 ? 2 + random.nextInt(2)
+                : 1 + random.nextInt(3);
         for (int i = 0; i < annexCount; i++) {
             int[] parent = rooms[random.nextInt(rooms.length)];
             int parentX = parent[0] + parent[2] / 2;
             int parentY = parent[1] + parent[3] / 2;
-            int halfW = 2 + random.nextInt(2);
-            int halfH = 2 + random.nextInt(2);
+            int annexMin = biome == 2 ? 3 : 2;
+            int halfW = annexMin + random.nextInt(2);
+            int halfH = annexMin + random.nextInt(2);
             int side = random.nextInt(4);
             int offsetX = parent[2] / 2 + halfW + 2 + random.nextInt(4);
             int offsetY = parent[3] / 2 + halfH + 2 + random.nextInt(4);
