@@ -833,10 +833,14 @@ final class Renderer {
 
     void drawHero(Canvas c, float x, float y, int cl, float fx, float fy, float swing, float bob, boolean walking, boolean dash) {
         float ang = (float) Math.atan2(fy, fx);
-        int[] gearVisualKeys = new int[g.equip.length];
-        int[] gearRarities = new int[g.equip.length];
-        for (int slot = 0; slot < g.equip.length; slot++) {
-            Item item = g.equip[slot];
+        // Class previews are rendered before a campaign exists, so equipment
+        // may not have been allocated yet. Treat that state as an empty loadout.
+        Item[] equippedItems = g.equip;
+        int equipmentSlots = equippedItems == null ? 0 : equippedItems.length;
+        int[] gearVisualKeys = new int[equipmentSlots];
+        int[] gearRarities = new int[equipmentSlots];
+        for (int slot = 0; slot < equipmentSlots; slot++) {
+            Item item = equippedItems[slot];
             if (item != null) {
                 int nameKey = item.name == null ? 0 : item.name.hashCode();
                 gearVisualKeys[slot] = nameKey ^ (item.setId * 0x45D9F3B)
