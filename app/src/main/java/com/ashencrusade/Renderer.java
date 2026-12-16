@@ -333,7 +333,7 @@ final class Renderer {
                     }
                     c.drawBitmap(tex, null, rect, bmpP);
                     if (!g.inTown) {
-                        fill.setColor(biomeTint(g.biomeId(), 0x42));
+                        fill.setColor(biomeTint(g.biomeId(), 0x52));
                         c.drawRect(rect, fill);
                         drawBiomeFloorProps(c, tx, ty, l, t, ts, g.biomeId());
                     }
@@ -390,7 +390,8 @@ final class Renderer {
      */
     void drawBiomeFloorProps(Canvas c, int tx, int ty, float x, float y, float size, int biome) {
         int h = hash(tx * 3 + 17, ty * 5 - 11);
-        if (h % 5 != 0) return;
+        // Match desktop density: more biome landmarks, with no gameplay/collision impact.
+        if (Math.floorMod(h, 4) != 0) return;
         int variant = (h >>> 7) & 3;
         float u = size / 48f;
         float left = x + 5f * u, top = y + 5f * u;
