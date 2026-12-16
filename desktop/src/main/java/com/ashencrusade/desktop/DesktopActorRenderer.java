@@ -64,26 +64,10 @@ final class DesktopActorRenderer {
         CharacterForge.Appearance forge = CharacterForge.generate(
                 CharacterForge.equipmentSeed(appearanceSeed ^ (heroClass * 0x9E3779B97F4A7C15L),
                         equipmentVisualKeys, equipmentRarities), heroClass, CharacterForge.RARE);
-        if (heroClass == 0 && HERO_ATLAS != null) {
-            shadow(g, x, y + 14, 24);
-            int direction = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0);
-            int frame = walking ? (((int)(time * 8f)) & 3) : 0;
-            g.drawImage(HERO_ATLAS, Math.round(x - 24), Math.round(y - 40 + bob),
-                    Math.round(x + 24), Math.round(y + 8 + bob),
-                    frame * 32, direction * 32, frame * 32 + 32, direction * 32 + 32, null);
-            drawWeapon(g, x, y - 6 + bob, heroClass, angle, attack, time);
-            drawForgeDetails(g, x, y, fx, fy, bob, time, forge, equipmentVisualKeys, equipmentRarities);
-            if (hurt) { g.setColor(new Color(255,0,0,80)); g.fill(new Ellipse2D.Float(x-18,y-22+bob,36,36)); }
-            if (dashing) { g.setColor(new Color(176,196,255,90)); g.fill(new Ellipse2D.Float(x-23,y-20,32,32)); }
-            if (invulnerable) { g.setColor(new Color(112,184,255,170)); g.setStroke(new BasicStroke(2)); g.draw(new Ellipse2D.Float(x-25,y-29,50,50)); }
-            return;
-        }
         Color cloak = heroClass == 0 ? new Color(138,28,28) : heroClass == 1
                 ? new Color(42,58,138) : new Color(47,90,42);
-        Color body = heroClass == 0 ? new Color(143,155,179) : heroClass == 1
-                ? new Color(58,79,160) : new Color(91,122,60);
-        Color dark = heroClass == 0 ? new Color(74,83,104) : heroClass == 1
-                ? new Color(30,42,102) : new Color(58,82,38);
+        Color body = new Color(forge.primaryColor);
+        Color dark = new Color(forge.secondaryColor);
         shadow(g,x,y+14,24);
         // Separate animated boots make the walk cycle readable at small scale.
         float stride = walking ? step * 2.2f : 0f;
@@ -138,12 +122,31 @@ final class DesktopActorRenderer {
         if(heroClass==0){g.setColor(new Color(168,180,204));g.fill(new Ellipse2D.Float(x-21,y-17+bob,12,12));g.fill(new Ellipse2D.Float(x+9,y-17+bob,12,12));}
         else if(heroClass==2){g.setColor(new Color(74,53,36));g.setStroke(new BasicStroke(3));g.drawLine(Math.round(x-12),Math.round(y-16+bob),Math.round(x+10),Math.round(y+2+bob));}
         float hx=x+fx*3,hy=y-24+bob+fy*2;
-        g.setColor(new Color(224,180,140));g.fill(new Ellipse2D.Float(hx-9,hy-9,18,18));
+        float headRadius=9f*forge.headScale;
+        int skin=forge.skinTone>1.04f?0xFFECC49B:(forge.skinTone<.94f?0xFFB87955:0xFFE0B48C);
+        g.setColor(new Color(skin));g.fill(new Ellipse2D.Float(hx-headRadius,hy-headRadius,headRadius*2,headRadius*2));
+        // Face and hair are generated from the same deterministic recipe as Android.
+        float eyeY=hy-1f+fy*1.2f;
+        g.setColor(new Color(forge.eyeColor));g.fill(new Ellipse2D.Float(hx-4.2f+fx,eyeY-1.1f,2.3f,2.3f));
+        g.fill(new Ellipse2D.Float(hx+1.9f+fx,eyeY-1.1f,2.3f,2.3f));
+        g.setColor(new Color(36,26,24));
+        g.drawLine(Math.round(hx-5f),Math.round(eyeY-2f),Math.round(hx-2f),Math.round(eyeY-2.4f));
+        g.drawLine(Math.round(hx+2f),Math.round(eyeY-2.4f),Math.round(hx+5f),Math.round(eyeY-2f));
+        g.drawLine(Math.round(hx-2f),Math.round(hy+5f),Math.round(hx+2f),Math.round(hy+5f));
+        Color hairColor=new Color(forge.hairColor);
+        if(forge.hairStyle==CharacterForge.HAIR_LONG){
+            g.setColor(hairColor);g.fill(new Ellipse2D.Float(hx-10,hy-12,20,12));
+            g.fill(new Rectangle2D.Float(hx-10,hy-5,4,15));g.fill(new Rectangle2D.Float(hx+6,hy-5,4,15));
+        }else if(forge.hairStyle==CharacterForge.HAIR_MOHAWK){
+            g.setColor(hairColor);Path2D.Float crest=new Path2D.Float();crest.moveTo(hx-3,hy-7);crest.lineTo(hx,hy-16);crest.lineTo(hx+3,hy-7);crest.closePath();g.fill(crest);
+        }else if(forge.hairStyle==CharacterForge.HAIR_SHORT){
+            g.setColor(hairColor);g.fill(new ArcShape(hx-9,hy-12,18,12,180,180).shape());
+        }
         if(heroClass==0){g.setColor(new Color(107,119,143));g.fill(new ArcShape(hx-10,hy-10,20,20,180,180).shape());g.setColor(new Color(168,180,204));g.fill(new Rectangle2D.Float(hx-10,hy-2,20,3));g.setColor(new Color(192,48,48));Path2D.Float plume=new Path2D.Float();plume.moveTo(hx-2,hy-10);plume.quadTo(hx-4-flutter*.3f,hy-20,hx-11-flutter,hy-14);plume.lineTo(hx-1,hy-8);plume.closePath();g.fill(plume);}
         else if(heroClass==1){g.setColor(new Color(34,48,110));Path2D.Float hat=new Path2D.Float();hat.moveTo(hx-13,hy-3);hat.lineTo(hx+13,hy-3);hat.lineTo(hx+3+flutter*.4f,hy-30);hat.closePath();g.fill(hat);g.setColor(new Color(255,210,74));g.fill(new Ellipse2D.Float(hx,hy-15,4,4));}
         else {g.setColor(new Color(47,90,42));g.fill(new ArcShape(hx-12,hy-12,24,22,180,180).shape());g.setColor(new Color(232,216,160));g.fill(new Rectangle2D.Float(hx+4,hy-19,3,10));}
         drawWeapon(g,x,y-6+bob,heroClass,angle,attack,time);
-        drawForgeDetails(g,x,y,fx,fy,bob,time,forge,null,null);
+        drawForgeDetails(g,x,y,fx,fy,bob,time,forge,equipmentVisualKeys,equipmentRarities);
         if(hurt){g.setColor(new Color(255,0,0,80));g.fill(new Ellipse2D.Float(x-18,y-22+bob,36,36));}
         if(dashing){g.setColor(new Color(176,196,255,90));g.fill(new Ellipse2D.Float(x-23,y-20,32,32));}
         if(invulnerable){g.setColor(new Color(112,184,255,170));g.setStroke(new BasicStroke(2));g.draw(new Ellipse2D.Float(x-25,y-29,50,50));}
