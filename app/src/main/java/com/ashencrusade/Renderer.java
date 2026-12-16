@@ -1,5 +1,7 @@
 package com.ashencrusade;
 
+import com.ashencrusade.core.CharacterForge;
+
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
