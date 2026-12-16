@@ -1992,7 +1992,17 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             drawActionButton(g,loot.selectedGemTierName(),detailX,actionY,166,30);
             drawActionButton(g,"СНЯТЬ КАМЕНЬ",detailX+178,actionY,166,30);
             String[] gems={"РУБИН","ИЗУМРУД","САПФИР","ТОПАЗ"};
-            for(int i=0;i<4;i++) drawActionButton(g,gems[i],detailX+i*86,actionY+36,80,27);
+            Color[] gemColors={new Color(220,75,78),new Color(85,190,112),new Color(90,145,235),new Color(220,180,70)};
+            for(int i=0;i<4;i++) {
+                int gx=detailX+i*86, gy=actionY+36;
+                drawActionButton(g,gems[i],gx,gy,80,27);
+                int cx=gx+10, cy=gy+13;
+                java.awt.Polygon gemIcon=new java.awt.Polygon(
+                        new int[]{cx,cx+6,cx+8,cx+4,cx-2},
+                        new int[]{cy-7,cy-5,cy+1,cy+8,cy+1},5);
+                g.setColor(gemColors[i]);g.fillPolygon(gemIcon);
+                g.setColor(new Color(255,255,255,155));g.drawLine(cx,cy-5,cx+3,cy-3);
+            }
         } else {
             drawActionButton(g,"НАДЕТЬ",detailX,actionY,166,30);
             drawActionButton(g,"ПРОДАТЬ",detailX+178,actionY,166,30);
