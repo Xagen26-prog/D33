@@ -220,11 +220,30 @@ final class DesktopActorRenderer {
             Color trim = rarity >= CharacterForge.LEGENDARY ? new Color(255,214,107)
                     : rarity >= CharacterForge.EPIC ? new Color(184,140,255) : new Color(183,199,216);
             g.setColor(color);
-            if (slot == 0) { // weapon pommel / guard
-                float wx=x+fx*18f, wy=y-6f+bob+fy*18f, radius=4f+rarity*.5f;
-                g.fill(new Ellipse2D.Float(wx-radius,wy-radius,radius*2,radius*2));
-                g.setColor(trim); g.setStroke(new BasicStroke(rarity>=2?2.4f:1.3f));
-                g.draw(new Ellipse2D.Float(wx-radius,wy-radius,radius*2,radius*2));
+            if (slot == 0) { // individual weapon silhouette: sword, axe, staff or bow
+                float wx=x+fx*18f, wy=y-6f+bob+fy*18f;
+                Graphics2D weapon=(Graphics2D)g.create();
+                weapon.translate(wx,wy); weapon.rotate(Math.atan2(fy,fx));
+                int style=Math.floorMod(key,4);
+                weapon.setColor(new Color(36,29,27)); weapon.setStroke(new BasicStroke(6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                if(style==0){
+                    weapon.drawLine(-7,0,24,0);
+                    weapon.setColor(new Color(215,220,229)); weapon.setStroke(new BasicStroke(3f)); weapon.drawLine(1,0,24,0);
+                    weapon.setColor(color); weapon.setStroke(new BasicStroke(3f)); weapon.drawLine(0,-6,0,6);
+                } else if(style==1){
+                    weapon.drawLine(-7,0,16,0);
+                    Path2D.Float head=new Path2D.Float(); head.moveTo(12,-2); head.lineTo(17,-11); head.lineTo(26,-8);
+                    head.lineTo(22,0); head.lineTo(26,8); head.lineTo(17,11); head.lineTo(12,2); head.closePath();
+                    weapon.setColor(color); weapon.fill(head); weapon.setColor(trim); weapon.setStroke(new BasicStroke(1.5f)); weapon.draw(head);
+                } else if(style==2){
+                    weapon.drawLine(-8,0,26,0); weapon.setColor(color); weapon.setStroke(new BasicStroke(3f)); weapon.drawLine(-8,0,26,0);
+                    weapon.setColor(trim); weapon.fill(new Ellipse2D.Float(20,-5,10,10));
+                    weapon.setColor(color); weapon.setStroke(new BasicStroke(1.5f)); weapon.draw(new Ellipse2D.Float(20,-5,10,10));
+                } else {
+                    weapon.setColor(color); weapon.setStroke(new BasicStroke(3f)); weapon.drawArc(4,-12,21,24,-90,180);
+                    weapon.setColor(trim); weapon.setStroke(new BasicStroke(1.2f)); weapon.drawLine(4,-12,4,12);
+                }
+                weapon.dispose();
             } else if (slot == 1) { // helmet crest
                 float hx=x+fx*3f;
                 g.fill(new Ellipse2D.Float(hx-5f,y-39f+bob,10f,9f));
