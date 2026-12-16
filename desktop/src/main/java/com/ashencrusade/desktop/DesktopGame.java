@@ -1450,9 +1450,22 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
         float px = playerX - cameraX, py = playerY - cameraY;
         float attackProgress = attackAnimTimer > 0f ? 1f - attackAnimTimer / 0.22f : -1f;
+        int[] gearVisualKeys = new int[DesktopLootSystem.SLOT_COUNT];
+        int[] gearRarities = new int[DesktopLootSystem.SLOT_COUNT];
+        for (int slot = 0; slot < gearVisualKeys.length; slot++) {
+            DesktopLootSystem.Item item = loot.equipped(slot);
+            if (item != null) {
+                int nameKey = item.name == null ? 0 : item.name.hashCode();
+                gearVisualKeys[slot] = nameKey ^ (item.setId * 0x45D9F3B)
+                        ^ (item.plus * 0x119DE1F3) ^ (item.sockets * 0x3449)
+                        ^ (item.gems[0] * 0x27D4EB2D) ^ (item.gems[1] * 0x165667B1);
+                if (gearVisualKeys[slot] == 0) gearVisualKeys[slot] = slot + 1;
+                gearRarities[slot] = item.rarity;
+            }
+        }
         DesktopActorRenderer.drawHero(g, px, py, character.heroClass(), heroFacingX, heroFacingY,
                 elapsed, heroWalking, attackProgress, dashTime > 0f, hitFlash > 0f, invulnerable > 0f,
-                characterAppearanceSeed);
+                characterAppearanceSeed, gearVisualKeys, gearRarities);
         particles.draw(g, cameraX, cameraY);
         DesktopVfxRenderer.drawWorld(g, width, height, cameraX, cameraY, elapsed, inTown, floor,
                 playerX, playerY, enemies, playerShots, enemyShots, loot.drops());
