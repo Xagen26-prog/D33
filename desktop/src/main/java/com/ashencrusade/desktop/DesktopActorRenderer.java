@@ -2,6 +2,7 @@ package com.ashencrusade.desktop;
 
 import com.ashencrusade.core.EnemyBrain;
 import com.ashencrusade.core.GameEntities;
+import com.ashencrusade.core.CharacterForge;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -44,6 +45,9 @@ final class DesktopActorRenderer {
         float bob = (float)Math.sin(time * 14f) * (walking ? 2f : .6f);
         float step = walking ? (float)Math.sin(time * 14f) : 0f;
         float angle = (float)Math.atan2(fy, fx);
+        CharacterForge.Appearance forge = CharacterForge.generate(
+                0x415348454E0000L ^ (heroClass * 0x9E3779B97F4A7C15L),
+                heroClass, CharacterForge.RARE);
         if (heroClass == 0 && HERO_ATLAS != null) {
             shadow(g, x, y + 14, 24);
             int direction = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0);
@@ -52,6 +56,7 @@ final class DesktopActorRenderer {
                     Math.round(x + 24), Math.round(y + 8 + bob),
                     frame * 32, direction * 32, frame * 32 + 32, direction * 32 + 32, null);
             drawWeapon(g, x, y - 6 + bob, heroClass, angle, attack, time);
+            drawForgeDetails(g, x, y, fx, fy, bob, time, forge);
             if (hurt) { g.setColor(new Color(255,0,0,80)); g.fill(new Ellipse2D.Float(x-18,y-22+bob,36,36)); }
             if (dashing) { g.setColor(new Color(176,196,255,90)); g.fill(new Ellipse2D.Float(x-23,y-20,32,32)); }
             if (invulnerable) { g.setColor(new Color(112,184,255,170)); g.setStroke(new BasicStroke(2)); g.draw(new Ellipse2D.Float(x-25,y-29,50,50)); }
@@ -100,9 +105,89 @@ final class DesktopActorRenderer {
         else if(heroClass==1){g.setColor(new Color(34,48,110));Path2D.Float hat=new Path2D.Float();hat.moveTo(hx-13,hy-3);hat.lineTo(hx+13,hy-3);hat.lineTo(hx+3+flutter*.4f,hy-30);hat.closePath();g.fill(hat);g.setColor(new Color(255,210,74));g.fill(new Ellipse2D.Float(hx,hy-15,4,4));}
         else {g.setColor(new Color(47,90,42));g.fill(new ArcShape(hx-12,hy-12,24,22,180,180).shape());g.setColor(new Color(232,216,160));g.fill(new Rectangle2D.Float(hx+4,hy-19,3,10));}
         drawWeapon(g,x,y-6+bob,heroClass,angle,attack,time);
+        drawForgeDetails(g,x,y,fx,fy,bob,time,forge);
         if(hurt){g.setColor(new Color(255,0,0,80));g.fill(new Ellipse2D.Float(x-18,y-22+bob,36,36));}
         if(dashing){g.setColor(new Color(176,196,255,90));g.fill(new Ellipse2D.Float(x-23,y-20,32,32));}
         if(invulnerable){g.setColor(new Color(112,184,255,170));g.setStroke(new BasicStroke(2));g.draw(new Ellipse2D.Float(x-25,y-29,50,50));}
+    }
+
+
+    /** Applies the shared CharacterForge recipe as layered cosmetic details. */
+    private static void drawForgeDetails(Graphics2D g, float x, float y, float fx, float fy,
+                                         float bob, float time, CharacterForge.Appearance a) {
+        float shoulder = 15f * a.shoulderWidth;
+        Color primary = new Color(a.primaryColor);
+        Color secondary = new Color(a.secondaryColor);
+        Color metal = new Color(a.metalColor);
+        Color accent = new Color(a.accentColor);
+        float hx = x + fx * 3f, hy = y - 24f + bob + fy * 2f;
+
+        // Armor trim and shoulder plates are drawn over the base class silhouette.
+        g.setColor(primary);
+        g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawArc(Math.round(x - 13), Math.round(y - 17 + bob), 26, 25, 205, 130);
+        g.setColor(secondary);
+        g.drawLine(Math.round(x - 9), Math.round(y - 12 + bob),
+                Math.round(x + 9), Math.round(y - 12 + bob));
+        for (int side : new int[]{-1, 1}) {
+            float sx = x + side * shoulder;
+            float sy = y - 12f + bob;
+            g.setColor(primary);
+            g.fill(new Ellipse2D.Float(sx - 6f, sy - 5f, 12f, 10f));
+            g.setColor(metal);
+            g.setStroke(new BasicStroke(1.5f));
+            g.draw(new Ellipse2D.Float(sx - 6f, sy - 5f, 12f, 10f));
+            g.setColor(accent);
+            g.fill(new Ellipse2D.Float(sx - 1.5f, sy - 1.5f, 3f, 3f));
+        }
+
+        // Chest emblem, generated color accents and a small material highlight.
+        g.setColor(metal);
+        g.fill(new Ellipse2D.Float(x - 3.2f, y - 13.5f + bob, 6.4f, 6.4f));
+        g.setColor(accent);
+        g.fill(new Ellipse2D.Float(x - 1.6f, y - 11.9f + bob, 3.2f, 3.2f));
+        g.setColor(new Color(255, 255, 255, 85));
+        g.drawLine(Math.round(x - 7), Math.round(y - 18 + bob),
+                Math.round(x - 3), Math.round(y - 15 + bob));
+
+        // Procedural headgear/hair silhouette; helmets override the class hat.
+        if (a.hairStyle == CharacterForge.HAIR_HELMET) {
+            g.setColor(metal);
+            g.fill(new ArcShape(hx - 11, hy - 11, 22, 21, 180, 180).shape());
+            g.setColor(primary);
+            g.fill(new Rectangle2D.Float(hx - 10, hy - 2 + bob, 20, 4));
+            g.setColor(accent);
+            g.fill(new Rectangle2D.Float(hx - 1.5f, hy - 11 + bob, 3, 10));
+        } else if (a.hairStyle == CharacterForge.HAIR_HOOD) {
+            g.setColor(primary);
+            g.fill(new ArcShape(hx - 12, hy - 13, 24, 24, 180, 180).shape());
+            g.setColor(secondary);
+            g.drawArc(Math.round(hx - 10), Math.round(hy - 11), 20, 20, 180, 180);
+        } else {
+            g.setColor(new Color(a.hairColor));
+            if (a.hairStyle == CharacterForge.HAIR_LONG) {
+                g.fill(new Ellipse2D.Float(hx - 10, hy - 12, 20, 12));
+                g.fill(new Rectangle2D.Float(hx - 10, hy - 5, 4, 15));
+                g.fill(new Rectangle2D.Float(hx + 6, hy - 5, 4, 15));
+            } else if (a.hairStyle == CharacterForge.HAIR_MOHAWK) {
+                g.fill(new Rectangle2D.Float(hx - 2, hy - 17, 4, 9));
+            } else {
+                g.fill(new ArcShape(hx - 10, hy - 12, 20, 14, 180, 180).shape());
+            }
+        }
+
+        if (a.capeStyle > 1) {
+            g.setColor(new Color(a.primaryColor, true));
+            g.setStroke(new BasicStroke(2f));
+            g.drawLine(Math.round(x - fx * 13f), Math.round(y - 7 + bob),
+                    Math.round(x - fx * 29f - fy * 4f), Math.round(y + 12 - fy * 25f));
+        }
+        if (a.ornamentLevel >= 4) {
+            float pulse = 1f + (float)Math.sin(time * 4f) * .18f;
+            g.setColor(new Color(a.accentColor));
+            g.fill(new Ellipse2D.Float(x - 2f * pulse, y - 25f + bob - 2f * pulse,
+                    4f * pulse, 4f * pulse));
+        }
     }
 
     private static void drawWeapon(Graphics2D g,float x,float cy,int cl,float angle,float attack,float time){
