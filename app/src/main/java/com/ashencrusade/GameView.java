@@ -532,7 +532,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             int[] r = rooms.get(i);
             boolean lastRoom = i == rooms.size() - 1;
             if (lastRoom && bossFloor) {
-                spawnEnemyAt(T_BOSS, s, stairsX - 60, stairsY - 40);
+                float[] bossSpawn = findBossSpawn(r);
+                spawnEnemyAt(T_BOSS, s, bossSpawn[0], bossSpawn[1]);
                 for (int k = 0; k < 4; k++) spawnInRoom(T_HOLLOW, s, r);
                 continue;
             }
@@ -589,6 +590,37 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         float x = (r[0] + 1 + rnd.nextInt(Math.max(1, r[2] - 2))) * TS + TS / 2;
         float y = (r[1] + 1 + rnd.nextInt(Math.max(1, r[3] - 2))) * TS + TS / 2;
         spawnEnemyAt(type, s, x, y);
+    }
+
+    float[] findBossSpawn(int[] room) {
+        float minPortalDistance = 64f;
+        float minDistanceSq = minPortalDistance * minPortalDistance;
+        float bestX = Float.NaN, bestY = Float.NaN;
+        float bestDistanceSq = Float.POSITIVE_INFINITY;
+        float fallbackX = Float.NaN, fallbackY = Float.NaN;
+        float fallbackDistanceSq = -1f;
+        for (int ty = room[1] + 1; ty < room[1] + room[3] - 1; ty++) {
+            for (int tx = room[0] + 1; tx < room[0] + room[2] - 1; tx++) {
+                float x = (tx + 0.5f) * TS;
+                float y = (ty + 0.5f) * TS;
+                if (blocked(x, y, 40f)) continue;
+                float dx = x - stairsX, dy = y - stairsY;
+                float distanceSq = dx * dx + dy * dy;
+                if (distanceSq > fallbackDistanceSq) {
+                    fallbackDistanceSq = distanceSq;
+                    fallbackX = x;
+                    fallbackY = y;
+                }
+                if (distanceSq >= minDistanceSq && distanceSq < bestDistanceSq) {
+                    bestDistanceSq = distanceSq;
+                    bestX = x;
+                    bestY = y;
+                }
+            }
+        }
+        if (!Float.isNaN(bestX)) return new float[]{bestX, bestY};
+        if (!Float.isNaN(fallbackX)) return new float[]{fallbackX, fallbackY};
+        return new float[]{stairsX, stairsY};
     }
 
     void spawnEnemyAt(int type, float s, float x, float y) {
