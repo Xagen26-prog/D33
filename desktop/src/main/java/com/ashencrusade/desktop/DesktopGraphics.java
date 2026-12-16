@@ -42,7 +42,7 @@ final class DesktopGraphics {
                 new Color(174, 91, 58)    // Ashen wastes: scorched rust
         };
         for (int biome = 0; biome < 4; biome++) {
-            for (int i = 0; i < floor.length; i++) biomeFloor[biome][i] = tint(floor[i], biomeTints[biome], 76);
+            for (int i = 0; i < floor.length; i++) biomeFloor[biome][i] = tint(floor[i], biomeTints[biome], 86);
             for (int i = 0; i < wallFace.length; i++) biomeWallFace[biome][i] = tint(wallFace[i], biomeTints[biome], 92);
             for (int i = 0; i < wallTop.length; i++) biomeWallTop[biome][i] = tint(wallTop[i], biomeTints[biome], 84);
         }
@@ -171,7 +171,8 @@ final class DesktopGraphics {
     void drawBiomeFloorProps(Graphics2D g, int tx, int ty, int sx, int sy, int size,
                              int biome, float time) {
         int h = hash(tx * 3 + 17, ty * 5 - 11);
-        if (Math.floorMod(h, 5) != 0) return;
+        // More frequent biome landmarks make the floor identity readable at a glance.
+        if (Math.floorMod(h, 4) != 0) return;
         int variant = Math.floorMod(h >>> 7, 4);
         Graphics2D p = (Graphics2D) g.create();
         try {
