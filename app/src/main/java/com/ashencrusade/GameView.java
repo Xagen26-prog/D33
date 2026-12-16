@@ -128,6 +128,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     // player
     int cls;
+    long appearanceSeed;
     float px, py, faceX = 1, faceY = 0;
     float hp, maxHp, res, maxRes = 100;
     int level, gold, kills;
@@ -275,6 +276,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     // ---------- game setup ----------
     void resetGame(int c) {
         cls = c;
+        appearanceSeed = rnd.nextLong();
         level = 1;
         xp = 0;
         xpNext = 60;
@@ -439,6 +441,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         try {
             SharedPreferences.Editor ed = prefs.edit();
             ed.putInt("cls", cls);
+            ed.putLong("appearanceSeed", appearanceSeed);
             ed.putInt("level", level);
             ed.putFloat("xp", xp);
             ed.putFloat("xpNext", xpNext);
@@ -467,6 +470,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         try {
             if (!prefs.contains("cls")) return false;
             resetGame(clampI(prefs.getInt("cls", 0), 0, 2));
+            appearanceSeed = prefs.getLong("appearanceSeed", appearanceSeed);
             level = Math.max(1, prefs.getInt("level", 1));
             xp = prefs.getFloat("xp", 0);
             xpNext = prefs.getFloat("xpNext", 60);
