@@ -900,8 +900,8 @@ final class Renderer {
         if (cl != 1) c.drawPath(path, fill);
 
         // Human silhouette: articulated arms, shaped torso and separate legs.
-        int body = cl == 0 ? 0xFF8F9BB3 : (cl == 1 ? 0xFF3A4FA0 : 0xFF5B7A3C);
-        int outline = cl == 0 ? 0xFF4A5368 : (cl == 1 ? 0xFF1E2A66 : 0xFF3A5226);
+        int body = 0xFF000000 | (forge.primaryColor & 0x00FFFFFF);
+        int outline = 0xFF000000 | (forge.metalColor & 0x00FFFFFF);
         float armY = y - 10 + bob;
         stroke.setColor(0xFF241E20);
         stroke.setStrokeWidth(8f);
@@ -917,9 +917,9 @@ final class Renderer {
         fill.setColor(0xFFE0B48C);
         c.drawCircle(leftHandX, leftHandY, 3.2f, fill);
         c.drawCircle(rightHandX, rightHandY, 3.2f, fill);
-        float shoulderHalf = cl == 0 ? 14f : (cl == 1 ? 10f : 11f);
-        float waistHalf = cl == 0 ? 9f : (cl == 1 ? 8f : 8.5f);
-        float hemHalf = cl == 1 ? 15f : (cl == 0 ? 10f : 9f);
+        float shoulderHalf = (cl == 0 ? 14f : (cl == 1 ? 10f : 11f)) * forge.shoulderWidth;
+        float waistHalf = (cl == 0 ? 9f : (cl == 1 ? 8f : 8.5f)) * forge.torsoScale;
+        float hemHalf = (cl == 1 ? 15f : (cl == 0 ? 10f : 9f)) * forge.torsoScale;
         fill.setColor(0xFFE0B48C);
         rect.set(x - 4f, y - 24f + bob, x + 4f, y - 16f + bob);
         c.drawRect(rect, fill);
@@ -969,11 +969,42 @@ final class Renderer {
         }
         // head
         float hx = x + fx * 3, hy = y - 24 + bob + fy * 2;
-        fill.setColor(0xFFE0B48C);
-        c.drawCircle(hx, hy, 9, fill);
+        float headRadius = 9f * forge.headScale;
+        int skinColor = 0xFF000000 | (forge.skinTone > 1.04f ? 0xFFECC49B : (forge.skinTone < 0.94f ? 0xFFB87955 : 0xFFE0B48C));
+        fill.setColor(skinColor);
+        c.drawCircle(hx, hy, headRadius, fill);
         fill.setColor(0x22000000);
         rect.set(hx - 9, hy - 2, hx + 9, hy + 9);
         c.drawArc(rect, 0, 180, true, fill);
+        // Face: eyes, brows, nose and mouth make the head read as a person at game scale.
+        float eyeY = hy - 1f + fy * 1.2f;
+        fill.setColor(0xFF241A18);
+        c.drawCircle(hx - 3.2f + fx, eyeY, 1.05f, fill);
+        c.drawCircle(hx + 3.2f + fx, eyeY, 1.05f, fill);
+        stroke.setColor(0xFF493027);
+        stroke.setStrokeWidth(0.9f);
+        c.drawLine(hx - 5f, eyeY - 2f, hx - 2f, eyeY - 2.4f, stroke);
+        c.drawLine(hx + 2f, eyeY - 2.4f, hx + 5f, eyeY - 2f, stroke);
+        fill.setColor(0x66834D3C);
+        c.drawCircle(hx + fx * 2f, hy + 2.2f, 1.1f, fill);
+        stroke.setColor(0xFF704438);
+        stroke.setStrokeWidth(0.8f);
+        c.drawLine(hx - 2f, hy + 5f, hx + 2f, hy + 5f, stroke);
+        // Procedural hair silhouette varies with the generated appearance.
+        int hairColor = 0xFF000000 | (forge.hairColor & 0x00FFFFFF);
+        if (forge.hairStyle == CharacterForge.HAIR_LONG) {
+            fill.setColor(hairColor);
+            rect.set(hx - 10f, hy - 7f, hx + 10f, hy + 13f);
+            c.drawRoundRect(rect, 5f, 5f, fill);
+        } else if (forge.hairStyle == CharacterForge.HAIR_MOHAWK) {
+            fill.setColor(hairColor);
+            path.reset(); path.moveTo(hx - 3f, hy - 7f); path.lineTo(hx, hy - 15f);
+            path.lineTo(hx + 3f, hy - 7f); path.close(); c.drawPath(path, fill);
+        } else if (forge.hairStyle == CharacterForge.HAIR_SHORT) {
+            fill.setColor(hairColor);
+            rect.set(hx - 8f, hy - 10f, hx + 8f, hy - 3f);
+            c.drawArc(rect, 180, 180, true, fill);
+        }
         if (cl == 0) {
             fill.setColor(0xFF6B778F);
             rect.set(hx - 10, hy - 10, hx + 10, hy + 10);
