@@ -1219,25 +1219,65 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void drawTitle(Graphics2D g, String title, String subtitle) {
-        centered(g, title, height / 2 - 50, 42, new Color(225, 180, 105));
-        centered(g, subtitle, height / 2 + 12, 18, Color.WHITE);
-        boolean hasSave = saves.getBoolean("desktop-campaign-started", false);
-        if (hasSave) {
-            drawTitleButton(g, "ПРОДОЛЖИТЬ", height / 2 + 42, new Color(112, 137, 92));
-            drawTitleButton(g, "НОВАЯ ИГРА", height / 2 + 94, new Color(145, 105, 66));
-        } else {
-            drawTitleButton(g, "ВЫБРАТЬ ГЕРОЯ", height / 2 + 56, new Color(145, 105, 66));
+        drawTitleAtmosphere(g);
+        int mid=height/2;
+        g.setColor(new Color(8,10,16,185));
+        g.fillRoundRect(width/2-Math.min(250,width/2-20),mid-224,
+                Math.min(500,width-40),Math.min(390,height-40),24,24);
+        g.setStroke(new BasicStroke(1.5f));
+        g.setColor(new Color(190,145,85,125));
+        g.drawRoundRect(width/2-Math.min(250,width/2-20),mid-224,
+                Math.min(500,width-40),Math.min(390,height-40),24,24);
+        centered(g,"ASHEN CRUSADE",mid-177,34,new Color(238,195,120));
+        centered(g,"ПЕПЕЛФОЛЛ ЖДЁТ СВОЕГО ЗАЩИТНИКА",mid-151,10,new Color(160,174,195));
+        float glow=0.5f+0.5f*(float)Math.sin(elapsed*2.1f);
+        g.setColor(new Color(205,145,75,35+(int)(glow*28)));
+        g.fillOval(width/2-64,mid-135,128,128);
+        g.setColor(new Color(205,160,95,115));
+        g.setStroke(new BasicStroke(1.4f));
+        g.drawOval(width/2-52,mid-123,104,104);
+        DesktopActorRenderer.drawHero(g,width/2,mid-72,0,0,1,elapsed,false,-1f,false,false,false);
+        centered(g,subtitle,mid-5,13,new Color(218,222,230));
+        boolean hasSave=saves.getBoolean("desktop-campaign-started",false);
+        if(hasSave){
+            drawTitleButton(g,"ПРОДОЛЖИТЬ",mid+42,new Color(112,137,92));
+            drawTitleButton(g,"НОВАЯ ИГРА",mid+94,new Color(145,105,66));
+        }else drawTitleButton(g,"ВЫБРАТЬ ГЕРОЯ",mid+56,new Color(145,105,66));
+        centered(g,"WASD / ПКМ — движение   ЛКМ — атака   ESC — пауза",
+                mid+148,12,new Color(190,195,205));
+        centered(g,"Лучший этаж: "+saves.getInt("desktop-best-floor",1),
+                mid+178,12,new Color(160,170,185));
+        if(audio!=null){
+            String soundStatus=audio.status();
+            if(soundStatus.length()>92)soundStatus=soundStatus.substring(0,89)+"...";
+            centered(g,soundStatus,mid+210,10,
+                    audio.isAvailable()?new Color(130,220,150):new Color(255,150,125));
         }
-        centered(g, "WASD / ПКМ — движение   ЛКМ — атака   ESC — пауза",
-                height / 2 + 148, 14, new Color(190, 195, 205));
-        centered(g, "Лучший этаж: " + saves.getInt("desktop-best-floor", 1), height / 2 + 178, 14,
-                new Color(160, 170, 185));
-        if (audio != null) {
-            String soundStatus = audio.status();
-            if (soundStatus.length() > 92) soundStatus = soundStatus.substring(0, 89) + "...";
-            centered(g, soundStatus, height / 2 + 210, 12,
-                    audio.isAvailable() ? new Color(130, 220, 150) : new Color(255, 150, 125));
+    }
+
+    private void drawTitleAtmosphere(Graphics2D g) {
+        java.awt.Paint oldPaint=g.getPaint();
+        g.setPaint(new java.awt.RadialGradientPaint(
+                new java.awt.geom.Point2D.Float(width*0.5f,height*0.43f),
+                Math.max(width,height)*0.72f,
+                new float[]{0f,0.48f,1f},
+                new Color[]{new Color(64,39,30),new Color(25,20,25),new Color(5,7,12)}));
+        g.fillRect(0,0,width,height);
+        g.setPaint(oldPaint);
+        for(int i=0;i<42;i++){
+            float phase=(i*37.17f)%width;
+            float drift=(elapsed*(8f+(i%5)*3f)+i*29f)%(height+40);
+            int px=(int)phase,py=height-(int)drift;
+            int alpha=35+(int)(35*(0.5+0.5*Math.sin(elapsed*1.7+i)));
+            g.setColor(new Color(220,125+(i%3)*25,75,alpha));
+            int size=1+(i%3);
+            g.fillOval(px,py,size,size);
         }
+        g.setColor(new Color(185,105,65,24));
+        g.fillOval(width/2-210,height/2-210,420,420);
+        g.setColor(new Color(5,7,12,105));
+        g.fillRect(0,0,width,Math.max(8,height/12));
+        g.fillRect(0,height-Math.max(8,height/12),width,Math.max(8,height/12));
     }
 
     private void drawTitleButton(Graphics2D g, String label, int centerY, Color accent) {
@@ -1296,12 +1336,18 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             String name = DesktopCharacterSystems.HERO_NAMES[i];
             FontMetrics fm = g.getFontMetrics();
             g.drawString(name, x + (cardW - fm.stringWidth(name)) / 2, top + 55);
-            g.setFont(new Font("Dialog", Font.PLAIN, 15));
+            g.setFont(new Font("Dialog", Font.PLAIN, 12));
             fm = g.getFontMetrics();
             String number = "КЛАСС " + (i + 1);
-            g.drawString(number, x + (cardW - fm.stringWidth(number)) / 2, top + 95);
-            drawCenteredWrapped(g, descriptions[i], x + cardW / 2, top + 145, cardW - 28, 20);
-            g.setFont(new Font("Dialog", Font.BOLD, 16));
+            g.drawString(number, x + (cardW - fm.stringWidth(number)) / 2, top + 78);
+            Graphics2D heroPreview=(Graphics2D)g.create();
+            heroPreview.translate(x+cardW/2.0,top+128);
+            heroPreview.scale(1.45,1.45);
+            DesktopActorRenderer.drawHero(heroPreview,0,0,i,0,1,elapsed,false,-1f,false,false,false);
+            heroPreview.dispose();
+            g.setFont(new Font("Dialog", Font.PLAIN, 12));
+            drawCenteredWrapped(g, descriptions[i], x + cardW / 2, top + 190, cardW - 24, 16);
+            g.setFont(new Font("Dialog", Font.BOLD, 14));
             String choose = "ВЫБРАТЬ";
             fm = g.getFontMetrics();
             g.drawString(choose, x + (cardW - fm.stringWidth(choose)) / 2, top + cardH - 32);
