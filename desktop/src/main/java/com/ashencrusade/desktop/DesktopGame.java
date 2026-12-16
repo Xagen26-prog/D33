@@ -2001,6 +2001,17 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void handleCharacterPanelClick(float mx, float my) {
+        if(characterPanel==4){
+            int sw=Math.min(700,width-32),sh=Math.min(350,height-32);
+            int sx=(width-sw)/2,sy=(height-sh)/2;
+            if(hitRect(mx,my,sx+sw-52,sy+12,40,30)){characterPanel=0;townNpcPanel=-1;return;}
+            if(hitRect(mx,my,sx+sw-250,sy+sh-58,104,34)){storyPage=Math.max(0,storyPage-1);return;}
+            if(hitRect(mx,my,sx+sw-136,sy+sh-58,110,34)){
+                if(storyPage<3)storyPage++;else{characterPanel=0;townNpcPanel=-1;}
+                return;
+            }
+            return;
+        }
         int panelW = characterPanelWidth(), panelH = characterPanelHeight();
         int x = (width - panelW) / 2, y = (height - panelH) / 2;
         if (hitRect(mx,my,x+panelW-52,y+10,40,30)) { characterPanel=0; townNpcPanel=-1; return; }
@@ -2402,21 +2413,46 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void drawStoryPanel(Graphics2D g) {
-        int panelW = Math.min(620, width - 48), panelH = 230;
-        int x = (width - panelW) / 2, y = (height - panelH) / 2;
-        String[] story = {
-                "Пепелфолл стоит на краю гибели. Из глубин под городом доносится зов.",
-                "Страж Пепла охраняет проходы между древними землями. Каждый пятый этаж ведёт к нему.",
-                "Собирай снаряжение, укрепляйся и не доверяй тишине. Враги становятся сильнее с каждым этажом.",
-                "Найди источник порчи. Когда будешь готов — портал откроет путь вниз."
+        int panelW=Math.min(700,width-32),panelH=Math.min(350,height-32);
+        int x=(width-panelW)/2,y=(height-panelH)/2;
+        String[] titles={"ЗОВ ИЗ ГЛУБИН","СТРАЖ ПЕПЛА","ПУТЬ ГЕРОЯ","ИСТОЧНИК ПОРЧИ"};
+        String[] story={
+                "Пепелфолл стоит на краю гибели. Из глубин под городом доносится зов. Старые печати слабеют, а ночами у городских стен собираются твари из подземелий.",
+                "Страж Пепла охраняет проходы между древними землями. Каждый пятый этаж ведёт к нему. Победа над стражем открывает дорогу к следующей области.",
+                "Собирай снаряжение, укрепляйся и не доверяй тишине. Враги становятся сильнее с каждым этажом. Кузнец усилит броню, ювелир поможет раскрыть силу самоцветов, а спутник поддержит в бою.",
+                "Найди источник порчи. Когда будешь готов — портал откроет путь вниз. Возвращайся в Пепелфолл, чтобы подготовиться к следующему спуску."
         };
-        g.setColor(new Color(8, 10, 16, 242)); g.fillRoundRect(x, y, panelW, panelH, 18, 18);
-        g.setColor(new Color(205, 160, 95)); g.drawRoundRect(x, y, panelW, panelH, 18, 18);
-        g.setColor(Color.WHITE); g.setFont(new Font("Dialog", Font.BOLD, 22));
-        g.drawString("МУДРЕЦ ЭЛОУЭН", x + 24, y + 40);
-        g.setFont(new Font("Dialog", Font.PLAIN, 16)); g.setColor(new Color(220, 225, 235));
-        g.drawString(story[storyPage], x + 24, y + 92);
-        g.drawString("F — следующая страница | ESC — закрыть | T — дерево талантов", x + 24, y + 188);
+        java.awt.Composite original=g.getComposite();
+        g.setColor(new Color(3,5,10,205));g.fillRect(0,0,width,height);
+        g.setColor(new Color(8,11,19,247));g.fillRoundRect(x,y,panelW,panelH,20,20);
+        g.setColor(new Color(205,160,95,225));g.setStroke(new BasicStroke(2f));
+        g.drawRoundRect(x,y,panelW,panelH,20,20);
+        g.setColor(new Color(255,215,150,22));g.fillRoundRect(x+12,y+12,panelW-24,56,12,12);
+        drawActionButton(g,"X",x+panelW-52,y+12,40,30);
+        g.setFont(new Font("Dialog",Font.BOLD,22));g.setColor(new Color(255,225,175));
+        g.drawString("МУДРЕЦ ЭЛОУЭН",x+26,y+43);
+        g.setFont(new Font("Dialog",Font.PLAIN,11));g.setColor(new Color(160,177,200));
+        g.drawString("ХРАНИТЕЛЬ ПАМЯТИ ПЕПЕЛФОЛЛА",x+27,y+61);
+        int portraitX=x+panelW-112,portraitY=y+160;
+        g.setColor(new Color(90,125,155,35));g.fillOval(portraitX-48,portraitY-65,96,96);
+        DesktopActorRenderer.drawNpc(g,3,portraitX,portraitY,elapsed);
+        g.setFont(new Font("Dialog",Font.BOLD,16));g.setColor(new Color(235,195,125));
+        g.drawString(titles[storyPage],x+28,y+112);
+        g.setFont(new Font("Dialog",Font.PLAIN,14));g.setColor(new Color(218,224,235));
+        drawCenteredWrapped(g,story[storyPage],x+(panelW-150)/2,y+151,panelW-190,22);
+        int dotsY=y+panelH-77,dotStart=x+panelW/2-36;
+        for(int i=0;i<4;i++){
+            g.setColor(i==storyPage?new Color(245,200,120):new Color(75,86,105));
+            g.fillOval(dotStart+i*24,dotsY,10,10);
+        }
+        g.setFont(new Font("Dialog",Font.PLAIN,10));g.setColor(new Color(155,168,190));
+        String count="СТРАНИЦА "+(storyPage+1)+" / 4";
+        g.drawString(count,x+28,y+panelH-49);
+        drawActionButton(g,"НАЗАД",x+panelW-250,y+panelH-58,104,34);
+        drawActionButton(g,storyPage==3?"ЗАКРЫТЬ":"ДАЛЕЕ",x+panelW-136,y+panelH-58,110,34);
+        g.setFont(new Font("Dialog",Font.PLAIN,10));g.setColor(new Color(150,162,181));
+        g.drawString("F / ENTER — далее   •   ESC — закрыть",x+28,y+panelH-18);
+        g.setComposite(original);
     }
 
     private void centered(Graphics2D g, String text, int y, int size, Color color) {
