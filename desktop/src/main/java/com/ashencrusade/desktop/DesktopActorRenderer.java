@@ -177,7 +177,7 @@ final class DesktopActorRenderer {
         }
 
         if (a.capeStyle > 1) {
-            g.setColor(new Color(a.primaryColor, true));
+            g.setColor(new Color(a.primaryColor));
             g.setStroke(new BasicStroke(2f));
             g.drawLine(Math.round(x - fx * 13f), Math.round(y - 7 + bob),
                     Math.round(x - fx * 29f - fy * 4f), Math.round(y + 12 - fy * 25f));
