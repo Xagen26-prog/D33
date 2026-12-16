@@ -84,6 +84,21 @@ public final class CharacterForge {
                 accent, ornament, shoulderPads, cape, weaponStyle, emblem, glow, variation);
     }
 
+    /** Mixes equipped item identity and quality into the cosmetic seed. */
+    public static long equipmentSeed(long seed, int[] visualKeys, int[] rarities) {
+        long value = seed;
+        if (visualKeys == null) return value;
+        for (int slot = 0; slot < visualKeys.length; slot++) {
+            int key = visualKeys[slot];
+            int rarity = rarities != null && slot < rarities.length ? rarities[slot] : 0;
+            if (key == 0) continue;
+            value = mix(value ^ (key * 0x9E3779B97F4A7C15L)
+                    ^ ((long) slot * 0xD1B54A32D192ED03L)
+                    ^ ((long) clamp(rarity, COMMON, LEGENDARY) << (slot % 8)));
+        }
+        return value;
+    }
+
     private static long mix(long z) {
         z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
         z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;

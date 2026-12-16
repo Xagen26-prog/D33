@@ -76,6 +76,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesDistinctBiomeDungeonLayouts();
         verifiesBiomeTopologyProfiles();
         verifiesProceduralCharacterForge();
+        verifiesEquipmentAppearanceSeed();
         verifiesRandomizedDungeonSeeds();
         verifiesOrganicDungeonChambers();
         verifiesSharedGeneratorScalesForAndroid();
@@ -1478,6 +1479,23 @@ public final class DesktopPlatformSmokeTest {
                         "Rarity glow does not match the requested tier");
             }
         }
+    }
+
+
+    private static void verifiesEquipmentAppearanceSeed() {
+        long base = 0x415348454E123456L;
+        int[] emptyKeys = new int[6], emptyRarities = new int[6];
+        int[] equippedKeys = {0x12345678, 0, 0, 0, 0, 0};
+        int[] equippedRarities = {CharacterForge.LEGENDARY, 0, 0, 0, 0, 0};
+        long empty = CharacterForge.equipmentSeed(base, emptyKeys, emptyRarities);
+        long equipped = CharacterForge.equipmentSeed(base, equippedKeys, equippedRarities);
+        long repeated = CharacterForge.equipmentSeed(base, equippedKeys, equippedRarities);
+        require(empty == base, "Empty equipment must preserve the original appearance seed");
+        require(equipped != empty, "Equipping an item must change the appearance seed");
+        require(equipped == repeated, "The same equipment must generate a stable appearance seed");
+        int[] changedItem = {0x12345679, 0, 0, 0, 0, 0};
+        require(CharacterForge.equipmentSeed(base, changedItem, equippedRarities) != equipped,
+                "Changing the equipped item must change the appearance seed");
     }
 
     private static void require(boolean condition, String message) {

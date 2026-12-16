@@ -833,8 +833,22 @@ final class Renderer {
 
     void drawHero(Canvas c, float x, float y, int cl, float fx, float fy, float swing, float bob, boolean walking, boolean dash) {
         float ang = (float) Math.atan2(fy, fx);
+        int[] gearVisualKeys = new int[g.equip.length];
+        int[] gearRarities = new int[g.equip.length];
+        for (int slot = 0; slot < g.equip.length; slot++) {
+            Item item = g.equip[slot];
+            if (item != null) {
+                int nameKey = item.name == null ? 0 : item.name.hashCode();
+                gearVisualKeys[slot] = nameKey ^ (item.setId * 0x45D9F3B)
+                        ^ (item.plus * 0x119DE1F3) ^ (item.sockets * 0x3449)
+                        ^ (item.gem[0] * 0x27D4EB2D) ^ (item.gem[1] * 0x165667B1);
+                if (gearVisualKeys[slot] == 0) gearVisualKeys[slot] = slot + 1;
+                gearRarities[slot] = item.rarity;
+            }
+        }
         CharacterForge.Appearance forge = CharacterForge.generate(
-                g.appearanceSeed ^ (cl * 0x9E3779B97F4A7C15L), cl, CharacterForge.RARE);
+                CharacterForge.equipmentSeed(g.appearanceSeed ^ (cl * 0x9E3779B97F4A7C15L),
+                        gearVisualKeys, gearRarities), cl, CharacterForge.RARE);
         if (cl == 0 && heroAtlas != null) {
             shadow(c, x, y + 14, 24);
             int direction = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0);
