@@ -1041,7 +1041,8 @@ final class Renderer {
                           CharacterForge.Appearance a) {
         float shoulder = 15f * a.shoulderWidth;
         float hx = x + fx * 3f, hy = y - 24f + bob + fy * 2f;
-        fill.setColor(0xFF000000 | a.primaryColor);
+        stroke.setColor(0xFF000000 | a.primaryColor);
+        stroke.setStrokeWidth(3f);
         rect.set(x - 13, y - 17 + bob, x + 13, y + 8 + bob);
         c.drawArc(rect, 205, 130, false, stroke);
         stroke.setColor(0xFF000000 | a.secondaryColor);
