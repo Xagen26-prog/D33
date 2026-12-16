@@ -178,12 +178,15 @@ public final class DesktopPlatformSmokeTest {
         DesktopSaveStore store = new DesktopSaveStore();
         store.putString(key, "ashen");
         store.putInt(key + "-int", 42);
+        store.putLong(key + "-long", 0x415348454E123456L);
         store.putFloat(key + "-float", 1.25f);
         store.putBoolean(key + "-bool", true);
         store.flush();
 
         require("ashen".equals(store.getString(key, "")), "String preference did not round-trip");
         require(store.getInt(key + "-int", -1) == 42, "Integer preference did not round-trip");
+        require(store.getLong(key + "-long", 0L) == 0x415348454E123456L,
+                "Long character appearance seed did not round-trip");
         require(Math.abs(store.getFloat(key + "-float", 0f) - 1.25f) < 0.0001f,
                 "Float preference did not round-trip");
         require(store.getBoolean(key + "-bool", false), "Boolean preference did not round-trip");
@@ -191,6 +194,7 @@ public final class DesktopPlatformSmokeTest {
         Preferences node = Preferences.userRoot().node("com/ashencrusade/game");
         node.remove(key);
         node.remove(key + "-int");
+        node.remove(key + "-long");
         node.remove(key + "-float");
         node.remove(key + "-bool");
         node.flush();
