@@ -1,5 +1,7 @@
 package com.ashencrusade;
 
+import com.ashencrusade.core.CharacterForge;
+
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -831,6 +833,8 @@ final class Renderer {
 
     void drawHero(Canvas c, float x, float y, int cl, float fx, float fy, float swing, float bob, boolean walking, boolean dash) {
         float ang = (float) Math.atan2(fy, fx);
+        CharacterForge.Appearance forge = CharacterForge.generate(
+                g.appearanceSeed ^ (cl * 0x9E3779B97F4A7C15L), cl, CharacterForge.RARE);
         if (cl == 0 && heroAtlas != null) {
             shadow(c, x, y + 14, 24);
             int direction = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0);
@@ -838,6 +842,7 @@ final class Renderer {
             spriteSrc.set(frame * 32, direction * 32, frame * 32 + 32, direction * 32 + 32);
             spriteDst.set(x - 24, y - 40 + bob, x + 24, y + 8 + bob);
             c.drawBitmap(heroAtlas, spriteSrc, spriteDst, spritePaint);
+            drawForgeDetails(c, x, y, fx, fy, bob, forge);
             float weaponAngle = swing >= 0 ? ang + (-1.1f + 2.2f * swing) : ang + 0.55f;
             float bx = x + (float) Math.cos(weaponAngle) * 17f;
             float by = y - 6 + bob + (float) Math.sin(weaponAngle) * 17f;
@@ -1029,6 +1034,67 @@ final class Renderer {
             stroke.setStrokeWidth(1.5f);
             c.drawLine(bx + (float) Math.cos(a1) * 18, by + (float) Math.sin(a1) * 18, bx - fx * pull, by - fy * pull, stroke);
             c.drawLine(bx - fx * pull, by - fy * pull, bx + (float) Math.cos(a2) * 18, by + (float) Math.sin(a2) * 18, stroke);
+        }
+        drawForgeDetails(c, x, y, fx, fy, bob, forge);
+    }
+
+    /** Draws the same generated cosmetic recipe on the Android renderer. */
+    void drawForgeDetails(Canvas c, float x, float y, float fx, float fy, float bob,
+                          CharacterForge.Appearance a) {
+        float shoulder = 15f * a.shoulderWidth;
+        float hx = x + fx * 3f, hy = y - 24f + bob + fy * 2f;
+        stroke.setColor(0xFF000000 | a.primaryColor);
+        stroke.setStrokeWidth(3f);
+        rect.set(x - 13, y - 17 + bob, x + 13, y + 8 + bob);
+        c.drawArc(rect, 205, 130, false, stroke);
+        stroke.setColor(0xFF000000 | a.secondaryColor);
+        stroke.setStrokeWidth(3f);
+        c.drawLine(x - 9, y - 12 + bob, x + 9, y - 12 + bob, stroke);
+        for (int side : new int[]{-1, 1}) {
+            float sx = x + side * shoulder, sy = y - 12f + bob;
+            fill.setColor(0xFF000000 | a.primaryColor);
+            c.drawCircle(sx, sy, 6f, fill);
+            stroke.setColor(0xFF000000 | a.metalColor);
+            stroke.setStrokeWidth(1.5f);
+            c.drawCircle(sx, sy, 6f, stroke);
+            fill.setColor(0xFF000000 | a.accentColor);
+            c.drawCircle(sx, sy, 1.7f, fill);
+        }
+        fill.setColor(0xFF000000 | a.metalColor);
+        c.drawCircle(x, y - 10.3f + bob, 3.2f, fill);
+        fill.setColor(0xFF000000 | a.accentColor);
+        c.drawCircle(x, y - 10.3f + bob, 1.6f, fill);
+        if (a.hairStyle == CharacterForge.HAIR_HELMET) {
+            fill.setColor(0xFF000000 | a.metalColor);
+            rect.set(hx - 11, hy - 11, hx + 11, hy + 10);
+            c.drawArc(rect, 180, 180, true, fill);
+            fill.setColor(0xFF000000 | a.primaryColor);
+            c.drawRect(hx - 10, hy - 2 + bob, hx + 10, hy + 2 + bob, fill);
+            fill.setColor(0xFF000000 | a.accentColor);
+            c.drawRect(hx - 1.5f, hy - 11 + bob, hx + 1.5f, hy - 2 + bob, fill);
+        } else if (a.hairStyle == CharacterForge.HAIR_HOOD) {
+            fill.setColor(0xFF000000 | a.primaryColor);
+            rect.set(hx - 12, hy - 13, hx + 12, hy + 11);
+            c.drawArc(rect, 180, 180, true, fill);
+            stroke.setColor(0xFF000000 | a.secondaryColor);
+            stroke.setStrokeWidth(1.5f);
+            c.drawArc(hx - 10, hy - 11, hx + 10, hy + 9, 180, 180, false, stroke);
+        } else {
+            fill.setColor(0xFF000000 | a.hairColor);
+            if (a.hairStyle == CharacterForge.HAIR_LONG) {
+                c.drawOval(hx - 10, hy - 12, hx + 10, hy, fill);
+                c.drawRect(hx - 10, hy - 5, hx - 6, hy + 10, fill);
+                c.drawRect(hx + 6, hy - 5, hx + 10, hy + 10, fill);
+            } else if (a.hairStyle == CharacterForge.HAIR_MOHAWK) {
+                c.drawRect(hx - 2, hy - 17, hx + 2, hy - 8, fill);
+            } else {
+                rect.set(hx - 10, hy - 12, hx + 10, hy + 2);
+                c.drawArc(rect, 180, 180, true, fill);
+            }
+        }
+        if (a.ornamentLevel >= 4) {
+            fill.setColor(0xFF000000 | a.accentColor);
+            c.drawCircle(x, y - 25 + bob, 2.2f, fill);
         }
     }
 

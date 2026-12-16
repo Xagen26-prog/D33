@@ -62,6 +62,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private int state; // 0 title, 1 playing, 2 game over, 3 paused, 4 hero selection
     private int previousClassKey;
     private int floor = 1, level = 1, kills, potions = 3, gold;
+    private long characterAppearanceSeed;
     private float xp, nextXp = INITIAL_XP_THRESHOLD, deathTimer;
     static final float INITIAL_XP_THRESHOLD = 60f;
     private final DesktopProgression progression = new DesktopProgression();
@@ -94,6 +95,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     public DesktopGame(DesktopInput input, DesktopSaveStore saves) {
         this.input = input;
         this.saves = saves;
+        characterAppearanceSeed = saves.getLong("desktop-character-appearance-seed", 0L);
+        if (characterAppearanceSeed == 0L) characterAppearanceSeed = random.nextLong();
         progression.load(saves);
         character.load(saves);
         loot.load(saves);
@@ -273,6 +276,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             loot.load(saves);
             companion.load(saves);
         } else {
+            characterAppearanceSeed = random.nextLong();
             floor = 1; level = 1; xp = 0; nextXp = INITIAL_XP_THRESHOLD; kills = 0; potions = 3; gold = 0;
             maxHp = 120; hp = maxHp; resource = initialCampaignResource();
             progression.reset();
@@ -1447,7 +1451,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         float px = playerX - cameraX, py = playerY - cameraY;
         float attackProgress = attackAnimTimer > 0f ? 1f - attackAnimTimer / 0.22f : -1f;
         DesktopActorRenderer.drawHero(g, px, py, character.heroClass(), heroFacingX, heroFacingY,
-                elapsed, heroWalking, attackProgress, dashTime > 0f, hitFlash > 0f, invulnerable > 0f);
+                elapsed, heroWalking, attackProgress, dashTime > 0f, hitFlash > 0f, invulnerable > 0f,
+                characterAppearanceSeed);
         particles.draw(g, cameraX, cameraY);
         DesktopVfxRenderer.drawWorld(g, width, height, cameraX, cameraY, elapsed, inTown, floor,
                 playerX, playerY, enemies, playerShots, enemyShots, loot.drops());
@@ -1939,6 +1944,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     private void saveCampaign() {
         saves.putBoolean("desktop-campaign-started", true);
+        saves.putLong("desktop-character-appearance-seed", characterAppearanceSeed);
         saves.putBoolean("desktop-campaign-in-town", inTown);
         saves.putInt("desktop-campaign-floor", floor);
         saves.putInt("desktop-campaign-level", level);

@@ -14,6 +14,8 @@ public final class DesktopSaveStore {
         return preferences.getInt(key, fallback);
     }
 
+    public long getLong(String key, long fallback) { return preferences.getLong(key, fallback); }
+
     public float getFloat(String key, float fallback) {
         return preferences.getFloat(key, fallback);
     }
@@ -24,6 +26,7 @@ public final class DesktopSaveStore {
 
     public void putString(String key, String value) { preferences.put(key, value); }
     public void putInt(String key, int value) { preferences.putInt(key, value); }
+    public void putLong(String key, long value) { preferences.putLong(key, value); }
     public void putFloat(String key, float value) { preferences.putFloat(key, value); }
     public void putBoolean(String key, boolean value) { preferences.putBoolean(key, value); }
 
