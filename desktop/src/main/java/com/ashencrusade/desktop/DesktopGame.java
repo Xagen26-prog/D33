@@ -1575,15 +1575,35 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void drawDeathScreen(Graphics2D g) {
-        g.setColor(new Color(22,8,12));g.fillRect(0,0,width,height);
-        g.setColor(new Color(115,28,30,95));g.fillOval(width/2-240,height/2-180,480,360);
-        centered(g,"ТЫ ПАЛ",height/2-82,42,new Color(210,75,68));
-        centered(g,"Этаж "+floor+"   Уровень "+level+"   Убийств "+kills+"   Золото "+gold,
-                height/2-34,16,new Color(225,220,215));
+        java.awt.Composite original=g.getComposite();
+        float pulse=(float)(Math.sin(elapsed*2.6f)*0.5f+0.5f);
+        g.setColor(new Color(8,5,9));g.fillRect(0,0,width,height);
+        g.setColor(new Color(105,20,28,48+(int)(pulse*28)));
+        g.fillOval(width/2-300,height/2-220,600,440);
+        int panelW=Math.min(560,width-32),panelH=250;
+        int x=(width-panelW)/2,y=(height-panelH)/2;
+        g.setColor(new Color(13,9,15,238));g.fillRoundRect(x,y,panelW,panelH,22,22);
+        g.setStroke(new BasicStroke(2f));g.setColor(new Color(145,48,48,210));
+        g.drawRoundRect(x,y,panelW,panelH,22,22);
+        g.setColor(new Color(220,65,65,30));g.fillOval(width/2-30,y+22,60,60);
+        g.setColor(new Color(220,90,80,210));g.setStroke(new BasicStroke(3f));
+        g.drawOval(width/2-23,y+29,46,46);
+        g.drawLine(width/2-13,y+42,width/2+13,y+64);
+        g.drawLine(width/2+13,y+42,width/2-13,y+64);
+        centered(g,"ТЫ ПАЛ",height/2-40,38,new Color(225,88,78));
+        centered(g,"Этаж "+floor+"   •   Уровень "+level+"   •   Убийств "+kills,
+                height/2-8,13,new Color(220,215,215));
+        centered(g,"Золото: "+gold,height/2+12,12,new Color(205,185,170));
         if(deathTimer>1.2f){
-            drawActionButton(g,"В ГОРОД  —  ПОТЕРЯ 10% ЗОЛОТА",width/2-170,height/2+24,340,42);
-            centered(g,"ENTER или клик — вернуться в Emberfall",height/2+92,14,Color.LIGHT_GRAY);
+            drawActionButton(g,"В ГОРОД  —  ПОТЕРЯ 10% ЗОЛОТА",width/2-170,height/2+38,340,42);
+            g.setFont(new Font("Dialog",Font.BOLD,11));
+            g.setColor(new Color(235,150+(int)(pulse*55),135));
+            String hint="ENTER ИЛИ КЛИК — ВЕРНУТЬСЯ В ПЕПЕЛФОЛЛ";
+            g.drawString(hint,(width-g.getFontMetrics().stringWidth(hint))/2,y+panelH-14);
+        } else {
+            centered(g,"ВОССТАНОВЛЕНИЕ...",height/2+68,12,new Color(165,145,145));
         }
+        g.setComposite(original);
     }
 
     private void drawPauseMenu(Graphics2D g) {
