@@ -1058,6 +1058,7 @@ final class Renderer {
             c.drawRect(hx + 4, hy - 19, hx + 6.5f, hy - 9, fill);
         }
 
+        if (gearVisualKeys == null || gearVisualKeys.length == 0 || gearVisualKeys[0] == 0) {
         float cy0 = y - 6 + bob;
         if (cl == 0) {
             float sa = swing >= 0 ? ang + (-1.1f + 2.2f * swing) : ang + 0.55f;
@@ -1113,6 +1114,7 @@ final class Renderer {
             stroke.setStrokeWidth(1.5f);
             c.drawLine(bx + (float) Math.cos(a1) * 18, by + (float) Math.sin(a1) * 18, bx - fx * pull, by - fy * pull, stroke);
             c.drawLine(bx - fx * pull, by - fy * pull, bx + (float) Math.cos(a2) * 18, by + (float) Math.sin(a2) * 18, stroke);
+        }
         }
         drawForgeDetails(c, x, y, fx, fy, bob, forge, gearVisualKeys, gearRarities);
     }
