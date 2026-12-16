@@ -121,7 +121,7 @@ final class DesktopActorRenderer {
         else if(heroClass==1){g.setColor(new Color(34,48,110));Path2D.Float hat=new Path2D.Float();hat.moveTo(hx-13,hy-3);hat.lineTo(hx+13,hy-3);hat.lineTo(hx+3+flutter*.4f,hy-30);hat.closePath();g.fill(hat);g.setColor(new Color(255,210,74));g.fill(new Ellipse2D.Float(hx,hy-15,4,4));}
         else {g.setColor(new Color(47,90,42));g.fill(new ArcShape(hx-12,hy-12,24,22,180,180).shape());g.setColor(new Color(232,216,160));g.fill(new Rectangle2D.Float(hx+4,hy-19,3,10));}
         drawWeapon(g,x,y-6+bob,heroClass,angle,attack,time);
-        drawForgeDetails(g,x,y,fx,fy,bob,time,forge);
+        drawForgeDetails(g,x,y,fx,fy,bob,time,forge,null,null);
         if(hurt){g.setColor(new Color(255,0,0,80));g.fill(new Ellipse2D.Float(x-18,y-22+bob,36,36));}
         if(dashing){g.setColor(new Color(176,196,255,90));g.fill(new Ellipse2D.Float(x-23,y-20,32,32));}
         if(invulnerable){g.setColor(new Color(112,184,255,170));g.setStroke(new BasicStroke(2));g.draw(new Ellipse2D.Float(x-25,y-29,50,50));}
@@ -250,7 +250,7 @@ final class DesktopActorRenderer {
                 g.setColor(trim); g.setStroke(new BasicStroke(2f));
                 g.drawLine(Math.round(hx),Math.round(y-39f+bob),Math.round(hx),Math.round(y-46f+bob));
             } else if (slot == 2) { // chest plate
-                g.fill(new RoundRectangle2D.Float(x-9f,y-16f+bob,18f,14f,4f,4f));
+                g.fill(new java.awt.geom.RoundRectangle2D.Float(x-9f,y-16f+bob,18f,14f,4f,4f));
                 g.setColor(trim); g.setStroke(new BasicStroke(1.3f));
                 g.drawLine(Math.round(x),Math.round(y-14f+bob),Math.round(x),Math.round(y-4f+bob));
             } else if (slot == 3) { // greaves / boot cuffs
