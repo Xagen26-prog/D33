@@ -106,6 +106,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     boolean isSelectingHero() { return state == 4; }
     int selectedHeroClass() { return character.heroClass(); }
     float experienceThreshold() { return nextXp; }
+    float currentHealth() { return hp; }
+    float maximumHealth() { return maxHp; }
+    float currentResource() { return resource; }
     void setAudio(DesktopAudio audio) {
         this.audio = audio;
         if (audio != null) { audio.setTown(inTown); audio.setBiome(progression.biomeId(floor)); audio.setMuted(saves.getBoolean("desktop-audio-muted", false)); }
@@ -279,6 +282,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             companion.reset();
         }
         recalculateGearStats();
+        // Android restores a resumed campaign at full health with an empty resource bar.
+        if (resume) { hp = maxHp; resource = 0f; }
         if (audio != null) audio.play(DesktopAudio.LEVEL);
         attackCooldown = skillCooldown = dashCooldown = healCooldown = dashTime = 0f;
         playerX = MAP_W * TILE * 0.5f; playerY = MAP_H * TILE * 0.5f;
