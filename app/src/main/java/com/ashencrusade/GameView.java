@@ -521,10 +521,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         px = (first[0] + first[2] / 2f) * TS;
         py = (first[1] + first[3] / 2f) * TS;
         int[] last = rooms.get(rooms.size() - 1);
-        stairsX = (last[0] + last[2] / 2f) * TS;
-        stairsY = (last[1] + last[3] / 2f) * TS;
-        bossFloor = floor % 5 == 0;
-        stairsActive = !bossFloor;
+        stairsX = (last[0] + 1 + rnd.nextInt(Math.max(1, last[2] - 2)) + 0.5f) * TS;
+        stairsY = (last[1] + 1 + rnd.nextInt(Math.max(1, last[3] - 2)) + 0.5f) * TS;
+        // Every floor exit is guarded by a boss, not only milestone floors.
+        bossFloor = true;
+        stairsActive = false;
 
         float s = 1 + (floor - 1) * 0.25f;
         for (int i = 1; i < rooms.size(); i++) {

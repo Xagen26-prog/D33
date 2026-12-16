@@ -24,6 +24,13 @@ public final class DesktopAudio implements AutoCloseable {
     private volatile int toneSamplesRemaining;
     private volatile double tonePhase;
     private volatile int toneWaveform;
+    private static final int MUSIC_STEP = (int) (22050 * 0.27f);
+    private static final int[] MUSIC_BASS = {45, 41, 43, 40};
+    private static final int[][] MUSIC_CHORD = {{57, 60, 64}, {53, 57, 60}, {55, 59, 62}, {52, 55, 59}};
+    private static final int[] MUSIC_ARP = {0, 1, 2, 1, 0, 2, 1, 2};
+    private int musicStep = 31, musicStepPos = MUSIC_STEP;
+    private float musicArpFreq = 220f, musicBassFreq = 55f;
+    private double musicArpPhase, musicBassPhase;
 
     public synchronized boolean start() {
         if (running && line != null && line.isOpen()) return true;
@@ -106,7 +113,9 @@ public final class DesktopAudio implements AutoCloseable {
                         effect = wave * toneVolume * envelope * 0.42;
                         toneSamplesRemaining = toneLeft - 1;
                     }
-                    double mixed = (drone + texture) * pulse * (safeHub ? 0.38 : 0.46) + effect;
+                    double score = musicSample();
+                    double mixed = (drone + texture) * pulse * (safeHub ? 0.38 : 0.46)
+                            + effect + score;
                     short sample = (short) Math.max(Short.MIN_VALUE,
                             Math.min(Short.MAX_VALUE, (int) ((muted ? 0 : mixed) * 32767)));
                     pcm[i * 2] = (byte) (sample & 0xff);
@@ -202,6 +211,42 @@ public final class DesktopAudio implements AutoCloseable {
             case SWING: case CLEAVE: case DASH: case SHOOT: return 1;
             default: return 0;
         }
+    }
+
+
+    private static float midiFrequency(int note) {
+        return (float) (440.0 * Math.pow(2.0, (note - 69) / 12.0));
+    }
+
+    /** Quiet looping dark-fantasy score, synthesized alongside ambience and effects. */
+    private float musicSample() {
+        if (musicStepPos >= MUSIC_STEP) {
+            musicStepPos = 0;
+            musicStep = (musicStep + 1) % 32;
+            int bar = musicStep / 8, noteInBar = musicStep % 8;
+            musicArpFreq = midiFrequency(MUSIC_CHORD[bar][MUSIC_ARP[noteInBar]] + 12
+                    + ((noteInBar % 4 == 3) ? 12 : 0));
+            musicBassFreq = midiFrequency(MUSIC_BASS[bar]);
+        }
+        int noteInBar = musicStep % 8;
+        float elapsedSeconds = musicStepPos / (float) sampleRate;
+        musicArpPhase += musicArpFreq / sampleRate;
+        if (musicArpPhase >= 1.0) musicArpPhase -= 1.0;
+        float triangle = (float) (2.0 * Math.abs(2.0 * musicArpPhase - 1.0) - 1.0);
+        float envelope = Math.min(1f, elapsedSeconds * 150f) * (float) Math.exp(-elapsedSeconds * 4.5);
+        float sample = triangle * envelope * 0.075f;
+        musicBassPhase += musicBassFreq / sampleRate;
+        if (musicBassPhase >= 1.0) musicBassPhase -= 1.0;
+        int barPosition = noteInBar * MUSIC_STEP + musicStepPos;
+        float bassEnvelope = Math.min(1f, barPosition / 2500f)
+                * Math.min(1f, (8 * MUSIC_STEP - barPosition) / 2500f);
+        sample += (float) Math.sin(2.0 * Math.PI * musicBassPhase) * 0.085f * bassEnvelope;
+        if (noteInBar % 4 == 0 && elapsedSeconds < 0.2f) {
+            sample += (float) (Math.sin(2.0 * Math.PI * 70 * elapsedSeconds)
+                    * Math.exp(-elapsedSeconds * 22) * 0.10);
+        }
+        musicStepPos++;
+        return sample;
     }
 
     private static void configureOutput(SourceDataLine output) {

@@ -306,10 +306,11 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         playerX = (first[0] + first[2] * 0.5f) * TILE;
         playerY = (first[1] + first[3] * 0.5f) * TILE;
         companion.place(playerX, playerY);
-        stairsX = (last[0] + last[2] * 0.5f) * TILE;
-        stairsY = (last[1] + last[3] * 0.5f) * TILE;
-        bossFloor = isBossFloor(floor);
-        stairsActive = stairsAvailable(floor, false);
+        stairsX = (last[0] + 1 + random.nextInt(Math.max(1, last[2] - 2)) + 0.5f) * TILE;
+        stairsY = (last[1] + 1 + random.nextInt(Math.max(1, last[3] - 2)) + 0.5f) * TILE;
+        // Every exit is guarded. The portal unlocks only after its guardian is defeated.
+        bossFloor = true;
+        stairsActive = false;
         floorClearAnnounced = false;
     }
 
@@ -914,15 +915,16 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     static boolean shouldRefreshMoveTarget(boolean wasHeld, int mouseX, int mouseY,
                                            int previousMouseX, int previousMouseY) {
-        return !wasHeld || mouseX != previousMouseX || mouseY != previousMouseY;
+        int dx = mouseX - previousMouseX, dy = mouseY - previousMouseY;
+        return !wasHeld || dx * dx + dy * dy >= 64;
     }
 
     private void updateMoveTargetFromHeldMouse() {
         int screenX = input.mouseX(), screenY = input.mouseY();
         lastMoveMouseX = screenX;
         lastMoveMouseY = screenY;
-        // Freeze the world destination until the pointer itself moves. The camera follows
-        // the player, so recalculating from a stationary screen cursor makes the target run away.
+        // Convert the pointer to world coordinates only when it moves deliberately.
+        // A stationary cursor must remain a fixed destination while the camera follows the hero.
         float cameraX = playerX - width * 0.5f + DesktopHitFeedback.cameraOffset(shakeTimer, elapsed, 0);
         float cameraY = playerY - height * 0.5f + DesktopHitFeedback.cameraOffset(shakeTimer, elapsed, 1);
         float worldX = screenX + cameraX, worldY = screenY + cameraY;

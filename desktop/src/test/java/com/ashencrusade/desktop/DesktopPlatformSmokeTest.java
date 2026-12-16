@@ -111,10 +111,12 @@ public final class DesktopPlatformSmokeTest {
                 "A fresh right-button press must establish a destination");
         require(!DesktopGame.shouldRefreshMoveTarget(true, 640, 360, 640, 360),
                 "A stationary cursor must not replan when the camera follows the player");
-        require(DesktopGame.shouldRefreshMoveTarget(true, 641, 360, 640, 360),
-                "Pointer movement must refresh the destination");
-        require(DesktopGame.shouldRefreshMoveTarget(true, 640, 361, 640, 360),
-                "Vertical pointer movement must refresh the destination");
+        require(!DesktopGame.shouldRefreshMoveTarget(true, 641, 360, 640, 360),
+                "Tiny pointer jitter must not constantly replan the destination");
+        require(DesktopGame.shouldRefreshMoveTarget(true, 648, 360, 640, 360),
+                "Deliberate horizontal pointer movement must refresh the destination");
+        require(DesktopGame.shouldRefreshMoveTarget(true, 640, 368, 640, 360),
+                "Deliberate vertical pointer movement must refresh the destination");
     }
 
     private static void verifiesInputAndFocusHandling() {
