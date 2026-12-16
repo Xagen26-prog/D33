@@ -50,12 +50,20 @@ final class DesktopActorRenderer {
                          float fx, float fy, float time, boolean walking,
                          float attack, boolean dashing, boolean hurt, boolean invulnerable,
                          long appearanceSeed) {
+        drawHero(g, x, y, heroClass, fx, fy, time, walking, attack, dashing, hurt, invulnerable,
+                appearanceSeed, null, null);
+    }
+
+    static void drawHero(Graphics2D g, float x, float y, int heroClass,
+                         float fx, float fy, float time, boolean walking,
+                         float attack, boolean dashing, boolean hurt, boolean invulnerable,
+                         long appearanceSeed, int[] equipmentVisualKeys, int[] equipmentRarities) {
         float bob = (float)Math.sin(time * 14f) * (walking ? 2f : .6f);
         float step = walking ? (float)Math.sin(time * 14f) : 0f;
         float angle = (float)Math.atan2(fy, fx);
         CharacterForge.Appearance forge = CharacterForge.generate(
-                appearanceSeed ^ (heroClass * 0x9E3779B97F4A7C15L),
-                heroClass, CharacterForge.RARE);
+                CharacterForge.equipmentSeed(appearanceSeed ^ (heroClass * 0x9E3779B97F4A7C15L),
+                        equipmentVisualKeys, equipmentRarities), heroClass, CharacterForge.RARE);
         if (heroClass == 0 && HERO_ATLAS != null) {
             shadow(g, x, y + 14, 24);
             int direction = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0);
