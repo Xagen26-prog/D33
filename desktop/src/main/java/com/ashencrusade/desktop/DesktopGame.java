@@ -1845,7 +1845,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setFont(new Font("Dialog",Font.BOLD,13));g.setColor(new Color(232,185,35));
         g.drawString("ЗОЛОТО: "+gold,equipmentX,y+panelH-34);
         g.setFont(new Font("Dialog",Font.PLAIN,12));g.setColor(new Color(205,215,228));
-        g.drawString("Урон "+Math.round(dmg)+"   Броня "+Math.round(armor)+"   Здоровье "+Math.round(maxHp),
+        DesktopLootSystem.Stats stats=currentStats();
+        g.drawString("Урон "+Math.round(playerBaseDamage(stats))+"   Броня "+Math.round(stats.armor)+"   Здоровье "+Math.round(maxHp),
                 equipmentX+125,y+panelH-34);
         g.setFont(new Font("Dialog",Font.PLAIN,10));g.setColor(new Color(145,155,172));
         g.drawString("Клик — выбрать предмет  •  ENTER — надеть  •  DELETE — продать  •  BACKSPACE — снять",
@@ -1913,6 +1914,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     private void handleCharacterPanelClick(float mx, float my) {
         int panelW = characterPanelWidth(), panelH = characterPanelHeight();
         int x = (width - panelW) / 2, y = (height - panelH) / 2;
+        if (hitRect(mx,my,x+panelW-52,y+10,40,30)) { characterPanel=0; townNpcPanel=-1; return; }
         if (characterPanel == 8) {
             if (mx < x + panelW / 2f) selectedPortalFloor = clampPortalFloor(selectedPortalFloor - 1, floor, saves.getInt("desktop-best-floor", 1));
             else selectedPortalFloor = clampPortalFloor(selectedPortalFloor + 1, floor, saves.getInt("desktop-best-floor", 1));
@@ -2001,6 +2003,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setColor(new Color(8,10,16,150));g.fillRect(x,y,panelW,panelH);
         g.setClip(oldClip);
         g.setColor(new Color(205, 160, 95)); g.drawRoundRect(x, y, panelW, panelH, 18, 18);
+        drawActionButton(g,"X",x+panelW-52,y+10,40,30);
         g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(Color.WHITE);
         String panelTitle = characterPanel == 1
                 ? (townNpcPanel == 0 ? "ОРСК — КУЗНЕЦ" : (townNpcPanel == 1 ? "ВЕЙЛА — ЮВЕЛИР" : "ИНВЕНТАРЬ И СНАРЯЖЕНИЕ"))
