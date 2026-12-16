@@ -978,9 +978,12 @@ final class Renderer {
         c.drawArc(rect, 0, 180, true, fill);
         // Face: eyes, brows, nose and mouth make the head read as a person at game scale.
         float eyeY = hy - 1f + fy * 1.2f;
+        fill.setColor(0xFF000000 | (forge.eyeColor & 0x00FFFFFF));
+        c.drawCircle(hx - 3.2f + fx, eyeY, 1.15f, fill);
+        c.drawCircle(hx + 3.2f + fx, eyeY, 1.15f, fill);
         fill.setColor(0xFF241A18);
-        c.drawCircle(hx - 3.2f + fx, eyeY, 1.05f, fill);
-        c.drawCircle(hx + 3.2f + fx, eyeY, 1.05f, fill);
+        c.drawCircle(hx - 3.2f + fx, eyeY, 0.48f, fill);
+        c.drawCircle(hx + 3.2f + fx, eyeY, 0.48f, fill);
         stroke.setColor(0xFF493027);
         stroke.setStrokeWidth(0.9f);
         c.drawLine(hx - 5f, eyeY - 2f, hx - 2f, eyeY - 2.4f, stroke);
@@ -1126,6 +1129,50 @@ final class Renderer {
         c.drawCircle(x, y - 10.3f + bob, 3.2f, fill);
         fill.setColor(0xFF000000 | a.accentColor);
         c.drawCircle(x, y - 10.3f + bob, 1.6f, fill);
+
+        // Distinct chest construction for plate, mail, leather and robe archetypes.
+        if (a.armorStyle == CharacterForge.ARMOR_HEAVY) {
+            fill.setColor(0xFF000000 | a.metalColor);
+            path.reset();
+            path.moveTo(x - 9f, y - 16f + bob);
+            path.lineTo(x, y - 19f + bob);
+            path.lineTo(x + 9f, y - 16f + bob);
+            path.lineTo(x + 7f, y - 5f + bob);
+            path.lineTo(x, y - 2f + bob);
+            path.lineTo(x - 7f, y - 5f + bob);
+            path.close();
+            c.drawPath(path, fill);
+            stroke.setColor(0xFF000000 | a.primaryColor);
+            stroke.setStrokeWidth(1.7f);
+            c.drawPath(path, stroke);
+            stroke.setColor(0xFF000000 | a.secondaryColor);
+            stroke.setStrokeWidth(1.2f);
+            c.drawLine(x, y - 17f + bob, x, y - 4f + bob, stroke);
+        } else if (a.armorStyle == CharacterForge.ARMOR_ROBE) {
+            fill.setColor(0x77000000 | a.secondaryColor);
+            path.reset();
+            path.moveTo(x - 5f, y - 17f + bob);
+            path.lineTo(x + 5f, y - 17f + bob);
+            path.lineTo(x + 8f, y + 7f + bob);
+            path.lineTo(x - 8f, y + 7f + bob);
+            path.close();
+            c.drawPath(path, fill);
+            stroke.setColor(0xFF000000 | a.accentColor);
+            stroke.setStrokeWidth(1.6f);
+            c.drawLine(x, y - 16f + bob, x, y + 6f + bob, stroke);
+        } else if (a.armorStyle == CharacterForge.ARMOR_LEATHER) {
+            stroke.setColor(0xFF000000 | a.metalColor);
+            stroke.setStrokeWidth(2.2f);
+            c.drawLine(x - 8f, y - 16f + bob, x + 7f, y - 3f + bob, stroke);
+            c.drawLine(x + 8f, y - 16f + bob, x - 7f, y - 3f + bob, stroke);
+            fill.setColor(0xFF000000 | a.secondaryColor);
+            c.drawCircle(x, y - 9f + bob, 2.4f, fill);
+        } else {
+            stroke.setColor(0xFF000000 | a.secondaryColor);
+            stroke.setStrokeWidth(1.6f);
+            c.drawLine(x - 7f, y - 14f + bob, x + 7f, y - 14f + bob, stroke);
+            c.drawLine(x - 6f, y - 8f + bob, x + 6f, y - 8f + bob, stroke);
+        }
         if (a.hairStyle == CharacterForge.HAIR_HELMET) {
             fill.setColor(0xFF000000 | a.metalColor);
             rect.set(hx - 11, hy - 11, hx + 11, hy + 10);
