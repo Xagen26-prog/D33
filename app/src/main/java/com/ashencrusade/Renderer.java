@@ -856,7 +856,6 @@ final class Renderer {
             spriteSrc.set(frame * 32, direction * 32, frame * 32 + 32, direction * 32 + 32);
             spriteDst.set(x - 24, y - 40 + bob, x + 24, y + 8 + bob);
             c.drawBitmap(heroAtlas, spriteSrc, spriteDst, spritePaint);
-            drawForgeDetails(c, x, y, fx, fy, bob, forge, gearVisualKeys, gearRarities);
             float weaponAngle = swing >= 0 ? ang + (-1.1f + 2.2f * swing) : ang + 0.55f;
             float bx = x + (float) Math.cos(weaponAngle) * 17f;
             float by = y - 6 + bob + (float) Math.sin(weaponAngle) * 17f;
