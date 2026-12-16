@@ -856,7 +856,7 @@ final class Renderer {
             spriteSrc.set(frame * 32, direction * 32, frame * 32 + 32, direction * 32 + 32);
             spriteDst.set(x - 24, y - 40 + bob, x + 24, y + 8 + bob);
             c.drawBitmap(heroAtlas, spriteSrc, spriteDst, spritePaint);
-            drawForgeDetails(c, x, y, fx, fy, bob, forge);
+            drawForgeDetails(c, x, y, fx, fy, bob, forge, gearVisualKeys, gearRarities);
             float weaponAngle = swing >= 0 ? ang + (-1.1f + 2.2f * swing) : ang + 0.55f;
             float bx = x + (float) Math.cos(weaponAngle) * 17f;
             float by = y - 6 + bob + (float) Math.sin(weaponAngle) * 17f;
@@ -1049,12 +1049,12 @@ final class Renderer {
             c.drawLine(bx + (float) Math.cos(a1) * 18, by + (float) Math.sin(a1) * 18, bx - fx * pull, by - fy * pull, stroke);
             c.drawLine(bx - fx * pull, by - fy * pull, bx + (float) Math.cos(a2) * 18, by + (float) Math.sin(a2) * 18, stroke);
         }
-        drawForgeDetails(c, x, y, fx, fy, bob, forge);
+        drawForgeDetails(c, x, y, fx, fy, bob, forge, gearVisualKeys, gearRarities);
     }
 
     /** Draws the same generated cosmetic recipe on the Android renderer. */
     void drawForgeDetails(Canvas c, float x, float y, float fx, float fy, float bob,
-                          CharacterForge.Appearance a) {
+                          CharacterForge.Appearance a, int[] equipmentKeys, int[] equipmentRarities) {
         float shoulder = 15f * a.shoulderWidth;
         float hx = x + fx * 3f, hy = y - 24f + bob + fy * 2f;
         stroke.setColor(0xFF000000 | a.primaryColor);
@@ -1109,6 +1109,45 @@ final class Renderer {
         if (a.ornamentLevel >= 4) {
             fill.setColor(0xFF000000 | a.accentColor);
             c.drawCircle(x, y - 25 + bob, 2.2f, fill);
+        }
+        drawEquippedDetails(c, x, y, fx, fy, bob, a, equipmentKeys, equipmentRarities);
+    }
+
+    /** Slot-specific silhouettes: weapon, helmet, chest, boots, ring and amulet. */
+    private void drawEquippedDetails(Canvas c, float x, float y, float fx, float fy, float bob,
+                                     CharacterForge.Appearance a, int[] keys, int[] rarities) {
+        if (keys == null) return;
+        for (int slot = 0; slot < Math.min(6, keys.length); slot++) {
+            int key = keys[slot];
+            if (key == 0) continue;
+            int color = 0xFF000000 | (key & 0x00FFFFFF);
+            int rarity = rarities != null && slot < rarities.length ? rarities[slot] : 0;
+            fill.setColor(color);
+            stroke.setColor(rarity >= CharacterForge.LEGENDARY ? 0xFFFFD66B
+                    : rarity >= CharacterForge.EPIC ? 0xFFB88CFF : 0xFFB7C7D8);
+            stroke.setStrokeWidth(rarity >= CharacterForge.EPIC ? 2.4f : 1.3f);
+            if (slot == 0) { // weapon pommel / guard accent
+                float wx = x + fx * 18f, wy = y - 6f + bob + fy * 18f;
+                c.drawCircle(wx, wy, 4f + rarity * .5f, fill);
+                c.drawCircle(wx, wy, 4f + rarity * .5f, stroke);
+            } else if (slot == 1) { // helmet crest
+                rect.set(x + fx * 3f - 5f, y - 39f + bob, x + fx * 3f + 5f, y - 30f + bob);
+                c.drawOval(rect, fill);
+                c.drawLine(x + fx * 3f, y - 39f + bob, x + fx * 3f, y - 46f + bob, stroke);
+            } else if (slot == 2) { // chest plate
+                rect.set(x - 9f, y - 16f + bob, x + 9f, y - 2f + bob);
+                c.drawRoundRect(rect, 4f, 4f, fill);
+                c.drawRoundRect(rect, 4f, 4f, stroke);
+                c.drawLine(x, y - 14f + bob, x, y - 4f + bob, stroke);
+            } else if (slot == 3) { // greaves / boot cuffs
+                c.drawRect(x - 11f, y + 3f, x - 3f, y + 6f, fill);
+                c.drawRect(x + 3f, y + 3f, x + 11f, y + 6f, fill);
+            } else if (slot == 4) { // ring glint on weapon hand
+                c.drawCircle(x + fx * 15f - fy * 3f, y - 1f + fy * 15f, 3f, stroke);
+            } else { // amulet at the collar
+                c.drawCircle(x + fx * 2f, y - 6f + bob, 3.2f, fill);
+                c.drawCircle(x + fx * 2f, y - 6f + bob, 3.2f, stroke);
+            }
         }
     }
 
