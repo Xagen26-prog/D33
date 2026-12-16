@@ -2053,19 +2053,48 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         drawItemIcon(g,item,x+width-16,y+16,12);
         g.setFont(new Font("Dialog",Font.PLAIN,12));g.setColor(new Color(210,215,225));
         g.drawString(item.rarityName()+"  |  +"+item.plus+"  |  Цена продажи: "+loot.sellValue(item),x,y+42);
-        g.drawString("Базовая сила: "+Math.round(item.value)+"  |  Слоты камней: "+item.sockets,x,y+62);
-        String[] affixNames={"Урон","Скорость","Здоровье","Броня","Похищение жизни"};
+        String primary;
+        switch(item.slot) {
+            case 0: primary="Урон"; break;
+            case 4: primary="Шанс крит. удара"; break;
+            case 5: primary="Здоровье"; break;
+            default: primary="Броня"; break;
+        }
+        g.drawString(primary+": +"+Math.round(item.value)+"  |  Слоты камней: "+item.sockets,x,y+62);
+        String[] affixNames={"Урон","Скорость передвижения","Здоровье","Броня","Похищение жизни"};
         int line=0;
         for(int i=0;i<item.affixCount&&i<3;i++){
-            String affix=affixNames[Math.max(0,Math.min(4,item.affixType[i]))]+" +"+Math.round(item.affixValue[i])+"%";
-            g.drawString(affix,x,y+84+line*20);line++;
+            String suffix=(item.affixType[i]==0||item.affixType[i]==1||item.affixType[i]==4)?"%":"";
+            String affix=affixNames[Math.max(0,Math.min(4,item.affixType[i]))]+" +"+Math.round(item.affixValue[i])+suffix;
+            g.setColor(new Color(143,176,255));
+            g.drawString(affix,x,y+84+line*19);line++;
+        }
+        if(item.uniqueEffect>=0) {
+            String[] unique={"Уникально: +12% к урону","Уникально: +18% к здоровью",
+                    "Уникально: +8% к скорости","Уникально: +2.5% к похищению жизни"};
+            g.setColor(new Color(255,180,92));
+            g.drawString(unique[Math.max(0,Math.min(3,item.uniqueEffect))],x,y+84+line*19);line++;
+        }
+        if(item.setId>=0&&item.setId<4) {
+            String[] sets={"Сердце углей","Клятва титана","Ветрокрыл","Похититель душ"};
+            int count=0;
+            for(int i=0;i<DesktopCharacterSystems.EQUIPMENT_SLOTS;i++){
+                DesktopLootSystem.Item worn=loot.equipped(i);
+                if(worn!=null&&worn.setId==item.setId)count++;
+            }
+            g.setColor(new Color(255,211,106));
+            String set="Комплект "+sets[item.setId]+" — надето "+count+"/4";
+            if(set.length()>43)set=set.substring(0,40)+"...";
+            g.drawString(set,x,y+84+line*19);line++;
+            g.setFont(new Font("Dialog",Font.PLAIN,10));g.setColor(new Color(190,170,130));
+            g.drawString("Бонусы комплекта: 2 и 4 предмета",x,y+84+line*17);line++;
         }
         if(item.sockets>0){
             String gems=loot.gemSummary(item);
-            if(gems.length()>30)gems=gems.substring(0,27)+"...";
-            g.drawString("Самоцветы: "+gems,x,y+84+line*20);line++;
+            if(gems.length()>36)gems=gems.substring(0,33)+"...";
+            g.setColor(new Color(160,205,235));
+            g.drawString("Самоцветы: "+gems,x,y+84+line*19);
         }
-        if(item.uniqueEffect>=0)g.drawString("Уникальный эффект #"+(item.uniqueEffect+1),x,y+84+line*20);
     }
 
     private void handleCharacterPanelClick(float mx, float my) {
