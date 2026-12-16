@@ -743,20 +743,47 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void drawCompanionPanel(Graphics2D g) {
-        int panelW=Math.min(520,width-48),panelH=Math.min(300,height-100);
+        int panelW=Math.min(760,width-48),panelH=Math.min(430,height-64);
         int x=(width-panelW)/2,y=(height-panelH)/2;
-        g.setColor(new Color(8,10,16,238));g.fillRoundRect(x,y,panelW,panelH,18,18);
+        g.setColor(new Color(8,10,16,242));g.fillRoundRect(x,y,panelW,panelH,18,18);
         g.setColor(new Color(205,160,95));g.drawRoundRect(x,y,panelW,panelH,18,18);
-        g.setFont(new Font("Dialog",Font.BOLD,22));g.setColor(Color.WHITE);
-        g.drawString("НАЁМНИКИ КАПИТАНА ДРОССА",x+24,y+38);
-        g.setFont(new Font("Dialog",Font.PLAIN,16));g.setColor(new Color(215,220,230));
-        String current=companion.hired()?DesktopCompanionSystem.NAMES[companion.type()]+" — ранг "+companion.rank()+"/5":"Спутник не нанят";
-        g.drawString("Сейчас с вами: "+current,x+24,y+78);
-        g.drawString("1 — Бастион (ближний бой), цена "+companion.hireCost(level)+" золота",x+24,y+120);
-        g.drawString("2 — Следопыт (дальний бой), цена "+companion.hireCost(level)+" золота",x+24,y+154);
-        g.drawString("3 — Целитель (атака и лечение), цена "+companion.hireCost(level)+" золота",x+24,y+188);
-        g.drawString("4 — обучить спутника, цена "+companion.trainCost()+" золота",x+24,y+222);
-        g.drawString("5 — отпустить спутника | K — закрыть",x+24,y+260);
+        g.setFont(new Font("Dialog",Font.BOLD,22));g.setColor(new Color(255,220,160));
+        g.drawString("СПУТНИКИ КАПИТАНА ДРОССА",x+24,y+36);
+        g.setFont(new Font("Dialog",Font.PLAIN,13));g.setColor(new Color(185,198,218));
+        g.drawString("Выбери роль отряда. Нанять можно только одного спутника.",x+24,y+60);
+        boolean hired=companion.hired();
+        String current=hired?DesktopCompanionSystem.NAMES[companion.type()]+"  •  РАНГ "+companion.rank()+"/5":"СПУТНИК НЕ НАНЯТ";
+        g.setColor(new Color(26,31,43));g.fillRoundRect(x+24,y+76,panelW-48,42,10,10);
+        g.setColor(hired?new Color(130,205,150):new Color(135,155,185));g.drawRoundRect(x+24,y+76,panelW-48,42,10,10);
+        g.setFont(new Font("Dialog",Font.BOLD,15));g.drawString("СЕЙЧАС С ВАМИ: "+current,x+40,y+102);
+        String[] names={"БАСТИОН","СЛЕДОПЫТ","ЦЕЛИТЕЛЬ"};
+        String[] roles={"Защита и ближний бой","Дальний бой и разведка","Поддержка и лечение"};
+        Color[] colors={new Color(190,145,95),new Color(105,165,220),new Color(105,195,145)};
+        int gap=12,cardW=(panelW-48-2*gap)/3,cardY=y+136;
+        for(int i=0;i<3;i++){
+            int cx=x+24+i*(cardW+gap);
+            boolean selected=hired&&companion.type()==i;
+            g.setColor(new Color(20,25,36));g.fillRoundRect(cx,cardY,cardW,112,12,12);
+            g.setColor(selected?new Color(245,205,125):colors[i]);g.setStroke(new BasicStroke(selected?2.5f:1.2f));
+            g.drawRoundRect(cx,cardY,cardW,112,12,12);
+            g.setColor(colors[i]);g.fillOval(cx+cardW/2-18,cardY+12,36,36);
+            g.setColor(new Color(15,20,29));g.setFont(new Font("Dialog",Font.BOLD,18));
+            String emblem=i==0?"Щ":(i==1?"Л":"✚");
+            int ew=g.getFontMetrics().stringWidth(emblem);g.drawString(emblem,cx+(cardW-ew)/2,cardY+38);
+            g.setFont(new Font("Dialog",Font.BOLD,13));g.setColor(Color.WHITE);
+            int nw=g.getFontMetrics().stringWidth(names[i]);g.drawString(names[i],cx+(cardW-nw)/2,cardY+66);
+            g.setFont(new Font("Dialog",Font.PLAIN,11));g.setColor(new Color(190,200,215));
+            int rw=g.getFontMetrics().stringWidth(roles[i]);g.drawString(roles[i],cx+(cardW-rw)/2,cardY+84);
+            g.setFont(new Font("Dialog",Font.BOLD,11));g.setColor(new Color(235,195,115));
+            String action=selected?"НАНЯТ":(hired?"ЗАНЯТО":"НАНЯТЬ");
+            int aw=g.getFontMetrics().stringWidth(action);g.drawString(action,cx+(cardW-aw)/2,cardY+101);
+        }
+        int actionY=y+270;
+        drawActionButton(g,"ОБУЧИТЬ  •  "+companion.trainCost()+" ЗОЛ.",x+24,actionY,Math.min(260,panelW/2-36),38);
+        drawActionButton(g,"ОТПУСТИТЬ СПУТНИКА",x+panelW-284,actionY,260,38);
+        g.setFont(new Font("Dialog",Font.PLAIN,12));g.setColor(new Color(175,185,202));
+        g.drawString("Ранг "+(hired?companion.rank():0)+"/5  •  Цена найма: "+companion.hireCost(level)+" золота",x+24,actionY+62);
+        g.drawString("Клавиши 1–3 — нанять  •  4 — обучение  •  5 — отпустить  •  K — закрыть",x+24,y+panelH-20);
     }
 
     private void updateEquipmentHotkeys() {
@@ -1969,6 +1996,26 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             else selectedPortalFloor = clampPortalFloor(selectedPortalFloor + 1, floor, saves.getInt("desktop-best-floor", 1));
             return;
         }
+        if(characterPanel==3){
+            int panelW2=Math.min(760,width-48),panelH2=Math.min(430,height-64);
+            int px=(width-panelW2)/2,py=(height-panelH2)/2;
+            int gap=12,cardW=(panelW2-48-2*gap)/3,cardY=py+136;
+            for(int i=0;i<3;i++)if(hitRect(mx,my,px+24+i*(cardW+gap),cardY,cardW,112)){
+                if(companion.hire(i,level,gold)){gold-=companion.hireCost(level);banner="СПУТНИК НАНЯТ: "+DesktopCompanionSystem.NAMES[i];saveCampaign();}
+                else banner="НЕДОСТАТОЧНО ЗОЛОТА ИЛИ СПУТНИК УЖЕ НАНЯТ";
+                waveBanner=1.6f;return;
+            }
+            if(hitRect(mx,my,px+24,py+270,Math.min(260,panelW2/2-36),38)){
+                int cost=companion.trainCost();
+                if(companion.train(gold)){gold-=cost;banner="СПУТНИК ОБУЧЕН: РАНГ "+companion.rank();saveCampaign();}
+                else banner="НЕТ СПУТНИКА, ЗОЛОТА ИЛИ ДОСТИГНУТ РАНГ 5";
+                waveBanner=1.6f;return;
+            }
+            if(hitRect(mx,my,px+panelW2-284,py+270,260,38)){
+                companion.dismiss();banner="СПУТНИК ОТПУЩЕН";waveBanner=1.4f;saveCampaign();return;
+            }
+            return;
+        }
         if (characterPanel == 6) {
             for (int i = 0; i < DesktopCharacterSystems.HERO_COUNT; i++) {
                 int top = y + 100 + i * 70;
@@ -2053,6 +2100,25 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         return Math.max(300, Math.min(preferred, height - 40));
     }
 
+    private void drawChoiceCard(Graphics2D g,int x,int y,int w,int h,String title,String description,
+                                 boolean selected,Color accent,int number) {
+        g.setColor(new Color(19,24,35));g.fillRoundRect(x,y,w,h,10,10);
+        g.setColor(selected?new Color(245,205,125):accent);
+        g.setStroke(new BasicStroke(selected?2.5f:1.2f));g.drawRoundRect(x,y,w,h,10,10);
+        g.setColor(accent);g.fillOval(x+12,y+12,28,28);
+        g.setFont(new Font("Dialog",Font.BOLD,13));g.setColor(new Color(14,18,26));
+        String n=Integer.toString(number);int nw=g.getFontMetrics().stringWidth(n);
+        g.drawString(n,x+26-nw/2,y+31);
+        g.setFont(new Font("Dialog",Font.BOLD,14));g.setColor(Color.WHITE);
+        g.drawString(title,x+52,y+23);
+        g.setFont(new Font("Dialog",Font.PLAIN,11));g.setColor(new Color(185,198,218));
+        g.drawString(description,x+52,y+41);
+        if(selected){
+            g.setFont(new Font("Dialog",Font.BOLD,10));g.setColor(new Color(255,220,145));
+            g.drawString("ВЫБРАНО",x+w-90,y+22);
+        }
+    }
+
     private void drawCharacterPanel(Graphics2D g) {
         int panelW = characterPanelWidth(), panelH = characterPanelHeight();
         int x = (width - panelW) / 2, y = (height - panelH) / 2;
@@ -2073,23 +2139,29 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (characterPanel == 1) {
             drawInventoryPanel(g, x, y, panelW, panelH);
         } else if (characterPanel == 6) {
-            String[] classes = {"ВОИН — ближний бой, ярость за попадания", "МАГ — энергия постепенно восстанавливается", "ЛОВЧИЙ — скорость и спутники"};
-            g.drawString("Выберите класс персонажа:", x + 24, y + 72);
-            for (int i = 0; i < classes.length; i++) {
-                String selected = character.heroClass() == i ? "  [ВЫБРАНО]" : "";
-                g.drawString((i + 1) + ". " + classes[i] + selected, x + 32, y + 132 + i * 70);
+            g.setFont(new Font("Dialog",Font.PLAIN,13));g.setColor(new Color(185,198,218));
+            g.drawString("Выбери героя кампании. Текущий класс отмечен золотой рамкой.",x+24,y+72);
+            String[] classes={"ВОИН","МАГ","ЛОВЧИЙ"};
+            String[] details={"Ближний бой • ярость за попадания","Магия • восстановление энергии","Скорость • поддержка спутников"};
+            Color[] accents={new Color(210,145,95),new Color(145,125,225),new Color(105,185,155)};
+            for(int i=0;i<3;i++){
+                int top=y+100+i*70;boolean active=character.heroClass()==i;
+                drawChoiceCard(g,x+24,top,panelW-48,54,classes[i],details[i],active,accents[i],i+1);
             }
-            g.drawString("1–3 — выбрать | H — закрыть (смена доступна в Emberfall)", x + 24, y + panelH - 28);
+            g.setFont(new Font("Dialog",Font.PLAIN,11));g.setColor(new Color(160,172,192));
+            g.drawString("1–3 — выбрать | H — закрыть (смена доступна в Emberfall)",x+24,y+panelH-28);
         } else if (characterPanel == 5) {
-            g.drawString("Выберите специализацию для класса: " + (character.heroClass() + 1), x + 24, y + 72);
-            String[] descriptions = specializationDescriptions(character.heroClass());
-            for (int i = 0; i < DesktopCharacterSystems.SPEC_COUNT; i++) {
-                String selected = character.specialization() == i ? "  [ВЫБРАНО]" : "";
-                g.drawString((i + 1) + ". " + DesktopCharacterSystems.SPECIALIZATIONS[character.heroClass()][i] + selected,
-                        x + 28, y + 126 + i * 70);
-                g.drawString(descriptions[i], x + 52, y + 151 + i * 70);
+            g.setFont(new Font("Dialog",Font.PLAIN,13));g.setColor(new Color(185,198,218));
+            g.drawString("Специализация меняет стиль боя. Смена доступна только в городе.",x+24,y+72);
+            String[] descriptions=specializationDescriptions(character.heroClass());
+            for(int i=0;i<DesktopCharacterSystems.SPEC_COUNT;i++){
+                int top=y+104+i*70;boolean active=character.specialization()==i;
+                drawChoiceCard(g,x+24,top,panelW-48,58,
+                        DesktopCharacterSystems.SPECIALIZATIONS[character.heroClass()][i],
+                        descriptions[i],active,new Color(145,170,215),i+1);
             }
-            g.drawString("1–3 — выбрать | S — закрыть (смена доступна в Emberfall)", x + 24, y + panelH - 28);
+            g.setFont(new Font("Dialog",Font.PLAIN,11));g.setColor(new Color(160,172,192));
+            g.drawString("1–3 — выбрать | S — закрыть (смена доступна в Emberfall)",x+24,y+panelH-28);
         } else if (characterPanel == 8) {
             int highest = Math.max(floor, saves.getInt("desktop-best-floor", 1));
             g.drawString("Выбери любой открытый этаж подземелья.", x + 24, y + 84);
@@ -2099,28 +2171,53 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             centered(g, "Доступно: 1 — " + highest, y + 210, 16, new Color(210, 215, 225));
             centered(g, "← / → или A / D — выбрать   ENTER — войти   ESC — назад", y + panelH - 34, 14, Color.WHITE);
         } else if (characterPanel == 7) {
-            g.drawString("Награды выдаются автоматически при выполнении условий.", x + 24, y + 72);
-            for (int i = 0; i < DesktopProgression.ACHIEVEMENT_COUNT; i++) {
-                String status = progression.achievementClaimed(i) ? "ПОЛУЧЕНО"
-                        : progression.achievementProgress(i) + "/" + progression.achievementTarget(i);
-                String line = progression.achievementName(i) + " — " + status
-                        + "   +" + progression.achievementReward(i) + " зол.";
-                g.drawString(line, x + 24, y + 112 + i * 32);
+            g.setFont(new Font("Dialog",Font.PLAIN,12));g.setColor(new Color(185,198,218));
+            g.drawString("Испытания кампании • награды начисляются автоматически",x+24,y+72);
+            int count=DesktopProgression.ACHIEVEMENT_COUNT;
+            int rowH=Math.max(26,Math.min(38,(panelH-126)/Math.max(1,count)));
+            for(int i=0;i<count;i++){
+                int top=y+88+i*rowH;
+                boolean done=progression.achievementClaimed(i);
+                int target=Math.max(1,progression.achievementTarget(i));
+                float ratio=Math.max(0f,Math.min(1f,progression.achievementProgress(i)/(float)target));
+                g.setColor(new Color(20,25,36));g.fillRoundRect(x+24,top,panelW-48,rowH-4,8,8);
+                g.setColor(done?new Color(110,185,130):new Color(95,125,170));g.drawRoundRect(x+24,top,panelW-48,rowH-4,8,8);
+                g.setFont(new Font("Dialog",Font.BOLD,11));g.setColor(done?new Color(150,220,160):Color.WHITE);
+                g.drawString(progression.achievementName(i),x+36,top+14);
+                String status=done?"ВЫПОЛНЕНО":" "+progression.achievementProgress(i)+"/"+target;
+                g.setFont(new Font("Dialog",Font.BOLD,10));g.setColor(new Color(235,195,120));
+                String reward=status+"   +"+progression.achievementReward(i)+" зол.";
+                int rw=g.getFontMetrics().stringWidth(reward);g.drawString(reward,x+panelW-36-rw,top+14);
+                g.setColor(new Color(8,12,18));g.fillRoundRect(x+36,top+rowH-11,panelW-72,4,4,4);
+                g.setColor(done?new Color(115,195,135):new Color(105,155,220));
+                g.fillRoundRect(x+36,top+rowH-11,(int)((panelW-72)*ratio),4,4,4);
             }
         } else {
-            g.drawString("Очки талантов: " + character.talentPoints() + "   (1 очко за уровень)", x + 24, y + 72);
-            g.setColor(new Color(115, 145, 185)); g.drawRoundRect(x + panelW - 164, y + 48, 140, 32, 8, 8);
-            g.setColor(new Color(210, 215, 225)); g.drawString("Сброс: " + (50 * level) + " зол.", x + panelW - 156, y + 69);
-            for (int i = 0; i < DesktopCharacterSystems.TALENT_COUNT; i++) {
-                int col = i / 4, row = i % 4;
-                String line = DesktopCharacterSystems.TALENT_BRANCHES[col] + ": "
-                        + DesktopCharacterSystems.TALENT_NAMES[i] + "  " + character.talentRank(i) + "/3";
-                g.drawString(line, x + 24 + col * (panelW / 3), y + 112 + row * 42);
-                g.setColor(new Color(115, 145, 185));
-                g.drawRoundRect(x + 20 + col * (panelW / 3), y + 88 + row * 42, panelW / 3 - 8, 34, 8, 8);
-                g.setColor(new Color(210, 215, 225));
+            g.setFont(new Font("Dialog",Font.PLAIN,12));g.setColor(new Color(185,198,218));
+            g.drawString("Очки талантов: "+character.talentPoints()+"   •   1 очко за уровень",x+24,y+72);
+            drawActionButton(g,"СБРОС  •  "+(50*level)+" ЗОЛ.",x+panelW-210,y+48,184,32);
+            String[] branchNames=DesktopCharacterSystems.TALENT_BRANCHES;
+            Color[] branchColors={new Color(205,150,95),new Color(125,170,225),new Color(155,135,210)};
+            for(int i=0;i<DesktopCharacterSystems.TALENT_COUNT;i++){
+                int col=i/4,row=i%4;
+                int left=x+20+col*(panelW/3),top=y+88+row*42,w=panelW/3-8;
+                int rank=character.talentRank(i);
+                g.setColor(new Color(19,24,35));g.fillRoundRect(left,top,w,34,8,8);
+                g.setColor(branchColors[Math.min(2,col)]);g.drawRoundRect(left,top,w,34,8,8);
+                g.setColor(branchColors[Math.min(2,col)]);g.fillOval(left+8,top+10,13,13);
+                g.setFont(new Font("Dialog",Font.BOLD,10));g.setColor(Color.WHITE);
+                String name=DesktopCharacterSystems.TALENT_NAMES[i];
+                if(name.length()>22)name=name.substring(0,20)+"…";
+                g.drawString(name,left+28,top+14);
+                g.setFont(new Font("Dialog",Font.BOLD,9));g.setColor(new Color(235,205,145));
+                g.drawString(rank+"/3",left+w-28,top+14);
+                for(int pip=0;pip<3;pip++){
+                    g.setColor(pip<rank?branchColors[Math.min(2,col)]:new Color(70,78,94));
+                    g.fillRoundRect(left+28+pip*10,top+22,7,4,2,2);
+                }
             }
-            g.drawString("T — закрыть. Система талантов сохраняется.", x + 24, y + panelH - 28);
+            g.setFont(new Font("Dialog",Font.PLAIN,10));g.setColor(new Color(160,172,192));
+            g.drawString("Клик по узлу — улучшить • Клик по «Сброс» — вернуть очки • T — закрыть",x+24,y+panelH-28);
         }
     }
 
