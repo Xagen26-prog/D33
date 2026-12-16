@@ -1962,13 +1962,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         for(int i=0;i<DesktopCharacterSystems.EQUIPMENT_SLOTS;i++) {
             int sx=equipmentX+(i%2)*(cellW+gap), sy=gridY+(i/2)*(cellH+gap);
             drawInventorySlotCard(g,sx,sy,cellW,cellH,loot.equipped(i),
-                    selectedBagSlot<0&&selectedGearSlot==i,"СЛОТ "+(i+1));
+                    selectedBagSlot<0&&selectedGearSlot==i,"СЛОТ "+(i+1),i);
         }
         for(int i=0;i<6;i++) {
             int sx=bagX+(i%3)*(cellW+gap), sy=gridY+(i/3)*(cellH+gap);
             DesktopLootSystem.Item item=loot.bagItem(bagPage*6+i);
             drawInventorySlotCard(g,sx,sy,cellW,cellH,item,selectedBagSlot==bagPage*6+i,
-                    item==null?"ПУСТО":"");
+                    item==null?"ПУСТО":"",-1);
         }
 
         drawActionButton(g,"◀",bagX,gridY+2*(cellH+gap)+4,34,27);
@@ -2021,7 +2021,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void drawInventorySlotCard(Graphics2D g,int x,int y,int w,int h,
-                                       DesktopLootSystem.Item item,boolean selected,String emptyLabel) {
+                                       DesktopLootSystem.Item item,boolean selected,String emptyLabel,int equipmentSlot) {
         Color rarity=item==null?new Color(75,82,96):new Color[]{
                 new Color(135,142,154),new Color(90,190,115),new Color(85,150,230),
                 new Color(175,105,225),new Color(235,170,75)
@@ -2033,7 +2033,9 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         g.setStroke(new BasicStroke(selected?3f:1.5f));
         g.setColor(selected?new Color(255,224,145):rarity);
         g.drawRoundRect(x,y,w,h,10,10);
-        drawItemIcon(g,item,x+w/2,y+29,15);
+        if(item!=null) drawItemIcon(g,item,x+w/2,y+29,15);
+        else if(equipmentSlot>=0) drawEquipmentSlotIcon(g,x+w/2,y+29,equipmentSlot,17);
+        else drawItemIcon(g,null,x+w/2,y+29,15);
         g.setFont(new Font("Dialog",Font.BOLD,9));
         g.setColor(item==null?new Color(112,118,132):new Color(225,226,232));
         String label=item==null?emptyLabel:item.name;
@@ -2053,6 +2055,47 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 g.setColor(gemColor);g.fillOval(x+7+k*12,y+7,7,7);
             }
         }
+    }
+
+    private void drawEquipmentSlotIcon(Graphics2D g,int cx,int cy,int slot,int size) {
+        Graphics2D p=(Graphics2D)g.create();
+        try {
+            p.setColor(new Color(112,122,142,190));
+            p.setStroke(new BasicStroke(2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            switch(slot) {
+                case 0:
+                    p.drawLine(cx-size/2,cy+size/2,cx+size/2,cy-size/2);
+                    p.drawLine(cx-size/2,cy-size/3,cx-size/4,cy+size/2);
+                    p.drawLine(cx-size/2,cy-size/3,cx-size/3,cy-size/2);
+                    break;
+                case 1:
+                    p.drawArc(cx-size/2,cy-size/2,size,size,0,180);
+                    p.drawLine(cx-size/2,cy,cx+size/2,cy);
+                    p.drawLine(cx-size/2,cy,cx-size/2,cy+size/3);
+                    p.drawLine(cx+size/2,cy,cx+size/2,cy+size/3);
+                    break;
+                case 2:
+                    p.drawPolygon(new int[]{cx-size/2,cx-size/4,cx,cx+size/4,cx+size/2,cx+size/3,cx-size/3},
+                            new int[]{cy-size/3,cy-size/2,cy-size/3,cy-size/2,cy-size/3,cy+size/2,cy+size/2},7);
+                    break;
+                case 3:
+                    p.drawLine(cx-size/3,cy-size/2,cx-size/3,cy+size/4);
+                    p.drawLine(cx-size/3,cy+size/4,cx+size/2,cy+size/3);
+                    p.drawLine(cx+size/2,cy+size/3,cx+size/2,cy+size/2);
+                    p.drawLine(cx+size/2,cy+size/2,cx-size/3,cy+size/2);
+                    break;
+                case 4:
+                    p.drawOval(cx-size/3,cy-size/3,size*2/3,size*2/3);
+                    p.drawOval(cx-size/6,cy-size/6,size/3,size/3);
+                    break;
+                default:
+                    p.drawArc(cx-size/3,cy-size/2,size*2/3,size/2,180,180);
+                    p.drawLine(cx,cy-size/4,cx,cy+size/4);
+                    p.drawPolygon(new int[]{cx,cx+size/3,cx,cx-size/3},
+                            new int[]{cy+size/4,cy+size/2,cy+size*2/3,cy+size/2},4);
+                    break;
+            }
+        } finally { p.dispose(); }
     }
 
     private void drawItemDetail(Graphics2D g,DesktopLootSystem.Item item,int x,int y,int width) {
