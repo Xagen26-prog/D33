@@ -832,7 +832,7 @@ final class Renderer {
     void drawHero(Canvas c, float x, float y, int cl, float fx, float fy, float swing, float bob, boolean walking, boolean dash) {
         float ang = (float) Math.atan2(fy, fx);
         CharacterForge.Appearance forge = CharacterForge.generate(
-                0x415348454E0000L ^ (cl * 0x9E3779B97F4A7C15L), cl, CharacterForge.RARE);
+                g.appearanceSeed ^ (cl * 0x9E3779B97F4A7C15L), cl, CharacterForge.RARE);
         if (cl == 0 && heroAtlas != null) {
             shadow(c, x, y + 14, 24);
             int direction = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0);
