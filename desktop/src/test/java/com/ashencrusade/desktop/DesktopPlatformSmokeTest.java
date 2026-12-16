@@ -8,6 +8,7 @@ import com.ashencrusade.core.ProjectileMotion;
 import com.ashencrusade.core.GameEntities;
 import com.ashencrusade.core.TileMapCollision;
 import com.ashencrusade.core.BiomeMapGenerator;
+import com.ashencrusade.core.CharacterForge;
 
 import java.awt.Canvas;
 import java.awt.image.BufferedImage;
@@ -74,6 +75,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesBiomePalettesDiffer();
         verifiesDistinctBiomeDungeonLayouts();
         verifiesBiomeTopologyProfiles();
+        verifiesProceduralCharacterForge();
         verifiesRandomizedDungeonSeeds();
         verifiesOrganicDungeonChambers();
         verifiesSharedGeneratorScalesForAndroid();
@@ -1430,6 +1432,48 @@ public final class DesktopPlatformSmokeTest {
         require(last.x == 8 && last.y == 5, "Right-click route did not end at the requested floor tile");
         for (java.awt.Point step : route)
             require(map[step.y * 12 + step.x] != 0, "Right-click route crossed a solid wall tile");
+    }
+
+
+    private static void verifiesProceduralCharacterForge() {
+        CharacterForge.Appearance first = CharacterForge.generate(123456789L,
+                CharacterForge.WARRIOR, CharacterForge.LEGENDARY);
+        CharacterForge.Appearance repeat = CharacterForge.generate(123456789L,
+                CharacterForge.WARRIOR, CharacterForge.LEGENDARY);
+        require(first.signature() == repeat.signature(),
+                "The same character seed must produce the same appearance");
+        require(first.glowLevel == 2 && first.ornamentLevel >= 7,
+                "Legendary characters must receive high-tier visual features");
+        require(first.shoulderWidth >= 1.02f,
+                "Warrior silhouettes must retain broad shoulders");
+
+        boolean[] signatures = new boolean[128];
+        int distinct = 0;
+        for (int i = 0; i < signatures.length; i++) {
+            long signature = CharacterForge.generate(i * 7919L,
+                    i % CharacterForge.ARCHETYPES, i % 4).signature();
+            int slot = (int) Math.floorMod(signature, signatures.length);
+            if (!signatures[slot]) { signatures[slot] = true; distinct++; }
+        }
+        require(distinct >= 70,
+                "Procedural character seeds must produce a broad range of designs");
+
+        for (int archetype = 0; archetype < CharacterForge.ARCHETYPES; archetype++) {
+            for (int rarity = CharacterForge.COMMON; rarity <= CharacterForge.LEGENDARY; rarity++) {
+                CharacterForge.Appearance appearance =
+                        CharacterForge.generate(archetype * 100L + rarity, archetype, rarity);
+                require(appearance.archetype == archetype && appearance.rarity == rarity,
+                        "Generated character lost its requested archetype or rarity");
+                require(appearance.height >= .91f && appearance.height <= 1.10f,
+                        "Generated body proportions must stay within safe render bounds");
+                require(appearance.hairStyle >= CharacterForge.HAIR_SHORT
+                                && appearance.hairStyle <= CharacterForge.HAIR_HELMET,
+                        "Generated hair or headgear style is outside the supported range");
+                require(appearance.glowLevel == (rarity >= CharacterForge.EPIC
+                                ? rarity == CharacterForge.LEGENDARY ? 2 : 1 : 0),
+                        "Rarity glow does not match the requested tier");
+            }
+        }
     }
 
     private static void require(boolean condition, String message) {
