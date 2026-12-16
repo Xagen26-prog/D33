@@ -1434,7 +1434,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void drawMiniMap(Graphics2D g) {
-        int tile = 3, mapSize = MAP_W * tile, x0 = width - mapSize - 30, y0 = 24;
+        int tile = 3, mapSize = MAP_W * tile, x0 = 24, y0 = 84;
         Graphics2D m = (Graphics2D) g.create();
         try {
             m.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -1488,7 +1488,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
 
     static int goldAfterDeath(int gold) { return Math.max(0, (int) (Math.max(0,gold) * 0.9f)); }
 
-    static int hudButtonLeft(int width) { return (width - (5 * 58 + 4 * 6)) / 2; }
+    static int hudButtonLeft(int width) { return Math.max(12, width - (5 * 58 + 4 * 6) - 16); }
     static int hudButtonIndex(int width,float mx,float my) {
         int left=hudButtonLeft(width);
         if(my<16 || my>48) return -1;
@@ -1641,59 +1641,108 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void drawHud(Graphics2D g) {
-        g.setColor(new Color(12, 14, 20, 220)); g.fillRoundRect(16, 16, 300, 82, 12, 12);
-        g.setColor(new Color(65, 24, 28)); g.fillRoundRect(28, 29, 270, 18, 8, 8);
-        g.setColor(new Color(190, 55, 55)); g.fillRoundRect(28, 29, (int) (270 * Math.max(0, hp / maxHp)), 18, 8, 8);
-        g.setFont(new Font("Dialog", Font.BOLD, 14)); g.setColor(Color.WHITE);
-        g.drawString("HP " + (int) hp + "/" + (int) maxHp, 32, 43);
-        g.setColor(new Color(30, 45, 65)); g.fillRoundRect(28, 56, 270, 10, 6, 6);
-        g.setColor(new Color(75, 140, 220)); g.fillRoundRect(28, 56, (int) (270 * xp / (float) nextXp), 10, 6, 6);
-        g.setColor(Color.WHITE); g.setFont(new Font("Dialog", Font.PLAIN, 13));
-        g.drawString("Этаж " + floor + "   Уровень " + level + "   Опыт " + xp + "/" + nextXp, 28, 84);
-        g.drawString("Убийства: " + kills + "   Зелья: " + potions + "   Золото: " + gold, 28, 116);
-        g.drawString("Ресурс: " + (int) resource + "/" + (int) maxResource, 28, 188);
-        g.drawString("Зажми ПКМ и веди мышь — движение | WASD — вручную | ЛКМ — атака | F10 — звук", 28, 212);
-        if (inTown) {
-            g.drawString("EMBERFALL — WASD движение | F — поговорить / открыть портал", 28, 140);
-            g.drawString("H — класс | S — специализация | T — таланты | I — инвентарь | C — достижения", 28, 164);
-            g.drawString("Орск: кузнец   Вейла: ювелир   Дросс: наёмники   Элоуэн: история", 28, height - 24);
+        int cls=Math.max(0,Math.min(2,character.heroClass()));
+        int spec=Math.max(0,Math.min(2,character.specialization()));
+        Color biomeColor=new Color[]{new Color(189,169,216),new Color(143,203,145),
+                new Color(157,217,255),new Color(255,160,120)}[progression.biomeId(floor)];
+
+        g.setColor(new Color(7,10,17,220));g.fillRoundRect(14,14,244,58,12,12);
+        g.setColor(new Color(178,153,111,190));g.drawRoundRect(14,14,244,58,12,12);
+        g.setFont(new Font("Dialog",Font.BOLD,16));g.setColor(new Color(255,210,74));
+        g.drawString(DesktopCharacterSystems.HERO_NAMES[cls]+"  ·  УР. "+level,26,36);
+        g.setFont(new Font("Dialog",Font.PLAIN,11));g.setColor(new Color(184,200,232));
+        g.drawString(DesktopCharacterSystems.SPECIALIZATIONS[cls][spec],26,55);
+
+        int infoX=width-258;
+        g.setColor(new Color(7,10,17,218));g.fillRoundRect(infoX,56,244,70,12,12);
+        g.setColor(new Color(biomeColor.getRed(),biomeColor.getGreen(),biomeColor.getBlue(),170));
+        g.drawRoundRect(infoX,56,244,70,12,12);
+        centeredAt(g,inTown?"EMBERFALL":"ЭТАЖ "+floor,infoX+122,78,15,Color.WHITE);
+        centeredAt(g,inTown?"ГОРОД":progression.biomeName(floor),infoX+122,96,11,biomeColor);
+        g.setFont(new Font("Dialog",Font.BOLD,10));g.setColor(new Color(232,185,35));
+        g.drawString("ЗОЛОТО "+gold,infoX+14,115);
+        g.setColor(new Color(205,215,228));g.drawString("УБИЙСТВА "+kills,infoX+130,115);
+
+        int buttonLeft=hudButtonLeft(width);
+        String[] hudLabels={"СУМКА","ТАЛАНТЫ","ДОСТИЖ.","ЗВУК","ГОРОД"};
+        for(int i=0;i<hudLabels.length;i++) drawHudButton(g,hudLabels[i],i,
+                buttonLeft+i*64,16,58,32,
+                i==0&&characterPanel==1 || i==1&&characterPanel==2 || i==2&&characterPanel==7);
+
+        drawMiniMap(g);
+        if(!inTown) {
+            int qx=18,qy=276,qw=244,qh=66;
+            g.setColor(new Color(7,10,17,210));g.fillRoundRect(qx,qy,qw,qh,10,10);
+            g.setColor(new Color(178,153,111,150));g.drawRoundRect(qx,qy,qw,qh,10,10);
+            g.setFont(new Font("Dialog",Font.BOLD,10));g.setColor(new Color(255,210,74));
+            g.drawString("ЗАДАНИЕ",qx+10,qy+17);
+            g.setFont(new Font("Dialog",Font.PLAIN,11));g.setColor(new Color(232,224,208));
+            String quest=progression.questName();
+            if(g.getFontMetrics().stringWidth(quest)>qw-20)quest=quest.substring(0,Math.min(quest.length(),29))+"…";
+            g.drawString(quest,qx+10,qy+34);
+            g.setColor(new Color(184,200,232));
+            g.drawString(progression.questProgress()+"/"+progression.questTarget()
+                    +"   Выполнено: "+progression.questsCompleted(),qx+10,qy+51);
         } else {
-            g.drawString(progression.biomeName(floor) + "   |   " + progression.questName()
-                    + " (" + progression.questProgress() + "/" + progression.questTarget() + ")", 28, 140);
-            g.drawString("Q Навык 1 [" + (int) skillCooldown + "с]   E Навык 2 [" + (int) dashCooldown
-                    + "с]   R Лечение [" + (int) healCooldown + "с]   P Зелье   G — портал в город   C — достижения", 28, height - 24);
-            if (townChannel > 0f) {
-                int barW=190;g.setColor(new Color(15,20,30,210));g.fillRoundRect(width/2-barW/2,height-132,barW,14,7,7);
-                g.setColor(new Color(95,165,255));g.fillRoundRect(width/2-barW/2,height-132,(int)(barW*(1f-townChannel/townPortalChannelSeconds())),14,7,7);
-                centered(g,"ОТКРЫТИЕ ПОРТАЛА",height-138,12,new Color(175,210,255));
+            g.setFont(new Font("Dialog",Font.PLAIN,11));g.setColor(new Color(220,205,175));
+            g.drawString("ОРСК · ВЕЙЛА · ДРОСС · ЭЛОУЭН",18,276);
+        }
+
+        int skillY=height-112, skillX=width-250;
+        drawSkillKey(g,"Q","НАВЫК",skillX,skillY,skillCooldown,new Color(175,105,225));
+        drawSkillKey(g,"E","РЫВОК",skillX+62,skillY,dashCooldown,new Color(85,150,230));
+        drawSkillKey(g,"R","ЛЕЧЕНИЕ",skillX+124,skillY,healCooldown,new Color(85,190,115));
+        drawSkillKey(g,"P","ЗЕЛЬЕ",skillX+186,skillY,potions<=0?1f:0f,new Color(220,175,75));
+
+        drawOrb(g,width/2-72,height-62,31,hp/Math.max(1f,maxHp),new Color(235,82,82),
+                "HP "+(int)hp+"/"+(int)maxHp);
+        drawOrb(g,width/2+72,height-62,31,resource/Math.max(1f,maxResource),new Color(85,150,240),
+                "RS "+(int)resource);
+        g.setColor(new Color(12,14,22,220));g.fillRect(0,height-7,width,7);
+        g.setColor(new Color(145,95,215));
+        g.fillRect(0,height-6,(int)(width*Math.max(0f,Math.min(1f,xp/(float)Math.max(1,nextXp)))),5);
+
+        if(townChannel>0f) {
+            int barW=210,bx=width/2-barW/2,by=height-142;
+            g.setColor(new Color(15,20,30,220));g.fillRoundRect(bx,by,barW,15,8,8);
+            g.setColor(new Color(95,165,255));
+            g.fillRoundRect(bx,by,(int)(barW*(1f-townChannel/townPortalChannelSeconds())),15,8,8);
+            centered(g,"ОТКРЫТИЕ ПОРТАЛА",by-7,12,new Color(175,210,255));
+        }
+        if(audio!=null) {
+            g.setFont(new Font("Dialog",Font.BOLD,10));
+            g.setColor(audio.isAvailable()?new Color(130,220,150):new Color(255,150,125));
+            String sound=audio.isAvailable()?(audio.isMuted()?"ЗВУК: ВЫКЛ":"ЗВУК: ВКЛ"):"ЗВУК НЕДОСТУПЕН";
+            g.drawString(sound,18,height-18);
+            if(!audio.isAvailable()) {
+                g.setFont(new Font("Dialog",Font.PLAIN,9));
+                String diagnostic=audio.status();
+                if(diagnostic.length()>82)diagnostic=diagnostic.substring(0,79)+"...";
+                g.drawString(diagnostic,18,height-34);
             }
         }
-        if (audio != null) {
-            g.setFont(new Font("Dialog", Font.BOLD, 11));
-            g.setColor(audio.isAvailable() ? new Color(130, 220, 150) : new Color(255, 150, 125));
-            g.drawString(audio.isAvailable() ? (audio.isMuted() ? "ЗВУК: ВЫКЛ" : "ЗВУК: ВКЛ") : "ЗВУК: НЕДОСТУПЕН",
-                    width - 190, height - 14);
+        if(waveBanner>0f) {
+            g.setFont(new Font("Dialog",Font.BOLD,22));centered(g,banner,54,22,new Color(245,200,125));
         }
-        if (audio != null && !audio.isAvailable()) {
-            g.setFont(new Font("Dialog", Font.PLAIN, 10));
-            g.setColor(new Color(255, 174, 151));
-            String diagnostic = audio.status();
-            if (diagnostic.length() > 92) diagnostic = diagnostic.substring(0, 89) + "...";
-            g.drawString(diagnostic, 28, height - 42);
+    }
+
+    private void drawSkillKey(Graphics2D g,String key,String label,int x,int y,float cooldown,Color color) {
+        g.setColor(new Color(5,8,14,220));g.fillRoundRect(x,y,56,62,11,11);
+        g.setColor(new Color(color.getRed(),color.getGreen(),color.getBlue(),190));g.drawRoundRect(x,y,56,62,11,11);
+        g.setFont(new Font("Dialog",Font.BOLD,19));g.setColor(cooldown>0f?new Color(135,140,150):Color.WHITE);
+        int kw=g.getFontMetrics().stringWidth(key);g.drawString(key,x+(56-kw)/2,y+25);
+        g.setFont(new Font("Dialog",Font.PLAIN,8));g.setColor(new Color(205,210,220));
+        int lw=g.getFontMetrics().stringWidth(label);g.drawString(label,x+(56-lw)/2,y+43);
+        if(cooldown>0f) {
+            g.setFont(new Font("Dialog",Font.BOLD,10));g.setColor(new Color(255,205,145));
+            String cd=String.format(java.util.Locale.ROOT,"%.1f",cooldown);
+            int cw=g.getFontMetrics().stringWidth(cd);g.drawString(cd,x+(56-cw)/2,y+56);
         }
-        int buttonLeft=hudButtonLeft(width);
-        String[] hudLabels={"BAG","TAL","ACH","SND","TOWN"};
-        for(int i=0;i<hudLabels.length;i++) drawHudButton(g,hudLabels[i],i,buttonLeft+i*64,16,58,32,
-                i==0&&characterPanel==1 || i==1&&characterPanel==2 || i==2&&characterPanel==7);
-        drawOrb(g,width/2-72,height-72,29,hp/maxHp,new Color(235,82,82),"HP "+(int)hp);
-        drawOrb(g,width/2+72,height-72,29,resource/maxResource,new Color(85,150,240),"RS "+(int)resource);
-        g.setColor(new Color(12,14,22,220));g.fillRect(0,height-7,width,7);
-        g.setColor(new Color(145,95,215));g.fillRect(0,height-6,(int)(width*Math.max(0f,Math.min(1f,xp/(float)nextXp))),5);
-        drawMiniMap(g);
-        if (waveBanner > 0f) {
-            g.setFont(new Font("Dialog", Font.BOLD, 22)); g.setColor(new Color(245, 200, 125));
-            centered(g, banner, 54, 22, new Color(245, 200, 125));
-        }
+    }
+
+    private void centeredAt(Graphics2D g,String value,int centerX,int baseline,int size,Color color) {
+        g.setFont(new Font("Dialog",Font.BOLD,size));g.setColor(color);
+        g.drawString(value,centerX-g.getFontMetrics().stringWidth(value)/2,baseline);
     }
 
     private void saveCampaign() {

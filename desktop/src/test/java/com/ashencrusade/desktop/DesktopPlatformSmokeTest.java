@@ -244,6 +244,12 @@ public final class DesktopPlatformSmokeTest {
         require(DesktopGame.hudButtonIndex(1280,left+64+20,24)==1,"Talent HUD button hit test failed");
         require(DesktopGame.hudButtonIndex(1280,left+4*64+20,24)==4,"Town portal HUD button hit test failed");
         require(DesktopGame.hudButtonIndex(1280,left+20,60)==-1,"HUD buttons must ignore clicks outside their row");
+        require(left+5*64-6<=1280-16,"HUD buttons must stay inside the right screen margin");
+        int compactLeft=DesktopGame.hudButtonLeft(800);
+        require(compactLeft>=12 && compactLeft+5*64-6<=800-16,
+                "HUD button row must remain visible on compact desktop windows");
+        require(DesktopGame.hudButtonIndex(800,compactLeft+4*64+20,24)==4,
+                "Town HUD button must remain clickable at compact window width");
     }
 
     private static void verifiesAndroidParityMapExploration() {
