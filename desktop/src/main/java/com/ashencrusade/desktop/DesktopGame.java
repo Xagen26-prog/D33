@@ -367,6 +367,37 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         spawnEnemyAt(type,false,x,y);
     }
 
+    private float[] findBossSpawn(int[] room) {
+        float minPortalDistance = BOSS_RADIUS + 24f;
+        float minDistanceSq = minPortalDistance * minPortalDistance;
+        float bestX = Float.NaN, bestY = Float.NaN;
+        float bestDistanceSq = Float.POSITIVE_INFINITY;
+        float fallbackX = Float.NaN, fallbackY = Float.NaN;
+        float fallbackDistanceSq = -1f;
+        for (int ty = room[1] + 1; ty < room[1] + room[3] - 1; ty++) {
+            for (int tx = room[0] + 1; tx < room[0] + room[2] - 1; tx++) {
+                float x = (tx + 0.5f) * TILE;
+                float y = (ty + 0.5f) * TILE;
+                if (isBlocked(x, y, BOSS_RADIUS)) continue;
+                float dx = x - stairsX, dy = y - stairsY;
+                float distanceSq = dx * dx + dy * dy;
+                if (distanceSq > fallbackDistanceSq) {
+                    fallbackDistanceSq = distanceSq;
+                    fallbackX = x;
+                    fallbackY = y;
+                }
+                if (distanceSq >= minDistanceSq && distanceSq < bestDistanceSq) {
+                    bestDistanceSq = distanceSq;
+                    bestX = x;
+                    bestY = y;
+                }
+            }
+        }
+        if (!Float.isNaN(bestX)) return new float[]{bestX, bestY};
+        if (!Float.isNaN(fallbackX)) return new float[]{fallbackX, fallbackY};
+        return new float[]{stairsX, stairsY};
+    }
+
     private void spawnWave() {
         enemies.clear();
         loot.clearFloorDrops();
@@ -377,7 +408,8 @@ public final class DesktopGame implements DesktopGameLoop.Game {
             boolean lastRoom=roomIndex==dungeonRooms.length-1;
             if(lastRoom && bossFloor) {
                 if(audio!=null)audio.play(DesktopAudio.BOSS);
-                spawnEnemyAt(EnemyBrain.BOSS,true,stairsX-60f,stairsY-40f);
+                float[] bossSpawn=findBossSpawn(room);
+                spawnEnemyAt(EnemyBrain.BOSS,true,bossSpawn[0],bossSpawn[1]);
                 for(int i=0;i<4;i++)spawnEnemyInRoom(EnemyBrain.MELEE,room);
                 continue;
             }
