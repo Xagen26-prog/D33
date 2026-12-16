@@ -1402,24 +1402,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         if (inTown) drawTown(g, cameraX, cameraY);
         else { drawDungeonPortal(g, cameraX, cameraY, elapsed); drawDungeonStairs(g, cameraX, cameraY, elapsed); }
         for (DesktopLootSystem.Drop drop : loot.drops()) {
-            float sx = drop.x - cameraX, sy = drop.y - cameraY;
-            if (drop.kind == 3) {
-                g.setColor(new Color(88, 48, 24));
-                g.fill(new RoundRectangle2D.Float(sx-11, sy-8, 22, 16, 4, 4));
-                g.setColor(new Color(205, 151, 54));
-                g.fillRect((int)(sx-12), (int)(sy-5), 24, 4);
-                g.fillRect((int)(sx-2), (int)(sy-7), 4, 14);
-                g.setColor(new Color(255, 221, 125, 180));
-                g.draw(new Ellipse2D.Float(sx-15, sy-12, 30, 24));
-                continue;
-            } else if (drop.kind == 0) g.setColor(new Color(235, 190, 65));
-            else if (drop.kind == 1) g.setColor(new Color(90, 205, 125));
-            else {
-                int rarity = drop.item == null ? 0 : drop.item.rarity;
-                g.setColor(rarity >= 3 ? new Color(255,135,55) : (rarity == 2 ? new Color(255,215,75)
-                        : (rarity == 1 ? new Color(95,145,255) : new Color(205,205,205))));
-            }
-            g.fill(new Ellipse2D.Float(sx-6,sy-6,12,12));
+            drawWorldLootDrop(g, drop, cameraX, cameraY, elapsed);
         }
         for (GameEntities.Enemy enemy : enemies) if (!enemy.dead)
             DesktopActorRenderer.drawEnemy(g, enemy, elapsed, cameraX, cameraY);
@@ -1435,6 +1418,69 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         DesktopVfxRenderer.drawWorld(g, width, height, cameraX, cameraY, elapsed, inTown, floor,
                 playerX, playerY, enemies, playerShots, enemyShots, loot.drops());
         floatingTexts.draw(g, cameraX, cameraY);
+    }
+
+    /** Draws recognizable ground loot instead of indistinguishable colored dots. */
+    private void drawWorldLootDrop(Graphics2D g, DesktopLootSystem.Drop drop,
+                                   float cameraX, float cameraY, float time) {
+        float bob = (float) Math.sin(time * 4.2f + drop.x * 0.031f + drop.y * 0.017f) * 2.2f;
+        float sx = drop.x - cameraX, sy = drop.y - cameraY + bob;
+        if (drop.kind == 3) {
+            g.setColor(new Color(88, 48, 24));
+            g.fill(new RoundRectangle2D.Float(sx-11, sy-8, 22, 16, 4, 4));
+            g.setColor(new Color(205, 151, 54));
+            g.fillRect((int)(sx-12), (int)(sy-5), 24, 4);
+            g.fillRect((int)(sx-2), (int)(sy-7), 4, 14);
+            g.setColor(new Color(255, 221, 125, 180));
+            g.draw(new Ellipse2D.Float(sx-15, sy-12, 30, 24));
+            return;
+        }
+        if (drop.kind == 0) {
+            g.setColor(new Color(245, 190, 45, 42));
+            g.fill(new Ellipse2D.Float(sx-15, sy-15, 30, 30));
+            g.setColor(new Color(116, 72, 22));
+            g.fill(new Ellipse2D.Float(sx-7, sy-7, 14, 14));
+            g.setColor(new Color(255, 207, 66));
+            g.setStroke(new BasicStroke(2f));
+            g.draw(new Ellipse2D.Float(sx-7, sy-7, 14, 14));
+            g.drawLine(Math.round(sx-3), Math.round(sy), Math.round(sx+3), Math.round(sy));
+            g.drawLine(Math.round(sx), Math.round(sy-3), Math.round(sx), Math.round(sy+3));
+            return;
+        }
+        if (drop.kind == 1) {
+            g.setColor(new Color(70, 220, 125, 45));
+            g.fill(new Ellipse2D.Float(sx-16, sy-16, 32, 32));
+            g.setColor(new Color(24, 91, 56));
+            g.fill(new Ellipse2D.Float(sx-8, sy-8, 16, 16));
+            g.setColor(new Color(105, 245, 150));
+            g.setStroke(new BasicStroke(2f));
+            g.draw(new Ellipse2D.Float(sx-8, sy-8, 16, 16));
+            g.fillRoundRect(Math.round(sx-2), Math.round(sy-6), 4, 12, 2, 2);
+            g.fillRoundRect(Math.round(sx-6), Math.round(sy-2), 12, 4, 2, 2);
+            return;
+        }
+        int rarity = drop.item == null ? 0 : Math.max(0, Math.min(4, drop.item.rarity));
+        Color[] rarityColors = {
+                new Color(205, 205, 205), new Color(95, 205, 125),
+                new Color(95, 155, 255), new Color(190, 115, 245),
+                new Color(255, 177, 75)
+        };
+        Color glow = rarityColors[rarity];
+        g.setColor(new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), 38));
+        g.fill(new Ellipse2D.Float(sx-22, sy-22, 44, 44));
+        g.setColor(new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), 95));
+        g.setStroke(new BasicStroke(2f));
+        g.draw(new Ellipse2D.Float(sx-14, sy-14, 28, 28));
+        g.setColor(new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), 65));
+        g.drawLine(Math.round(sx), Math.round(sy-25), Math.round(sx), Math.round(sy-15));
+        drawItemIcon(g, drop.item, Math.round(sx), Math.round(sy), 11);
+        if (drop.item != null) {
+            g.setFont(new Font("Dialog", Font.BOLD, 10));
+            g.setColor(glow);
+            String name = drop.item.name == null ? "" : drop.item.name;
+            int labelWidth = g.getFontMetrics().stringWidth(name);
+            g.drawString(name, sx-labelWidth/2f, sy-19);
+        }
     }
 
     private void drawDungeonStairs(Graphics2D g,float cameraX,float cameraY,float time) {
