@@ -107,6 +107,28 @@ final class DesktopActorRenderer {
         else {cape.moveTo(x+qx*13,y-8+qy*13+bob);cape.lineTo(x-qx*13,y-8-qy*13+bob);cape.lineTo(x-fx*34+qx*flutter,y+8-fy*34+qy*flutter);}
         cape.closePath();g.setColor(cloak);g.fill(cape);
         g.setColor(new Color(0,0,0,65));g.setStroke(new BasicStroke(1.5f));g.draw(cape);
+        // Opposing arm swing and elbow joints make the walk cycle feel articulated.
+        float armSwing=walking?step*4.2f:0f;
+        float armY=y-10f+bob;
+        float lEx=x-15f-fx*1.5f-armSwing*.55f, rEx=x+15f+fx*1.5f+armSwing*.55f;
+        float lEy=y-2f+bob+step*1.2f, rEy=y-2f+bob-step*1.2f;
+        float lHx=x-17f-fx*3f-armSwing, rHx=x+17f+fx*3f+armSwing;
+        float lHy=y+1f+bob-fy*3f+step*1.5f, rHy=y+1f+bob+fy*3f-step*1.5f;
+        g.setColor(new Color(36,30,32));g.setStroke(new BasicStroke(8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.drawLine(Math.round(x-11),Math.round(armY),Math.round(lEx),Math.round(lEy));
+        g.drawLine(Math.round(lEx),Math.round(lEy),Math.round(lHx),Math.round(lHy));
+        g.drawLine(Math.round(x+11),Math.round(armY),Math.round(rEx),Math.round(rEy));
+        g.drawLine(Math.round(rEx),Math.round(rEy),Math.round(rHx),Math.round(rHy));
+        g.setColor(body);g.setStroke(new BasicStroke(5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.drawLine(Math.round(x-11),Math.round(armY),Math.round(lEx),Math.round(lEy));
+        g.drawLine(Math.round(lEx),Math.round(lEy),Math.round(lHx),Math.round(lHy));
+        g.drawLine(Math.round(x+11),Math.round(armY),Math.round(rEx),Math.round(rEy));
+        g.drawLine(Math.round(rEx),Math.round(rEy),Math.round(rHx),Math.round(rHy));
+        g.fill(new Ellipse2D.Float(lEx-2.7f,lEy-2.7f,5.4f,5.4f));
+        g.fill(new Ellipse2D.Float(rEx-2.7f,rEy-2.7f,5.4f,5.4f));
+        g.setColor(new Color(224,180,140));
+        g.fill(new Ellipse2D.Float(lHx-3.2f,lHy-3.2f,6.4f,6.4f));
+        g.fill(new Ellipse2D.Float(rHx-3.2f,rHy-3.2f,6.4f,6.4f));
         g.setColor(body);g.fill(new Ellipse2D.Float(x-16,y-22+bob,32,32));
         g.setColor(dark);g.fill(new ArcShape(x-16,y-6+bob,32,16,0,180).shape());
         g.setColor(dark);g.setStroke(new BasicStroke(2.5f));g.draw(new Ellipse2D.Float(x-16,y-22+bob,32,32));
