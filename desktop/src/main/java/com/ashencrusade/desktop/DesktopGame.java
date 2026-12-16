@@ -1587,13 +1587,26 @@ public final class DesktopGame implements DesktopGameLoop.Game {
     }
 
     private void drawPauseMenu(Graphics2D g) {
-        g.setColor(new Color(0,0,0,185));g.fillRect(0,0,width,height);
-        centered(g,"ПАУЗА",height/2-56,34,Color.WHITE);
+        java.awt.Composite original=g.getComposite();
+        g.setColor(new Color(3,5,10,205));g.fillRect(0,0,width,height);
+        int panelW=Math.min(390,width-36),panelH=286;
+        int panelX=(width-panelW)/2,panelY=(height-panelH)/2;
+        g.setColor(new Color(10,14,23,245));g.fillRoundRect(panelX,panelY,panelW,panelH,20,20);
+        g.setStroke(new BasicStroke(2f));g.setColor(new Color(190,145,85,220));
+        g.drawRoundRect(panelX,panelY,panelW,panelH,20,20);
+        g.setColor(new Color(255,215,150,28));
+        g.fillRoundRect(panelX+12,panelY+12,panelW-24,48,12,12);
+        centered(g,"ПАУЗА",height/2-80,30,new Color(255,230,185));
+        centered(g,"Путешествие приостановлено",height/2-53,12,new Color(175,188,207));
         int left=width/2-126,top=height/2-10;
         drawActionButton(g,"ПРОДОЛЖИТЬ",left,top,252,34);
         drawActionButton(g,audio!=null&&audio.isMuted()?"ВКЛЮЧИТЬ ЗВУК":"ВЫКЛЮЧИТЬ ЗВУК",left,top+44,252,34);
         drawActionButton(g,"ВЕРНУТЬСЯ В ГОРОД",left,top+88,252,34);
         drawActionButton(g,"В ГЛАВНОЕ МЕНЮ",left,top+132,252,34);
+        g.setFont(new Font("Dialog",Font.PLAIN,10));g.setColor(new Color(150,162,181));
+        String hint="ESC — продолжить";
+        g.drawString(hint,(width-g.getFontMetrics().stringWidth(hint))/2,panelY+panelH-13);
+        g.setComposite(original);
     }
 
     private void drawHudIcon(Graphics2D g,int id,int cx,int cy,Color color) {
