@@ -1256,18 +1256,57 @@ final class Renderer {
                     c.drawLine(4f,-12f,4f,12f,stroke);
                 }
                 c.restoreToCount(save);
-            } else if (slot == 1) { // helmet crest
-                rect.set(x + fx * 3f - 5f, y - 39f + bob, x + fx * 3f + 5f, y - 30f + bob);
-                c.drawOval(rect, fill);
-                c.drawLine(x + fx * 3f, y - 39f + bob, x + fx * 3f, y - 46f + bob, stroke);
-            } else if (slot == 2) { // chest plate
-                rect.set(x - 9f, y - 16f + bob, x + 9f, y - 2f + bob);
-                c.drawRoundRect(rect, 4f, 4f, fill);
-                c.drawRoundRect(rect, 4f, 4f, stroke);
-                c.drawLine(x, y - 14f + bob, x, y - 4f + bob, stroke);
-            } else if (slot == 3) { // greaves / boot cuffs
-                c.drawRect(x - 11f, y + 3f, x - 3f, y + 6f, fill);
-                c.drawRect(x + 3f, y + 3f, x + 11f, y + 6f, fill);
+            } else if (slot == 1) { // full helmet with brow, cheek guards and a key-shaped crest
+                float hx = x + fx * 3f, hy = y - 24f + bob + fy * 2f;
+                rect.set(hx - 11f, hy - 12f, hx + 11f, hy + 8f);
+                c.drawArc(rect, 180f, 180f, true, fill);
+                rect.set(hx - 10f, hy - 3f, hx + 10f, hy + 9f);
+                c.drawRoundRect(rect, 3f, 3f, fill);
+                c.drawRoundRect(rect, 3f, 3f, stroke);
+                stroke.setStrokeWidth(2f);
+                c.drawLine(hx - 8f, hy + 1f, hx + 8f, hy + 1f, stroke);
+                c.drawLine(hx - 8f, hy + 3f, hx - 6f, hy + 8f, stroke);
+                c.drawLine(hx + 8f, hy + 3f, hx + 6f, hy + 8f, stroke);
+                int helmStyle = Math.floorMod(key, 3);
+                if (helmStyle == 0) {
+                    c.drawLine(hx, hy - 11f, hx, hy - 19f, stroke);
+                    c.drawLine(hx - 4f, hy - 16f, hx + 4f, hy - 16f, stroke);
+                } else if (helmStyle == 1) {
+                    rect.set(hx - 3f, hy - 18f, hx + 3f, hy - 7f);
+                    c.drawOval(rect, fill);
+                } else {
+                    c.drawLine(hx - 7f, hy - 10f, hx, hy - 16f, stroke);
+                    c.drawLine(hx, hy - 16f, hx + 7f, hy - 10f, stroke);
+                }
+            } else if (slot == 2) { // shaped cuirass, shoulder plates and visible gauntlets
+                path.reset();
+                path.moveTo(x - 10f, y - 17f + bob); path.lineTo(x - 5f, y - 19f + bob);
+                path.lineTo(x + 5f, y - 19f + bob); path.lineTo(x + 10f, y - 17f + bob);
+                path.lineTo(x + 8f, y - 3f + bob); path.lineTo(x, y + 1f + bob);
+                path.lineTo(x - 8f, y - 3f + bob); path.close();
+                c.drawPath(path, fill); c.drawPath(path, stroke);
+                stroke.setStrokeWidth(1.8f);
+                c.drawLine(x, y - 16f + bob, x, y - 2f + bob, stroke);
+                c.drawLine(x - 7f, y - 10f + bob, x + 7f, y - 10f + bob, stroke);
+                for (int side : new int[]{-1, 1}) {
+                    float gx = x + side * 15f, gy = y - 1f + bob;
+                    rect.set(gx - 3.5f, gy - 4f, gx + 3.5f, gy + 4f);
+                    c.drawRoundRect(rect, 2f, 2f, fill); c.drawRoundRect(rect, 2f, 2f, stroke);
+                    c.drawLine(gx - 2f, gy + 1f, gx + 2f, gy + 1f, stroke);
+                    float sx = x + side * 11f, sy = y - 15f + bob;
+                    c.drawCircle(sx, sy, 4.5f, fill); c.drawCircle(sx, sy, 4.5f, stroke);
+                }
+            } else if (slot == 3) { // shaped greaves and boots, not just narrow cuffs
+                for (int side : new int[]{-1, 1}) {
+                    float bx = x + side * 7f;
+                    path.reset();
+                    path.moveTo(bx - 4f, y + 2f); path.lineTo(bx + 4f, y + 2f);
+                    path.lineTo(bx + 4f, y + 11f); path.lineTo(bx + 7f, y + 13f);
+                    path.lineTo(bx - 5f, y + 13f); path.lineTo(bx - 4f, y + 9f);
+                    path.close();
+                    c.drawPath(path, fill); c.drawPath(path, stroke);
+                    c.drawLine(bx - 3f, y + 5f, bx + 3f, y + 5f, stroke);
+                }
             } else if (slot == 4) { // ring glint on weapon hand
                 c.drawCircle(x + fx * 15f - fy * 3f, y - 1f + fy * 15f, 3f, stroke);
             } else { // amulet at the collar
