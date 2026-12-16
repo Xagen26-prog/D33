@@ -145,7 +145,9 @@ final class DesktopActorRenderer {
         if(heroClass==0){g.setColor(new Color(107,119,143));g.fill(new ArcShape(hx-10,hy-10,20,20,180,180).shape());g.setColor(new Color(168,180,204));g.fill(new Rectangle2D.Float(hx-10,hy-2,20,3));g.setColor(new Color(192,48,48));Path2D.Float plume=new Path2D.Float();plume.moveTo(hx-2,hy-10);plume.quadTo(hx-4-flutter*.3f,hy-20,hx-11-flutter,hy-14);plume.lineTo(hx-1,hy-8);plume.closePath();g.fill(plume);}
         else if(heroClass==1){g.setColor(new Color(34,48,110));Path2D.Float hat=new Path2D.Float();hat.moveTo(hx-13,hy-3);hat.lineTo(hx+13,hy-3);hat.lineTo(hx+3+flutter*.4f,hy-30);hat.closePath();g.fill(hat);g.setColor(new Color(255,210,74));g.fill(new Ellipse2D.Float(hx,hy-15,4,4));}
         else {g.setColor(new Color(47,90,42));g.fill(new ArcShape(hx-12,hy-12,24,22,180,180).shape());g.setColor(new Color(232,216,160));g.fill(new Rectangle2D.Float(hx+4,hy-19,3,10));}
-        drawWeapon(g,x,y-6+bob,heroClass,angle,attack,time);
+        if (equipmentVisualKeys == null || equipmentVisualKeys.length == 0 || equipmentVisualKeys[0] == 0) {
+            drawWeapon(g,x,y-6+bob,heroClass,angle,attack,time);
+        }
         drawForgeDetails(g,x,y,fx,fy,bob,time,forge,equipmentVisualKeys,equipmentRarities);
         if(hurt){g.setColor(new Color(255,0,0,80));g.fill(new Ellipse2D.Float(x-18,y-22+bob,36,36));}
         if(dashing){g.setColor(new Color(176,196,255,90));g.fill(new Ellipse2D.Float(x-23,y-20,32,32));}
