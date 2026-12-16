@@ -1879,7 +1879,7 @@ public final class DesktopGame implements DesktopGameLoop.Game {
         }
         if(item!=null&&item.sockets>0) {
             for(int k=0;k<Math.min(2,item.sockets);k++) {
-                int gem=item.gem[k];
+                int gem=item.gems[k];
                 Color gemColor=gem>0?new Color[]{new Color(225,75,75),new Color(90,195,115),
                         new Color(90,145,235),new Color(220,185,75)}[Math.max(0,Math.min(3,(gem-1)/3))]
                         :new Color(100,105,118);
@@ -1992,6 +1992,16 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                 return;
             }
         }
+    }
+
+    private int characterPanelWidth() {
+        int preferred = characterPanel == 1 ? 940 : 820;
+        return Math.max(360, Math.min(preferred, width - 32));
+    }
+
+    private int characterPanelHeight() {
+        int preferred = characterPanel == 1 ? 640 : 560;
+        return Math.max(300, Math.min(preferred, height - 40));
     }
 
     private void drawCharacterPanel(Graphics2D g) {
