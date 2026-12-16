@@ -2053,10 +2053,24 @@ final class Renderer {
             float cw = g.cardW(), l = g.cardCx(i) - cw / 2, t = g.cardT(), h = g.cardH();
             panel(c, l, t, cw, h);
             c.save();
-            c.translate(g.cardCx(i), t + 74 * d);
-            c.scale(d * 1.7f, d * 1.7f);
-            drawHero(c, 0, 0, i, 1, 0.35f, -1f, (float) Math.sin(time * 3 + i) * 1.5f, false, false);
-            c.restore();
+            try {
+                c.translate(g.cardCx(i), t + 74 * d);
+                c.scale(d * 1.7f, d * 1.7f);
+                drawHero(c, 0, 0, i, 1, 0.35f, -1f, (float) Math.sin(time * 3 + i) * 1.5f, false, false);
+            } catch (RuntimeException | LinkageError previewError) {
+                // A cosmetic preview must never prevent starting a new campaign.
+                // Keep a simple class-colored silhouette if a device cannot render
+                // an optional procedural character detail.
+                fill.setColor(i == 0 ? 0xFF8F9BB3 : (i == 1 ? 0xFF3A4FA0 : 0xFF5B7A3C));
+                c.drawCircle(0, -8, 17, fill);
+                fill.setColor(0xFFE0B48C);
+                c.drawCircle(0, -29, 9, fill);
+                stroke.setColor(0xFFD8B878);
+                stroke.setStrokeWidth(3f);
+                c.drawLine(13, -8, 31, -27, stroke);
+            } finally {
+                c.restore();
+            }
             text(c, GameView.CLASS_NAME[i], g.cardCx(i), t + 134 * d, 16 * d, GameView.RES_TOP[i], 1f, true);
             text(c, GameView.CLASS_DESC1[i], g.cardCx(i), t + 150 * d, 10 * d, 0xFFCCCCCC, 1f, true);
             text(c, GameView.CLASS_DESC2[i], g.cardCx(i), t + 163 * d, 10 * d, 0xFFAAAAAA, 1f, true);
