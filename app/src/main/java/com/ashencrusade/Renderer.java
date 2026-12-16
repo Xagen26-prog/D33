@@ -14,6 +14,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.util.Log;
 
 import com.ashencrusade.GameView.Enemy;
 import com.ashencrusade.GameView.FText;
@@ -233,7 +234,12 @@ final class Renderer {
 
     void shadow(Canvas c, float x, float y, float r) {
         rect2.set(x - r, y - r * 0.38f, x + r, y + r * 0.38f);
-        c.drawBitmap(Gfx.shadow, null, rect2, bmpP);
+        if (Gfx.shadow != null && !Gfx.shadow.isRecycled()) {
+            c.drawBitmap(Gfx.shadow, null, rect2, bmpP);
+        } else {
+            fill.setColor(0x55000000);
+            c.drawOval(rect2, fill);
+        }
     }
 
     void glow(Canvas c, int idx, float x, float y, float r, int alpha) {
@@ -2296,16 +2302,9 @@ final class Renderer {
                 c.scale(d * 1.7f, d * 1.7f);
                 drawHero(c, 0, 0, i, 1, 0.35f, -1f, (float) Math.sin(time * 3 + i) * 1.5f, false, false);
             } catch (RuntimeException | LinkageError previewError) {
-                // A cosmetic preview must never prevent starting a new campaign.
-                // Keep a simple class-colored silhouette if a device cannot render
-                // an optional procedural character detail.
-                fill.setColor(i == 0 ? 0xFF8F9BB3 : (i == 1 ? 0xFF3A4FA0 : 0xFF5B7A3C));
-                c.drawCircle(0, -8, 17, fill);
-                fill.setColor(0xFFE0B48C);
-                c.drawCircle(0, -29, 9, fill);
-                stroke.setColor(0xFFD8B878);
-                stroke.setStrokeWidth(3f);
-                c.drawLine(13, -8, 31, -27, stroke);
+                // Never hide a broken preview behind the old two-circle placeholder.
+                Log.e("AshenCrusade", "Hero preview failed for class " + i, previewError);
+                drawHumanPreviewFallback(c, i);
             } finally {
                 c.restore();
             }
@@ -2316,6 +2315,121 @@ final class Renderer {
             text(c, "Resource: " + GameView.RES_NAME[i], g.cardCx(i), t + 191 * d, 9.5f * d, 0xFF888888, 1f, true);
         }
         text(c, "Tap a hero to begin", W / 2f, g.cardT() + g.cardH() + 28 * d, 14 * d, 0xFFFFFFFF, 1f, true);
+    }
+
+    /** Independent, class-shaped human fallback used only if the detailed renderer fails. */
+    void drawHumanPreviewFallback(Canvas c, int cl) {
+        int armor = cl == 0 ? 0xFF65758E : (cl == 1 ? 0xFF344A82 : 0xFF52633D);
+        int trim = cl == 0 ? 0xFFD7C28A : (cl == 1 ? 0xFF8DBCE0 : 0xFFC39A62);
+        int leather = cl == 1 ? 0xFF34243D : 0xFF493326;
+        int skin = 0xFFE0B48C;
+        int hair = cl == 0 ? 0xFF4A3025 : (cl == 1 ? 0xFF25202A : 0xFF593A24);
+
+        // Separate boots and legs, with class-specific stance.
+        stroke.setStrokeCap(Paint.Cap.ROUND);
+        stroke.setStrokeWidth(7f);
+        stroke.setColor(0xFF17151A);
+        c.drawLine(-6, 1, -9, 14, stroke);
+        c.drawLine(6, 1, 9, 14, stroke);
+        stroke.setStrokeWidth(5f);
+        stroke.setColor(armor);
+        c.drawLine(-6, 1, -9, 12, stroke);
+        c.drawLine(6, 1, 9, 12, stroke);
+        fill.setColor(0xFF211B1B);
+        c.drawRoundRect(-14, 11, -3, 16, 2, 2, fill);
+        c.drawRoundRect(3, 11, 14, 16, 2, 2, fill);
+
+        // Arms are articulated and visibly separated from the torso.
+        stroke.setColor(0xFF211B1B);
+        stroke.setStrokeWidth(cl == 0 ? 8f : 6f);
+        c.drawLine(-10, -13, -17, -2, stroke);
+        c.drawLine(10, -13, 17, -2, stroke);
+        stroke.setColor(cl == 0 ? armor : leather);
+        stroke.setStrokeWidth(cl == 0 ? 5.5f : 4.5f);
+        c.drawLine(-10, -13, -17, -2, stroke);
+        c.drawLine(10, -13, 17, -2, stroke);
+        fill.setColor(skin);
+        c.drawCircle(-17, -2, 2.8f, fill);
+        c.drawCircle(17, -2, 2.8f, fill);
+
+        // Different torso silhouettes: plate, long robe and fitted leather.
+        fill.setColor(cl == 0 ? armor : (cl == 1 ? 0xFF303D72 : leather));
+        path.reset();
+        if (cl == 0) {
+            path.moveTo(-13, -19); path.lineTo(13, -19); path.lineTo(10, -2);
+            path.lineTo(7, 5); path.lineTo(-7, 5); path.lineTo(-10, -2);
+        } else if (cl == 1) {
+            path.moveTo(-10, -19); path.lineTo(10, -19); path.lineTo(14, 8);
+            path.lineTo(9, 12); path.lineTo(-9, 12); path.lineTo(-14, 8);
+        } else {
+            path.moveTo(-11, -18); path.lineTo(11, -18); path.lineTo(8, -2);
+            path.lineTo(11, 6); path.lineTo(-11, 6); path.lineTo(-8, -2);
+        }
+        path.close();
+        c.drawPath(path, fill);
+        stroke.setColor(0xFF17151A);
+        stroke.setStrokeWidth(1.8f);
+        c.drawPath(path, stroke);
+        stroke.setColor(trim);
+        stroke.setStrokeWidth(2f);
+        c.drawLine(-8, -12, 8, -12, stroke);
+        c.drawLine(-7, -4, 7, -4, stroke);
+        fill.setColor(trim);
+        c.drawRect(-2, 1, 2, 5, fill);
+
+        // Neck, head, facial features and class-specific headgear.
+        fill.setColor(skin);
+        c.drawRect(-3, -23, 3, -18, fill);
+        c.drawOval(-8, -39, 8, -22, fill);
+        fill.setColor(hair);
+        if (cl == 0) {
+            rect.set(-9, -41, 9, -25);
+            c.drawArc(rect, 180, 180, true, fill);
+            fill.setColor(armor);
+            path.reset(); path.moveTo(-10, -29); path.lineTo(-8, -42);
+            path.lineTo(0, -45); path.lineTo(8, -42); path.lineTo(10, -29);
+            path.close(); c.drawPath(path, fill);
+            fill.setColor(trim); c.drawRect(-9, -31, 9, -28, fill);
+        } else if (cl == 1) {
+            path.reset(); path.moveTo(-10, -30); path.lineTo(-8, -41);
+            path.lineTo(0, -47); path.lineTo(8, -41); path.lineTo(10, -30);
+            path.close(); c.drawPath(path, fill);
+            fill.setColor(trim); c.drawCircle(0, -36, 2, fill);
+        } else {
+            rect.set(-10, -42, 10, -24);
+            c.drawArc(rect, 180, 180, true, fill);
+            fill.setColor(leather);
+            c.drawRect(-10, -31, -7, -22, fill);
+            c.drawRect(7, -31, 10, -22, fill);
+        }
+        fill.setColor(0xFF241A18);
+        c.drawCircle(-3, -31, 0.9f, fill);
+        c.drawCircle(3, -31, 0.9f, fill);
+        stroke.setColor(0xFF704438);
+        stroke.setStrokeWidth(0.8f);
+        c.drawLine(-2, -26, 2, -26, stroke);
+
+        // Readable weapon silhouettes make the three roles distinct.
+        stroke.setStrokeCap(Paint.Cap.ROUND);
+        if (cl == 0) {
+            stroke.setColor(0xFF5A3920); stroke.setStrokeWidth(4f);
+            c.drawLine(19, -4, 30, -29, stroke);
+            stroke.setColor(0xFFDCE4EF); stroke.setStrokeWidth(3f);
+            c.drawLine(19, -4, 30, -29, stroke);
+            stroke.setColor(trim); stroke.setStrokeWidth(3f);
+            c.drawLine(16, -10, 23, -7, stroke);
+        } else if (cl == 1) {
+            stroke.setColor(0xFF79542F); stroke.setStrokeWidth(3f);
+            c.drawLine(18, -3, 21, -32, stroke);
+            fill.setColor(0xFF62C8F2); c.drawCircle(21, -34, 4, fill);
+            fill.setColor(0x99A8E8FF); c.drawCircle(21, -34, 7, fill);
+        } else {
+            stroke.setColor(0xFF79542F); stroke.setStrokeWidth(3f);
+            rect.set(14, -23, 34, -3);
+            c.drawArc(rect, 265, 190, false, stroke);
+            stroke.setColor(0xFFE6DCCB); stroke.setStrokeWidth(1.5f);
+            c.drawLine(17, -4, 31, -22, stroke);
+        }
     }
 
     void drawDead(Canvas c) {
