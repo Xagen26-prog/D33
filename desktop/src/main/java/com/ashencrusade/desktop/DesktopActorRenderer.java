@@ -72,7 +72,7 @@ final class DesktopActorRenderer {
                     Math.round(x + 24), Math.round(y + 8 + bob),
                     frame * 32, direction * 32, frame * 32 + 32, direction * 32 + 32, null);
             drawWeapon(g, x, y - 6 + bob, heroClass, angle, attack, time);
-            drawForgeDetails(g, x, y, fx, fy, bob, time, forge);
+            drawForgeDetails(g, x, y, fx, fy, bob, time, forge, equipmentVisualKeys, equipmentRarities);
             if (hurt) { g.setColor(new Color(255,0,0,80)); g.fill(new Ellipse2D.Float(x-18,y-22+bob,36,36)); }
             if (dashing) { g.setColor(new Color(176,196,255,90)); g.fill(new Ellipse2D.Float(x-23,y-20,32,32)); }
             if (invulnerable) { g.setColor(new Color(112,184,255,170)); g.setStroke(new BasicStroke(2)); g.draw(new Ellipse2D.Float(x-25,y-29,50,50)); }
@@ -130,7 +130,8 @@ final class DesktopActorRenderer {
 
     /** Applies the shared CharacterForge recipe as layered cosmetic details. */
     private static void drawForgeDetails(Graphics2D g, float x, float y, float fx, float fy,
-                                         float bob, float time, CharacterForge.Appearance a) {
+                                         float bob, float time, CharacterForge.Appearance a,
+                                         int[] equipmentKeys, int[] equipmentRarities) {
         float shoulder = 15f * a.shoulderWidth;
         Color primary = new Color(a.primaryColor);
         Color secondary = new Color(a.secondaryColor);
@@ -203,6 +204,47 @@ final class DesktopActorRenderer {
             g.setColor(new Color(a.accentColor));
             g.fill(new Ellipse2D.Float(x - 2f * pulse, y - 25f + bob - 2f * pulse,
                     4f * pulse, 4f * pulse));
+        }
+        drawEquippedDetails(g, x, y, fx, fy, bob, equipmentKeys, equipmentRarities);
+    }
+
+    /** Slot-specific gear silhouettes, mirrored by the Android renderer. */
+    private static void drawEquippedDetails(Graphics2D g, float x, float y, float fx, float fy,
+                                            float bob, int[] keys, int[] rarities) {
+        if (keys == null) return;
+        for (int slot = 0; slot < Math.min(6, keys.length); slot++) {
+            int key = keys[slot];
+            if (key == 0) continue;
+            Color color = new Color(key & 0x00FFFFFF);
+            int rarity = rarities != null && slot < rarities.length ? rarities[slot] : 0;
+            Color trim = rarity >= CharacterForge.LEGENDARY ? new Color(255,214,107)
+                    : rarity >= CharacterForge.EPIC ? new Color(184,140,255) : new Color(183,199,216);
+            g.setColor(color);
+            if (slot == 0) { // weapon pommel / guard
+                float wx=x+fx*18f, wy=y-6f+bob+fy*18f, radius=4f+rarity*.5f;
+                g.fill(new Ellipse2D.Float(wx-radius,wy-radius,radius*2,radius*2));
+                g.setColor(trim); g.setStroke(new BasicStroke(rarity>=2?2.4f:1.3f));
+                g.draw(new Ellipse2D.Float(wx-radius,wy-radius,radius*2,radius*2));
+            } else if (slot == 1) { // helmet crest
+                float hx=x+fx*3f;
+                g.fill(new Ellipse2D.Float(hx-5f,y-39f+bob,10f,9f));
+                g.setColor(trim); g.setStroke(new BasicStroke(2f));
+                g.drawLine(Math.round(hx),Math.round(y-39f+bob),Math.round(hx),Math.round(y-46f+bob));
+            } else if (slot == 2) { // chest plate
+                g.fill(new RoundRectangle2D.Float(x-9f,y-16f+bob,18f,14f,4f,4f));
+                g.setColor(trim); g.setStroke(new BasicStroke(1.3f));
+                g.drawLine(Math.round(x),Math.round(y-14f+bob),Math.round(x),Math.round(y-4f+bob));
+            } else if (slot == 3) { // greaves / boot cuffs
+                g.fill(new Rectangle2D.Float(x-11f,y+3f,8f,3f));
+                g.fill(new Rectangle2D.Float(x+3f,y+3f,8f,3f));
+            } else if (slot == 4) { // ring glint
+                g.setColor(trim); g.setStroke(new BasicStroke(2f));
+                g.draw(new Ellipse2D.Float(x+fx*15f-fy*3f-3f,y-1f+fy*15f-3f,6f,6f));
+            } else { // amulet
+                g.fill(new Ellipse2D.Float(x+fx*2f-3.2f,y-6f+bob-3.2f,6.4f,6.4f));
+                g.setColor(trim); g.setStroke(new BasicStroke(1.5f));
+                g.draw(new Ellipse2D.Float(x+fx*2f-3.2f,y-6f+bob-3.2f,6.4f,6.4f));
+            }
         }
     }
 
