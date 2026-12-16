@@ -30,6 +30,7 @@ public final class DesktopPlatformSmokeTest {
         verifiesPersistentPreferences();
         verifiesPortableSaveCodec();
         verifiesDesktopCampaignProgression();
+        verifiesAndroidParityResumeVitals();
         verifiesSharedBiomeFloorProgression();
         verifiesAndroidParityPortalFloorSelection();
         verifiesAndroidParityStairGating();
@@ -1099,6 +1100,36 @@ public final class DesktopPlatformSmokeTest {
         require(texts.size() == 0, "Expired floating damage label was not removed");
         for (int i = 0; i < 100; i++) texts.add(i, i, "1", 0xFFFFFFFF, 12f);
         require(texts.size() <= 72, "Floating damage labels exceeded their memory bound");
+    }
+
+    private static void verifiesAndroidParityResumeVitals() {
+        Canvas canvas = new Canvas();
+        DesktopInput input = new DesktopInput();
+        input.attach(canvas);
+        DesktopSaveStore saves = new DesktopSaveStore();
+        saves.putBoolean("desktop-campaign-started", true);
+        saves.putInt("desktop-campaign-floor", 8);
+        saves.putInt("desktop-campaign-level", 3);
+        saves.putInt("desktop-campaign-gold", 245);
+        saves.putFloat("desktop-campaign-hp", 13f);
+        saves.putFloat("desktop-campaign-resource", 76f);
+
+        DesktopGame game = new DesktopGame(input, saves);
+        input.keyPressed(new KeyEvent(canvas, KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, (char) 10));
+        game.update(1f / 60f);
+
+        require(game.isPlaying(), "Continue must resume the saved Windows campaign");
+        require(Math.abs(game.currentHealth() - game.maximumHealth()) < 0.0001f,
+                "Resumed Windows campaign must restore full health like Android");
+        require(Math.abs(game.currentResource()) < 0.0001f,
+                "Resumed Windows campaign must reset resource like Android");
+        require(saves.getInt("desktop-campaign-floor", -1) == 8,
+                "Restoring Android-parity vitals must preserve the saved floor");
+        require(saves.getInt("desktop-campaign-level", -1) == 3,
+                "Restoring Android-parity vitals must preserve the saved level");
+        require(saves.getInt("desktop-campaign-gold", -1) == 245,
+                "Restoring Android-parity vitals must preserve saved gold");
     }
 
     private static void verifiesDesktopGameLaunchAndRender() {
