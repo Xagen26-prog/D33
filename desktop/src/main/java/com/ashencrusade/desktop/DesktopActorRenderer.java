@@ -244,18 +244,46 @@ final class DesktopActorRenderer {
                     weapon.setColor(trim); weapon.setStroke(new BasicStroke(1.2f)); weapon.drawLine(4,-12,4,12);
                 }
                 weapon.dispose();
-            } else if (slot == 1) { // helmet crest
-                float hx=x+fx*3f;
-                g.fill(new Ellipse2D.Float(hx-5f,y-39f+bob,10f,9f));
-                g.setColor(trim); g.setStroke(new BasicStroke(2f));
-                g.drawLine(Math.round(hx),Math.round(y-39f+bob),Math.round(hx),Math.round(y-46f+bob));
-            } else if (slot == 2) { // chest plate
-                g.fill(new java.awt.geom.RoundRectangle2D.Float(x-9f,y-16f+bob,18f,14f,4f,4f));
-                g.setColor(trim); g.setStroke(new BasicStroke(1.3f));
-                g.drawLine(Math.round(x),Math.round(y-14f+bob),Math.round(x),Math.round(y-4f+bob));
-            } else if (slot == 3) { // greaves / boot cuffs
-                g.fill(new Rectangle2D.Float(x-11f,y+3f,8f,3f));
-                g.fill(new Rectangle2D.Float(x+3f,y+3f,8f,3f));
+            } else if (slot == 1) { // full helmet with brow, cheek guards and a key-shaped crest
+                float hx=x+fx*3f, hy=y-24f+bob+fy*2f;
+                g.fill(new java.awt.geom.Arc2D.Float(hx-11f,hy-12f,22f,20f,0f,180f,java.awt.geom.Arc2D.PIE));
+                g.fill(new java.awt.geom.RoundRectangle2D.Float(hx-10f,hy-3f,20f,12f,6f,6f));
+                g.setColor(trim); g.setStroke(new BasicStroke(1.6f));
+                g.draw(new java.awt.geom.RoundRectangle2D.Float(hx-10f,hy-3f,20f,12f,6f,6f));
+                g.drawLine(Math.round(hx-8f),Math.round(hy+1f),Math.round(hx+8f),Math.round(hy+1f));
+                g.drawLine(Math.round(hx-8f),Math.round(hy+3f),Math.round(hx-6f),Math.round(hy+8f));
+                g.drawLine(Math.round(hx+8f),Math.round(hy+3f),Math.round(hx+6f),Math.round(hy+8f));
+                int helmStyle=Math.floorMod(key,3);
+                if(helmStyle==0){g.drawLine(Math.round(hx),Math.round(hy-11f),Math.round(hx),Math.round(hy-19f));g.drawLine(Math.round(hx-4f),Math.round(hy-16f),Math.round(hx+4f),Math.round(hy-16f));}
+                else if(helmStyle==1){g.fill(new Ellipse2D.Float(hx-3f,hy-18f,6f,11f));}
+                else{g.drawLine(Math.round(hx-7f),Math.round(hy-10f),Math.round(hx),Math.round(hy-16f));g.drawLine(Math.round(hx),Math.round(hy-16f),Math.round(hx+7f),Math.round(hy-10f));}
+            } else if (slot == 2) { // shaped cuirass, shoulder plates and visible gauntlets
+                Path2D.Float plate=new Path2D.Float();
+                plate.moveTo(x-10f,y-17f+bob); plate.lineTo(x-5f,y-19f+bob);
+                plate.lineTo(x+5f,y-19f+bob); plate.lineTo(x+10f,y-17f+bob);
+                plate.lineTo(x+8f,y-3f+bob); plate.lineTo(x,y+1f+bob);
+                plate.lineTo(x-8f,y-3f+bob); plate.closePath();
+                g.fill(plate); g.setColor(trim); g.setStroke(new BasicStroke(1.5f)); g.draw(plate);
+                g.drawLine(Math.round(x),Math.round(y-16f+bob),Math.round(x),Math.round(y-2f+bob));
+                g.drawLine(Math.round(x-7f),Math.round(y-10f+bob),Math.round(x+7f),Math.round(y-10f+bob));
+                for(int side:new int[]{-1,1}){
+                    float gx=x+side*15f, gy=y-1f+bob;
+                    g.fill(new java.awt.geom.RoundRectangle2D.Float(gx-3.5f,gy-4f,7f,8f,4f,4f));
+                    g.setColor(trim); g.draw(new java.awt.geom.RoundRectangle2D.Float(gx-3.5f,gy-4f,7f,8f,4f,4f));
+                    g.drawLine(Math.round(gx-2f),Math.round(gy+1f),Math.round(gx+2f),Math.round(gy+1f));
+                    float sx=x+side*11f, sy=y-15f+bob;
+                    g.draw(new Ellipse2D.Float(sx-4.5f,sy-4.5f,9f,9f));
+                }
+            } else if (slot == 3) { // shaped greaves and boots
+                for(int side:new int[]{-1,1}){
+                    float bx=x+side*7f;
+                    Path2D.Float boot=new Path2D.Float();
+                    boot.moveTo(bx-4f,y+2f); boot.lineTo(bx+4f,y+2f);
+                    boot.lineTo(bx+4f,y+11f); boot.lineTo(bx+7f,y+13f);
+                    boot.lineTo(bx-5f,y+13f); boot.lineTo(bx-4f,y+9f); boot.closePath();
+                    g.fill(boot); g.setColor(trim); g.setStroke(new BasicStroke(1.3f)); g.draw(boot);
+                    g.drawLine(Math.round(bx-3f),Math.round(y+5f),Math.round(bx+3f),Math.round(y+5f));
+                }
             } else if (slot == 4) { // ring glint
                 g.setColor(trim); g.setStroke(new BasicStroke(2f));
                 g.draw(new Ellipse2D.Float(x+fx*15f-fy*3f-3f,y-1f+fy*15f-3f,6f,6f));
