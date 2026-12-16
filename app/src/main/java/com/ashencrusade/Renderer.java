@@ -836,7 +836,7 @@ final class Renderer {
         int[] gearVisualKeys = new int[g.equip.length];
         int[] gearRarities = new int[g.equip.length];
         for (int slot = 0; slot < g.equip.length; slot++) {
-            GameEntities.Item item = g.equip[slot];
+            Item item = g.equip[slot];
             if (item != null) {
                 int nameKey = item.name == null ? 0 : item.name.hashCode();
                 gearVisualKeys[slot] = nameKey ^ (item.setId * 0x45D9F3B)
