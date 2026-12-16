@@ -864,6 +864,7 @@ final class Renderer {
             float ey = y - 6 + bob + (float) Math.sin(weaponAngle) * 47f;
             stroke.setColor(0xFF49301E); stroke.setStrokeWidth(5f); c.drawLine(bx, by, ex, ey, stroke);
             stroke.setColor(0xFFD8B878); stroke.setStrokeWidth(2.5f); c.drawLine(bx, by, ex, ey, stroke);
+            drawForgeDetails(c, x, y, fx, fy, bob, forge, gearVisualKeys, gearRarities);
             if (dash) { fill.setColor(0x55B0C4FF); c.drawCircle(x - fx * 20, y - fy * 20, 16, fill); }
             return;
         }
@@ -1126,10 +1127,39 @@ final class Renderer {
             stroke.setColor(rarity >= CharacterForge.LEGENDARY ? 0xFFFFD66B
                     : rarity >= CharacterForge.EPIC ? 0xFFB88CFF : 0xFFB7C7D8);
             stroke.setStrokeWidth(rarity >= CharacterForge.EPIC ? 2.4f : 1.3f);
-            if (slot == 0) { // weapon pommel / guard accent
+            if (slot == 0) { // individual weapon silhouette: sword, axe, staff or bow
                 float wx = x + fx * 18f, wy = y - 6f + bob + fy * 18f;
-                c.drawCircle(wx, wy, 4f + rarity * .5f, fill);
-                c.drawCircle(wx, wy, 4f + rarity * .5f, stroke);
+                int save = c.save();
+                c.translate(wx, wy);
+                c.rotate((float)Math.toDegrees(Math.atan2(fy, fx)));
+                int style = Math.floorMod(key, 4);
+                stroke.setColor(0xFF241D1B); stroke.setStrokeWidth(6f);
+                if (style == 0) {
+                    c.drawLine(-7f, 0f, 24f, 0f, stroke);
+                    stroke.setColor(0xFFD7DCE5); stroke.setStrokeWidth(3f);
+                    c.drawLine(1f, 0f, 24f, 0f, stroke);
+                    stroke.setColor(color); stroke.setStrokeWidth(3f);
+                    c.drawLine(0f, -6f, 0f, 6f, stroke);
+                } else if (style == 1) {
+                    c.drawLine(-7f, 0f, 16f, 0f, stroke);
+                    fill.setColor(color);
+                    Path head = new Path(); head.moveTo(12f,-2f); head.lineTo(17f,-11f);
+                    head.lineTo(26f,-8f); head.lineTo(22f,0f); head.lineTo(26f,8f);
+                    head.lineTo(17f,11f); head.lineTo(12f,2f); head.close(); c.drawPath(head,fill);
+                    stroke.setColor(trim); stroke.setStrokeWidth(1.5f); c.drawPath(head,stroke);
+                } else if (style == 2) {
+                    c.drawLine(-8f, 0f, 26f, 0f, stroke);
+                    stroke.setColor(color); stroke.setStrokeWidth(3f); c.drawLine(-8f,0f,26f,0f,stroke);
+                    fill.setColor(trim); c.drawCircle(25f,0f,5f,fill);
+                    stroke.setColor(color); stroke.setStrokeWidth(1.5f); c.drawCircle(25f,0f,5f,stroke);
+                } else {
+                    rect.set(4f,-12f,25f,12f);
+                    stroke.setColor(color); stroke.setStrokeWidth(3f);
+                    c.drawArc(rect,-90f,180f,false,stroke);
+                    stroke.setColor(trim); stroke.setStrokeWidth(1.2f);
+                    c.drawLine(4f,-12f,4f,12f,stroke);
+                }
+                c.restoreToCount(save);
             } else if (slot == 1) { // helmet crest
                 rect.set(x + fx * 3f - 5f, y - 39f + bob, x + fx * 3f + 5f, y - 30f + bob);
                 c.drawOval(rect, fill);
