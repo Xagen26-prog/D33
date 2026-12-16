@@ -1591,9 +1591,13 @@ public final class DesktopGame implements DesktopGameLoop.Game {
                     int enemyTileX = Math.max(0, Math.min(MAP_W - 1, (int) (enemy.x / TILE)));
                     int enemyTileY = Math.max(0, Math.min(MAP_H - 1, (int) (enemy.y / TILE)));
                     if (!seen[enemyTileY * MAP_W + enemyTileX]) continue;
-                    m.setColor(new Color(224, 75, 65));
-                    m.fillOval(x0 + Math.round(enemy.x / TILE * tile) - 1,
-                            y0 + Math.round(enemy.y / TILE * tile) - 1, 3, 3);
+                    m.setColor(enemy.elite || enemy.type == EnemyBrain.BOSS
+                            ? new Color(255, 166, 72) : new Color(224, 75, 65));
+                    int markerSize = enemy.elite || enemy.type == EnemyBrain.BOSS ? 5 : 3;
+                    int markerX = x0 + Math.round(enemy.x / TILE * tile);
+                    int markerY = y0 + Math.round(enemy.y / TILE * tile);
+                    m.fillOval(markerX - markerSize / 2, markerY - markerSize / 2,
+                            markerSize, markerSize);
                 }
             } else {
                 m.setColor(new Color(100, 190, 255));
