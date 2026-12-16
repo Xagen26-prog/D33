@@ -1,6 +1,6 @@
 package com.ashencrusade.core;
 
-import java.util.SplittableRandom;
+import java.util.Random;
 
 /**
  * Deterministic procedural character design data shared by Android and Windows.
@@ -40,7 +40,7 @@ public final class CharacterForge {
     public static Appearance generate(long seed, int archetype, int rarity) {
         int hero = clamp(archetype, 0, ARCHETYPES - 1);
         int tier = clamp(rarity, COMMON, LEGENDARY);
-        SplittableRandom random = new SplittableRandom(mix(seed ^ (hero * 0x9E3779B97F4A7C15L)
+        Random random = new Random(mix(seed ^ (hero * 0x9E3779B97F4A7C15L)
                 ^ (tier * 0xD1B54A32D192ED03L)));
 
         float height = range(random, .91f, 1.10f);
@@ -50,7 +50,7 @@ public final class CharacterForge {
         float leg = range(random, .90f, 1.12f);
         float skin = range(random, .82f, 1.16f);
         int face = random.nextInt(8);
-        int hairStyle = random.nextInt(HAIR_SHORT, HAIR_HELMET + 1);
+        int hairStyle = HAIR_SHORT + random.nextInt(HAIR_HELMET - HAIR_SHORT + 1);
         int hairColor = pick(random, new int[] {0x241A18, 0x493027, 0x8A5936, 0xC6A46A, 0xB9B7B0, 0x6B2630});
         int eyeColor = pick(random, new int[] {0x4A8A6A, 0x6B9BC4, 0xA67A42, 0x7C5AA6, 0xB8B8A0});
         int armor = hero == WARRIOR ? pick(random, new int[] {ARMOR_HEAVY, ARMOR_MEDIUM})
@@ -105,11 +105,11 @@ public final class CharacterForge {
         return z ^ (z >>> 31);
     }
 
-    private static float range(SplittableRandom r, float min, float max) {
+    private static float range(Random r, float min, float max) {
         return min + r.nextFloat() * (max - min);
     }
 
-    private static int pick(SplittableRandom r, int[] values) {
+    private static int pick(Random r, int[] values) {
         return values[r.nextInt(values.length)];
     }
 
